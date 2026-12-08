@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-import pandas_ta as ta
+from core import indicators as ta
 from xgboost import XGBClassifier
 
 

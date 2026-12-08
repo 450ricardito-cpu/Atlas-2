@@ -1,5 +1,5 @@
 import pandas as pd
-import pandas_ta as ta
+from core import indicators as ta
 
 
 def evaluate_otc_strategies(df: pd.DataFrame, expiry_candles: int = 1) -> list[dict]:

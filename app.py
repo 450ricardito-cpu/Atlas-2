@@ -8,7 +8,7 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
-import pandas_ta as ta
+from core import indicators as ta
 import plotly.graph_objects as go
 import requests
 import streamlit as st
