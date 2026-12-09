@@ -659,7 +659,21 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
         }}
       }};
 
+      function stopOtherAudios() {{
+        try {{
+          const pdoc = window.parent.document;
+          pdoc.querySelectorAll("audio").forEach((a) => {{ if (a !== audio) a.pause(); }});
+          pdoc.querySelectorAll("iframe").forEach((ifr) => {{
+            try {{
+              if (ifr.contentWindow && ifr.contentWindow !== window && ifr.contentWindow.document) {{
+                ifr.contentWindow.document.querySelectorAll("audio").forEach((a) => a.pause());
+              }}
+            }} catch(e) {{}}
+          }});
+        }} catch(e) {{}}
+      }}
       audio.addEventListener("play", () => {{
+        stopOtherAudios();
         wireAudio();
         if (actx && actx.state === "suspended") actx.resume();
         stEl.textContent = "ATLAS · Hablando";
@@ -2260,7 +2274,8 @@ elif active_tab == "OTC":
                 st.markdown("</div>", unsafe_allow_html=True)
 
             manual_otc = st.button("🔊 Escuchar entrada OTC de Atlas", use_container_width=True)
-            if manual_otc or st.session_state.get("voice_auto"):
+            _photo_or_live_active = (st.session_state.get("otc_live_uploader") is not None) or bool(st.session_state.get("otc_last_analysis"))
+            if manual_otc or (st.session_state.get("voice_auto") and not _photo_or_live_active):
                 speak_atlas(otc_voice, autoplay=True, force=manual_otc)
 
             if st.button("☁️ Guardar este análisis OTC en la Nube", use_container_width=True):
@@ -2473,13 +2488,10 @@ elif active_tab == "OTC":
             if scan_clicked or is_live_auto:
                 if is_live_auto:
                     st.session_state["_last_live_name"] = img_file.name
-                pair_hint_val = st.session_state.get("otc_pair_sel", "")
-                if pair_hint_val == "CUSTOM":
-                    pair_hint_val = st.session_state.get("otc_custom_pair", "")
-                with st.spinner("ATLAS está inspeccionando velas, moneda y posibles entradas..."):
+                with st.spinner("ATLAS está inspeccionando lo que ve en pantalla (moneda, velas y entradas)..."):
                     res_vis = analyze_otc_image(
                         image=image,
-                        pair_hint=pair_hint_val,
+                        pair_hint="", 
                         user_email=user["email"],
                         api_key=api_key,
                         user_question=otc_q_hint,
@@ -2501,8 +2513,8 @@ elif active_tab == "OTC":
             spoken_otc = st.session_state.get("otc_last_spoken") or st.session_state["otc_last_analysis"][:550]
             speak_now = st.session_state.pop("_otc_speak_now", False)
             manual_otc_btn = st.button("🔊 Escuchar diagnóstico visual de Atlas", use_container_width=True)
-            if speak_now or manual_otc_btn or st.session_state.get("voice_auto"):
-                speak_atlas(spoken_otc, autoplay=True, force=(speak_now or manual_otc_btn))
+            if speak_now or manual_otc_btn:
+                speak_atlas(spoken_otc, autoplay=True, force=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
 

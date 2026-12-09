@@ -13,3 +13,4 @@ edge-tts
 gTTS
 google-genai
 pypdf
+pytesseract
