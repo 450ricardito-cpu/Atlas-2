@@ -1769,6 +1769,52 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# --- BARRA DE SESIONES INSTITUCIONALES EN VIVO + ESTILO GLASS PRO ---
+_utc_now = datetime.utcnow()
+_uh = _utc_now.hour
+_sessions = [
+    ("🗽 Nueva York", 13 <= _uh < 22),
+    ("🇬🇧 Londres", 8 <= _uh < 17),
+    ("🇯🇵 Tokio", 0 <= _uh < 9),
+    ("🇦🇺 Sídney", (_uh >= 22 or _uh < 7)),
+]
+_sess_pills = "".join(
+    f'<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;'
+    f'background:{"rgba(16,232,138,0.16)" if open_f else "rgba(148,163,184,0.12)"};'
+    f'color:{"#10B981" if open_f else T["text_muted"]};'
+    f'border:1px solid {"rgba(16,232,138,0.4)" if open_f else "rgba(148,163,184,0.22)"};">'
+    f'{"●" if open_f else "○"} {lbl}</span>'
+    for lbl, open_f in _sessions
+)
+st.markdown(
+    f"""
+<style>
+.bento-white-card, .bento-kpi-white, .bento-black-card {{
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+}}
+.bento-white-card:hover, .bento-kpi-white:hover {{
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.12) !important;
+}}
+.session-strip {{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+    background:{T['card_bg']};border:1px solid {T['card_border']};border-radius:14px;
+    padding:0.48rem 0.9rem;margin:-0.25rem 0 0.9rem 0;
+}}
+</style>
+<div class="session-strip">
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <span style="font-size:0.75rem;font-weight:800;color:{T['text_muted']};margin-right:4px;">SESIONES EN VIVO:</span>
+    {_sess_pills}
+  </div>
+  <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
+    🕒 {_utc_now.strftime('%H:%M')} UTC · Motor Institucional ATLAS v24
+  </div>
+</div>
+""",
+    unsafe_allow_html=True,
+)
+
 
 # --- VISTA DE PERFIL ---
 if st.session_state["active_view"] == "profile":
@@ -2533,6 +2579,51 @@ elif active_tab == "OTC":
 # TAB 3 & 4: SPOT Y FUTUROS (BENTO DASHBOARD COMPLETO)
 # ==============================================================================
 else:
+    with st.expander("📡 Radar Automático Multi-Mercado (Escanear Mejores Entradas Ahora)", expanded=False):
+        st.caption("Barre en paralelo los activos principales con el Cerebro Institucional ATLAS para ver dónde hay operación confirmada.")
+        if st.button("⚡ Escanear Radar Multi-Mercado", key=f"radar_btn_{active_tab}", type="primary", use_container_width=True):
+            from concurrent.futures import ThreadPoolExecutor as _TPE
+            _radar_list = (
+                ["BTC-USD", "ETH-USD", "SOL-USD", "EURUSD=X", "GBPUSD=X", "USDJPY=X", "AAPL", "NVDA"]
+                if active_tab == "Spot"
+                else ["BTC-USD", "ETH-USD", "GC=F", "CL=F", "NQ=F", "ES=F", "EURUSD=X", "GBPUSD=X"]
+            )
+            def _scan_one(sym: str):
+                try:
+                    _df, _reg, _rnk = cached_scan(sym, "6mo", "1d", "balanced")
+                    _w = _rnk.iloc[0]
+                    _lp = float(_df["Close"].iloc[-1])
+                    _atr_s = ta.atr(_df["High"], _df["Low"], _df["Close"], length=14)
+                    _av = float(_atr_s.iloc[-1]) if not _atr_s.dropna().empty else _lp * 0.02
+                    _rsi_s = ta.rsi(_df["Close"], length=14)
+                    _rn = float(_rsi_s.iloc[-1]) if not _rsi_s.dropna().empty else 50.0
+                    _e20 = float(ta.ema(_df["Close"], length=20).iloc[-1])
+                    _e50 = float(ta.ema(_df["Close"], length=50).iloc[-1])
+                    _macd = ta.macd(_df["Close"])
+                    _mh = float(_macd.iloc[-1, 1]) if _macd is not None and not _macd.dropna().empty else 0.0
+                    _va = float(_df["Volume"].tail(20).mean()) or 1.0
+                    _vr = float(_df["Volume"].iloc[-1]) / _va
+                    _br = institutional_trade_brain(_df, sym, _reg, _w, _rn, _e20, _e50, _mh, _av, _vr, first_name, "ahora")
+                    _score = max(_br["bull_score"], _br["bear_score"])
+                    _badge = "✅ COMPRAR" if _br["decision"] == "COMPRAR" else ("🔻 VENDER" if _br["decision"] == "VENDER" else "⏸️ ESPERAR")
+                    return {
+                        "Activo": sym,
+                        "Precio": f"${_lp:,.2f}",
+                        "Señal": _badge,
+                        "Confluencia": _score,
+                        "ADX": round(_br["adx"], 1),
+                        "RSI": round(_rn, 1),
+                        "Régimen": _reg["regime_label"],
+                    }
+                except Exception:
+                    return None
+            with st.spinner("Escaneando mercados en paralelo..."):
+                with _TPE(max_workers=4) as _pool:
+                    _res = [r for r in _pool.map(_scan_one, _radar_list) if r is not None]
+            if _res:
+                _rdf = pd.DataFrame(_res).sort_values(by="Confluencia", ascending=False)
+                st.dataframe(_rdf, use_container_width=True, hide_index=True)
+
     catalog = SPOT_CATALOG if active_tab == "Spot" else FUTURES_CATALOG
     cat_col, asset_col, per_col, int_col, goal_col = st.columns([1.3, 1.5, 0.8, 0.8, 1.1])
 
@@ -2695,6 +2786,19 @@ else:
                     unsafe_allow_html=True,
                 )
                 st.markdown("</div>", unsafe_allow_html=True)
+
+                with st.expander("💰 Gestión de Capital (R:R 1:1.85)", expanded=False):
+                    _cap = st.number_input("Tu capital ($)", min_value=10.0, value=500.0, step=50.0, key=f"cap_{active_tab}")
+                    _risk_pct = st.slider("Riesgo por operación (%)", 0.5, 5.0, 2.0, 0.5, key=f"rsk_{active_tab}")
+                    _risk_usd = _cap * (_risk_pct / 100.0)
+                    _tp_usd = _risk_usd * 1.85
+                    _sl_pct = max(0.004, (1.5 * atr_val) / max(1e-9, last_price))
+                    _pos_size = _risk_usd / _sl_pct
+                    st.markdown(
+                        f"- **Riesgo máximo:** `${_risk_usd:,.2f}`\n"
+                        f"- **Ganancia esperada (TP):** `+${_tp_usd:,.2f}`\n"
+                        f"- **Tamaño sugerido de posición:** `${_pos_size:,.2f}`"
+                    )
 
             v_btn1, v_btn2 = st.columns([2, 1])
             with v_btn1:
