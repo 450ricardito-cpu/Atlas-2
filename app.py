@@ -16,7 +16,9 @@ from urllib.parse import urlencode
 from core import indicators as ta
 import plotly.graph_objects as go
 import requests
+import re
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 
 from core.atlas_mind import ask_atlas_mind
@@ -535,6 +537,366 @@ ELEVENLABS_VOICE_ID = "ByzPpv6d6pT90CCpgb7k"
 
 
 def _clean_speech_text(raw: str) -> str:
+    # Quitar markdown, URLs y encabezados para que lo hablado concuerde limpio con el texto
+    t = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", raw)
+    t = re.sub(r"[#*_`>]+", " ", t)
+    t = t.replace("%", " por ciento").replace("OTC", "o te ce").replace("RSI", "erre ese i").replace("MACD", "mac de")
+    t = t.replace("USDT", "u ese de te").replace("/", " contra ").replace("|", ", ").replace("•", ", ")
+    return " ".join(t.split())
+
+
+def _render_voice_wave(audio_bytes: bytes, autoplay: bool = True):
+    """Renderiza una línea/onda sonora animada al ritmo del audio sin barra de nota de voz."""
+    b64 = base64.b64encode(audio_bytes).decode("ascii")
+    uid = f"w_{abs(hash(b64[:40]))}"
+    auto_attr = "autoplay" if autoplay else ""
+    html_wave = f"""
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(17,18,22,0.86);border:1px solid rgba(74,222,128,0.35);border-radius:999px;padding:6px 14px;height:46px;box-sizing:border-box;">
+      <button id="btn_{uid}" onclick="toggle_{uid}()" style="background:#4ADE80;color:#062819;border:none;border-radius:50%;width:28px;height:28px;font-weight:900;cursor:pointer;flex-shrink:0;font-size:12px;">▶</button>
+      <canvas id="cv_{uid}" height="32" style="width:100%;height:32px;display:block;"></canvas>
+      <audio id="au_{uid}" {auto_attr} style="display:none;">
+        <source src="data:audio/mp3;base64,{b64}" type="audio/mpeg">
+      </audio>
+    </div>
+    <script>
+    (function() {{
+      const audio = document.getElementById("au_{uid}");
+      const canvas = document.getElementById("cv_{uid}");
+      const btn = document.getElementById("btn_{uid}");
+      const ctx = canvas.getContext("2d");
+      let actx = null, analyser = null, dataArr = null, wired = false;
+
+      function resize() {{
+        canvas.width = canvas.clientWidth || 420;
+      }}
+      resize();
+
+      function wireAudio() {{
+        if (wired) return;
+        try {{
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          actx = new AudioCtx();
+          const srcNode = actx.createMediaElementSource(audio);
+          analyser = actx.createAnalyser();
+          analyser.fftSize = 128;
+          srcNode.connect(analyser);
+          analyser.connect(actx.destination);
+          dataArr = new Uint8Array(analyser.frequencyBinCount);
+          wired = true;
+        }} catch(e) {{}}
+      }}
+
+      window["toggle_{uid}"] = function() {{
+        wireAudio();
+        if (actx && actx.state === "suspended") actx.resume();
+        if (audio.paused) {{ audio.play().catch(()=>{{}}); btn.textContent = "❚❚"; }}
+        else {{ audio.pause(); btn.textContent = "▶"; }}
+      }};
+
+      audio.addEventListener("play", () => {{ wireAudio(); if (actx && actx.state === "suspended") actx.resume(); btn.textContent = "❚❚"; }});
+      audio.addEventListener("pause", () => {{ btn.textContent = "▶"; }});
+      audio.addEventListener("ended", () => {{ btn.textContent = "▶"; }});
+
+      let phase = 0;
+      function draw() {{
+        requestAnimationFrame(draw);
+        const w = canvas.width, h = canvas.height, mid = h / 2;
+        ctx.clearRect(0, 0, w, h);
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = "#4ADE80";
+        ctx.beginPath();
+        const playing = !audio.paused && !audio.ended;
+        if (wired && analyser && playing) {{
+          analyser.getByteTimeDomainData(dataArr);
+          const step = w / dataArr.length;
+          for (let i = 0; i < dataArr.length; i++) {{
+            const v = (dataArr[i] - 128) / 128.0;
+            const y = mid + v * (h * 0.46);
+            if (i === 0) ctx.moveTo(0, y);
+            else ctx.lineTo(i * step, y);
+          }}
+        }} else {{
+          phase += playing ? 0.18 : 0.03;
+          const amp = playing ? 9 : 1.5;
+          for (let x = 0; x <= w; x += 4) {{
+            const env = Math.sin((x / w) * Math.PI);
+            const y = mid + Math.sin(x * 0.045 + phase) * amp * env;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }}
+        }}
+        ctx.stroke();
+      }}
+      draw();
+      if ({str(autoplay).lower()}) {{
+        audio.play().catch(() => {{ btn.textContent = "▶"; }});
+      }}
+    }})();
+    </script>
+    """
+    components.html(html_wave, height=54)
+
+
+def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
+    """Genera audio natural y fluido en español y lo muestra como línea de onda sonora animada."""
+    if autoplay and not force:
+        if st.session_state.get("_audio_emitted_this_run", False):
+            return
+        st.session_state["_audio_emitted_this_run"] = True
+
+    text = _clean_speech_text(text)
+    if not text:
+        return
+    el_key = st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY")
+    if el_key:
+        try:
+            url = f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}"
+            headers = {
+                "xi-api-key": el_key.strip(),
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg",
+            }
+            payload = {
+                "text": text,
+                "model_id": "eleven_multilingual_v2",
+                "voice_settings": {
+                    "stability": 0.36,
+                    "similarity_boost": 0.84,
+                    "style": 0.35,
+                    "use_speaker_boost": True,
+                },
+            }
+            resp = requests.post(url, json=payload, headers=headers, timeout=25)
+            if resp.status_code == 200:
+                _render_voice_wave(resp.content, autoplay=autoplay)
+                return
+        except Exception:
+            pass
+
+    try:
+        import edge_tts
+
+        async def _gen_edge() -> bytes:
+            communicate = edge_tts.Communicate(text, "es-VE-PaolaNeural", rate="+7%")
+            audio_chunks = bytearray()
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_chunks.extend(chunk["data"])
+            return bytes(audio_chunks)
+
+        audio_bytes = asyncio.run(_gen_edge())
+        if audio_bytes:
+            _render_voice_wave(audio_bytes, autoplay=autoplay)
+            return
+    except Exception:
+        pass
+
+    try:
+        from gtts import gTTS
+
+        buf = io.BytesIO()
+        tts = gTTS(text=text, lang="es", slow=False)
+        tts.write_to_fp(buf)
+        buf.seek(0)
+        _render_voice_wave(buf.read(), autoplay=autoplay)
+    except Exception:
+        pass
+
+
+# --- BASE DE DATOS DE USUARIOS (SQLite) ---
+DB_PATH = Path(__file__).parent / "data" / "users.db"
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+
+def _init_db():
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                avatar TEXT DEFAULT '🦊',
+                avatar_b64 TEXT DEFAULT '',
+                theme TEXT DEFAULT 'crema',
+                voice_auto INTEGER DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS password_resets (
+                email TEXT PRIMARY KEY,
+                code TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            )
+            """
+        )
+        for ddl in [
+            "ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT '🦊'",
+            "ALTER TABLE users ADD COLUMN avatar_b64 TEXT DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN theme TEXT DEFAULT 'crema'",
+            "ALTER TABLE users ADD COLUMN voice_auto INTEGER DEFAULT 1",
+            "ALTER TABLE users ADD COLUMN surname TEXT DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN currency TEXT DEFAULT 'USD'",
+        ]:
+            try:
+                conn.execute(ddl)
+            except sqlite3.OperationalError:
+                pass
+    init_memory_db()
+
+
+def _hash_pw(password: str) -> str:
+    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+
+
+def register_user(name: str, email: str, password: str, surname: str = "", phone: str = "", currency: str = "USD") -> tuple[bool, str]:
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                "INSERT INTO users (name, surname, email, password_hash, phone, currency, avatar, avatar_b64, theme, voice_auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (name.strip(), surname.strip(), email.strip().lower(), _hash_pw(password), phone.strip(), currency, "🦊", "", "crema", 1),
+            )
+        return True, "Cuenta creada correctamente."
+    except sqlite3.IntegrityError:
+        return False, "Ese correo ya está registrado. Inicia sesión en la otra pestaña."
+
+
+def authenticate_user(email: str, password: str) -> dict | None:
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE email = ? AND password_hash = ?",
+            (email.strip().lower(), _hash_pw(password)),
+        ).fetchone()
+    if row:
+        return {
+            "name": row[0],
+            "email": row[1],
+            "avatar": row[2] or "🦊",
+            "avatar_b64": row[3] or "",
+            "created_at": row[4] or "",
+            "theme": row[5] if row[5] in ATLAS_THEMES else "crema",
+            "voice_auto": True if row[6] is None else bool(row[6]),
+        }
+    return None
+
+
+def upsert_oauth_user(name: str, email: str) -> dict:
+    clean_email = email.strip().lower()
+    clean_name = (name or clean_email.split("@")[0]).strip()
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE email = ?",
+            (clean_email,),
+        ).fetchone()
+        if not row:
+            rand_pw = _hash_pw(f"oauth_{clean_email}_{random.randint(100000, 999999)}")
+            conn.execute(
+                "INSERT INTO users (name, email, password_hash, avatar, avatar_b64, theme, voice_auto) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (clean_name, clean_email, rand_pw, "🦊", "", "crema", 1),
+            )
+            row = conn.execute(
+                "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE email = ?",
+                (clean_email,),
+            ).fetchone()
+    return {
+        "name": row[0],
+        "email": row[1],
+        "avatar": row[2] or "🦊",
+        "avatar_b64": row[3] or "",
+        "created_at": row[4] or "",
+        "theme": row[5] if row[5] in ATLAS_THEMES else "crema",
+        "voice_auto": True if row[6] is None else bool(row[6]),
+    }
+
+
+def update_user_profile(email: str, name: str, avatar: str, avatar_b64: str):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            "UPDATE users SET name = ?, avatar = ?, avatar_b64 = ? WHERE email = ?",
+            (name.strip(), avatar, avatar_b64, email.strip().lower()),
+        )
+
+
+def update_user_preferences(email: str, theme: str, voice_auto: bool):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            "UPDATE users SET theme = ?, voice_auto = ? WHERE email = ?",
+            (theme, 1 if voice_auto else 0, email.strip().lower()),
+        )
+
+
+def create_password_reset_code(email: str) -> tuple[bool, str]:
+    clean_email = email.strip().lower()
+    with sqlite3.connect(DB_PATH) as conn:
+        exists = conn.execute("SELECT 1 FROM users WHERE email = ?", (clean_email,)).fetchone()
+        if not exists:
+            return False, "No existe ninguna cuenta registrada con ese correo."
+        code = f"{random.randint(100000, 999999)}"
+        expires = (datetime.now() + timedelta(minutes=15)).isoformat()
+        conn.execute(
+            "INSERT OR REPLACE INTO password_resets (email, code, expires_at) VALUES (?, ?, ?)",
+            (clean_email, code, expires),
+        )
+    return True, code
+
+
+def send_reset_email(to_email: str, code: str) -> tuple[bool, str]:
+    smtp_email = _get_secret("SMTP_EMAIL")
+    smtp_pass = _get_secret("SMTP_PASSWORD")
+    if not smtp_email or not smtp_pass:
+        return (
+            False,
+            "El envío automático de correos requiere configurar SMTP_EMAIL y SMTP_PASSWORD en Streamlit Secrets (por ejemplo, una App Password de Gmail).",
+        )
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = "ATLAS | Código de recuperación de contraseña"
+        msg["From"] = f"ATLAS - Rojas Corporation <{smtp_email}>"
+        msg["To"] = to_email
+        msg.set_content(
+            f"Hola,\n\nTu código de recuperación para ATLAS es: {code}\n\n"
+            "Este código vence en 15 minutos.\n\n— Rojas Corporation"
+        )
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=15) as server:
+            server.login(smtp_email, smtp_pass)
+            server.send_message(msg)
+        return True, "Código enviado a tu correo. Revisa tu bandeja de entrada o spam."
+    except Exception as exc:
+        return False, f"No se pudo enviar el correo: {exc}"
+
+
+def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[bool, str]:
+    clean_email = email.strip().lower()
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT code, expires_at FROM password_resets WHERE email = ?",
+            (clean_email,),
+        ).fetchone()
+        if not row:
+            return False, "Primero solicita un código de recuperación."
+        saved_code, expires_at = row
+        if saved_code != code.strip():
+            return False, "El código ingresado es incorrecto."
+        if datetime.now() > datetime.fromisoformat(expires_at):
+            return False, "El código expiró. Solicita uno nuevo."
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE email = ?",
+            (_hash_pw(new_password), clean_email),
+        )
+        conn.execute("DELETE FROM password_resets WHERE email = ?", (clean_email,))
+    return True, "Contraseña actualizada. Ya puedes iniciar sesión."
+
+
+ELEVENLABS_VOICE_ID = "ByzPpv6d6pT90CCpgb7k"
+
+
+def _clean_speech_text(raw: str) -> str:
     t = raw.replace("%", " por ciento").replace("OTC", "o te ce").replace("RSI", "erre ese i").replace("MACD", "mac de")
     t = t.replace("USDT", "u ese de te").replace("/", " contra ").replace("|", ", ").replace("•", ", ")
     return " ".join(t.split())
@@ -634,7 +996,7 @@ if "public_chat_history" not in st.session_state:
 
 auth_shell = st.empty()
 if "landing_tab" not in st.session_state:
-    st.session_state["landing_tab"] = "login"
+    st.session_state["landing_tab"] = "inicio"
 
 # --- MANEJO DE CALLBACK OAUTH (Google / Facebook / X) ---
 def _handle_oauth_callback():
@@ -746,117 +1108,311 @@ def _show_auth_alert(msg: str, kind: str = "error"):
 
 _handle_oauth_callback()
 
-# --- PANTALLA 1: REGISTRO / LOGIN + PANEL SUPERIOR "CÓMO ES ATLAS" ---
+# --- PANTALLA 1: LANDING MODERNA + DOCK SUPERIOR + HABLA CON ATLAS + LOGIN ---
 if st.session_state["user"] is None:
     with auth_shell.container():
         st.markdown(
             """
             <style>
-                section[data-testid="stSidebar"] { display: none !important; }
-                .stApp {
-                    background: radial-gradient(circle at 12% 78%, rgba(76, 29, 149, 0.38), transparent 46%),
-                                radial-gradient(circle at 88% 76%, rgba(124, 45, 18, 0.25), transparent 44%),
-                                #090A0F !important;
-                    color: #F9FAFB !important;
-                }
-                .stApp p, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stApp div {
-                    color: #F9FAFB;
-                }
-                .block-container { padding-top: 1.2rem; padding-bottom: 3rem; max-width: 1080px !important; }
-                div[data-testid="stForm"] {
-                    background: rgba(18, 19, 28, 0.86) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-                    border-radius: 20px !important;
-                    padding: 1.4rem 1.45rem 1.3rem 1.45rem !important;
-                    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
-                }
-                div[data-baseweb="input"] > div,
-                div[data-baseweb="select"] > div {
-                    background: #12131C !important;
-                    border: 1px solid #2D3142 !important;
-                    border-radius: 10px !important;
-                    color: #F9FAFB !important;
-                }
-                div[data-baseweb="input"] input {
-                    color: #F9FAFB !important;
-                    -webkit-text-fill-color: #F9FAFB !important;
-                }
-                .stTabs [data-baseweb="tab-list"] {
-                    background: #171824 !important;
-                    border-radius: 12px !important;
-                    padding: 4px !important;
-                    gap: 4px !important;
-                    border: 1px solid #2A2C3E !important;
-                }
-                .stTabs [data-baseweb="tab"] {
-                    border-radius: 9px !important;
-                    color: #9CA3AF !important;
-                    font-weight: 700 !important;
-                    flex: 1 !important;
-                    justify-content: center !important;
-                }
-                .stTabs [aria-selected="true"] {
-                    background: #3F375C !important;
-                    color: #FFFFFF !important;
-                }
-                .stButton > button {
-                    background: #181924 !important;
-                    border: 1px solid #2E3144 !important;
-                    border-radius: 12px !important;
-                    color: #F9FAFB !important;
-                    font-weight: 700 !important;
-                }
-                .stButton > button[kind="primary"] {
-                    background: #10E88A !important;
-                    border-color: #10E88A !important;
-                    color: #062819 !important;
-                    font-weight: 800 !important;
-                }
-                .stButton > button[kind="primary"] * {
-                    color: #062819 !important;
-                }
-                .val-pill-ok {
-                    display:inline-flex;align-items:center;justify-content:center;
-                    background:#10E88A;color:#062819 !important;border-radius:6px;
-                    width:22px;height:22px;font-size:0.78rem;font-weight:900;margin-top:28px;
-                }
-                .val-pill-bad {
-                    display:inline-flex;align-items:center;justify-content:center;
-                    background:#F43F5E;color:#FFFFFF !important;border-radius:6px;
-                    width:22px;height:22px;font-size:0.78rem;font-weight:900;margin-top:28px;
-                }
-                .social-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:0.55rem; }
-                .social-link-btn {
-                    display:flex; align-items:center; justify-content:center; gap:8px;
-                    background:#161823; border:1px solid #2E3247; border-radius:12px;
-                    padding:0.62rem 0.7rem; color:#F9FAFB !important; text-decoration:none !important;
-                    font-weight:700; font-size:0.86rem; transition:0.15s;
-                }
-                .social-link-btn:hover { background:#1F2233; border-color:#10E88A; }
-                @media (max-width: 768px) {
-                    .block-container { padding: 0.8rem 0.75rem 2.5rem 0.75rem !important; }
-                    .brand-hero-pad { padding: 0.6rem 0.2rem 0.4rem 0.2rem !important; text-align: center; }
-                    .brand-hero-pad svg { margin: 0 auto 0.4rem auto !important; width: 260px !important; }
-                    .brand-hero-title { font-size: 1.55rem !important; }
-                    div[data-testid="stForm"] { padding: 1.05rem 0.95rem !important; }
-                }
-                </style>
-                """,
+            section[data-testid="stSidebar"] { display: none !important; }
+            .stApp {
+                background: radial-gradient(circle at 50% 18%, rgba(16, 232, 138, 0.14), transparent 46%),
+                            radial-gradient(circle at 12% 78%, rgba(76, 29, 149, 0.34), transparent 46%),
+                            radial-gradient(circle at 88% 76%, rgba(15, 118, 110, 0.22), transparent 44%),
+                            #090A0F !important;
+                color: #F9FAFB !important;
+            }
+            .stApp p, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stApp div { color: #F9FAFB; }
+            .block-container { padding-top: 1.0rem; padding-bottom: 3rem; max-width: 1100px !important; }
+            div[data-testid="stForm"] {
+                background: rgba(18, 19, 28, 0.88) !important;
+                border: 1px solid rgba(255, 255, 255, 0.12) !important;
+                border-radius: 20px !important;
+                padding: 1.4rem 1.45rem 1.3rem 1.45rem !important;
+                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+            }
+            div[data-baseweb="input"] > div,
+            div[data-baseweb="select"] > div {
+                background: #12131C !important;
+                border: 1px solid #2D3142 !important;
+                border-radius: 12px !important;
+                color: #F9FAFB !important;
+            }
+            div[data-baseweb="input"] input {
+                color: #F9FAFB !important;
+                -webkit-text-fill-color: #F9FAFB !important;
+            }
+            .stTabs [data-baseweb="tab-list"] {
+                background: #171824 !important; border-radius: 12px !important;
+                padding: 4px !important; gap: 4px !important; border: 1px solid #2A2C3E !important;
+            }
+            .stTabs [data-baseweb="tab"] {
+                border-radius: 9px !important; color: #9CA3AF !important;
+                font-weight: 700 !important; flex: 1 !important; justify-content: center !important;
+            }
+            .stTabs [aria-selected="true"] { background: #3F375C !important; color: #FFFFFF !important; }
+            .stButton > button {
+                background: rgba(24, 25, 36, 0.85) !important;
+                border: 1px solid rgba(255, 255, 255, 0.14) !important;
+                border-radius: 999px !important;
+                color: #F9FAFB !important;
+                font-weight: 700 !important;
+            }
+            .stButton > button[kind="primary"] {
+                background: #10E88A !important; border-color: #10E88A !important;
+                color: #062819 !important; font-weight: 800 !important;
+            }
+            .stButton > button[kind="primary"] * { color: #062819 !important; }
+            .hero-badge {
+                display:inline-flex;align-items:center;gap:8px;
+                background:rgba(16,232,138,0.12);border:1px solid rgba(16,232,138,0.35);
+                border-radius:999px;padding:0.28rem 0.9rem;font-size:0.78rem;font-weight:700;color:#10E88A !important;
+            }
+            .hero-title {
+                font-size:3.1rem;font-weight:900;text-align:center;line-height:1.08;
+                color:#FFFFFF !important;margin:0.85rem auto 0.65rem auto;max-width:760px;letter-spacing:-0.03em;
+            }
+            .hero-sub {
+                font-size:1.02rem;color:#9CA3AF !important;text-align:center;
+                max-width:620px;margin:0 auto 1.4rem auto;line-height:1.5;
+            }
+            .hero-prompt-shell {
+                background: rgba(20, 22, 32, 0.92);
+                border: 1px solid rgba(16, 232, 138, 0.35);
+                border-radius: 22px;
+                padding: 1.05rem 1.2rem;
+                max-width: 780px;
+                margin: 0 auto;
+                box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+            }
+            .metrics-strip {
+                display:grid;grid-template-columns:repeat(4,1fr);gap:0.9rem;
+                max-width:920px;margin:2.0rem auto 0 auto;
+            }
+            .m-box {
+                background:rgba(20,22,32,0.85);border:1px solid rgba(255,255,255,0.10);
+                border-radius:16px;padding:1rem;text-align:center;
+            }
+            .m-num { font-size:1.55rem;font-weight:900;color:#10E88A !important; }
+            .m-lbl { font-size:0.78rem;color:#9CA3AF !important;margin-top:0.2rem; }
+            .val-pill-ok {
+                display:inline-flex;align-items:center;justify-content:center;
+                background:#10E88A;color:#062819 !important;border-radius:6px;
+                width:22px;height:22px;font-size:0.78rem;font-weight:900;margin-top:28px;
+            }
+            .val-pill-bad {
+                display:inline-flex;align-items:center;justify-content:center;
+                background:#F43F5E;color:#FFFFFF !important;border-radius:6px;
+                width:22px;height:22px;font-size:0.78rem;font-weight:900;margin-top:28px;
+            }
+            .social-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:0.55rem; }
+            .social-link-btn {
+                display:flex; align-items:center; justify-content:center; gap:8px;
+                background:#161823; border:1px solid #2E3247; border-radius:12px;
+                padding:0.62rem 0.7rem; color:#F9FAFB !important; text-decoration:none !important;
+                font-weight:700; font-size:0.86rem; transition:0.15s;
+            }
+            .social-link-btn:hover { background:#1F2233; border-color:#10E88A; }
+            @keyframes floatShot { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
+            .shots-grid { display: grid; grid-template-columns: 1fr; gap: 1.8rem; margin-top: 1.4rem; }
+            .shot-card {
+                background: rgba(20, 22, 32, 0.94); border: 1px solid rgba(255, 255, 255, 0.14);
+                border-radius: 22px; padding: 1.15rem; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+                animation: floatShot 4.6s ease-in-out infinite; transition: transform 0.25s ease, border-color 0.25s ease;
+            }
+            .shot-card:hover { transform: translateY(-4px) scale(1.01); border-color: #10E88A; }
+            .shot-card img { width: 100%; border-radius: 12px; display: block; }
+            .shot-title { font-size: 1.18rem; font-weight: 800; color: #F9FAFB !important; margin-top: 0.65rem; }
+            .shot-desc { font-size: 0.92rem; color: #9CA3AF !important; margin-top: 0.2rem; line-height: 1.45; }
+            .about-dark {
+                background: rgba(20, 22, 32, 0.88); border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 16px; padding: 1.2rem 1.35rem; margin-top: 1.4rem;
+            }
+            @media (max-width: 768px) {
+                .block-container { padding: 0.7rem 0.65rem 2.5rem 0.65rem !important; }
+                .hero-title { font-size: 1.9rem !important; }
+                .hero-sub { font-size: 0.88rem !important; }
+                .metrics-strip { grid-template-columns: repeat(2, 1fr); }
+                .brand-hero-pad { padding: 0.5rem 0.2rem !important; text-align: center; }
+                .brand-hero-pad svg { margin: 0 auto 0.4rem auto !important; width: 250px !important; }
+                .brand-hero-title { font-size: 1.5rem !important; }
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # --- DOCK SUPERIOR DE NAVEGACIÓN (ESTILO CAPTURA 2) ---
+        nav_c = st.columns([0.9, 0.95, 1.35, 1.05, 1.15, 1.15])
+        with nav_c[0]:
+            st.markdown(
+                '<div style="display:flex;align-items:center;gap:8px;padding-top:4px;">'
+                '<svg viewBox="0 0 120 120" width="32" height="32" xmlns="http://www.w3.org/2000/svg" style="border-radius:8px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>'
+                '<span style="font-weight:900;font-size:1.05rem;letter-spacing:1px;color:#FFFFFF;">ATLAS</span></div>',
+                unsafe_allow_html=True,
+            )
+        cur_lt = st.session_state.get("landing_tab", "inicio")
+        with nav_c[1]:
+            if st.button("Inicio", key="top_nav_inicio", use_container_width=True, type="primary" if cur_lt == "inicio" else "secondary"):
+                st.session_state["landing_tab"] = "inicio"
+                st.rerun()
+        with nav_c[2]:
+            if st.button("🧠 Habla con ATLAS", key="top_nav_habla", use_container_width=True, type="primary" if cur_lt == "habla" else "secondary"):
+                st.session_state["landing_tab"] = "habla"
+                st.rerun()
+        with nav_c[3]:
+            if st.button("Capturas", key="top_nav_caps", use_container_width=True, type="primary" if cur_lt == "capturas" else "secondary"):
+                st.session_state["landing_tab"] = "capturas"
+                st.rerun()
+        with nav_c[4]:
+            if st.button("Iniciar Sesión", key="top_nav_login", use_container_width=True, type="primary" if cur_lt == "login" else "secondary"):
+                st.session_state["landing_tab"] = "login"
+                st.rerun()
+        with nav_c[5]:
+            if st.button("Crear Cuenta", key="top_nav_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
+                st.session_state["landing_tab"] = "register"
+                st.rerun()
+
+        # --- VISTA 1: PORTADA HERO (ESTILO CAPTURA 1) + BUSCADOR CENTRAL DE ATLAS ---
+        if cur_lt == "inicio":
+            st.markdown(
+                """
+<div style="text-align:center;margin-top:1.4rem;">
+<span class="hero-badge">● ATLAS 2.0 • Rojas Corporation</span>
+<div class="hero-title">Inteligencia Autónoma,<br>Impulsada por ATLAS</div>
+<div class="hero-sub">Un solo cerebro para investigar en toda la web, analizar imágenes o archivos, conversar en voz natural y operar mercados en tiempo real.</div>
+</div>
+""",
                 unsafe_allow_html=True,
             )
 
-        if True:
-            col_brand, col_auth = st.columns([1.05, 1.05], gap="large")
+            st.markdown('<div class="hero-prompt-shell">', unsafe_allow_html=True)
+            hero_q = st.text_input(
+                "Pregúntale a ATLAS",
+                placeholder="Pregúntale lo que quieras a ATLAS (ciencia, historia, programación, trading...)",
+                key="hero_atlas_q",
+                label_visibility="collapsed",
+            )
+            hc1, hc2, hc3 = st.columns([0.52, 0.26, 0.22])
+            with hc1:
+                hero_file = st.file_uploader(
+                    "➕ Adjuntar imagen o archivo",
+                    type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
+                    key="hero_atlas_file",
+                    label_visibility="collapsed",
+                )
+            with hc2:
+                st.session_state["voice_auto"] = st.toggle(
+                    "🔊 Voz auto",
+                    value=st.session_state.get("voice_auto", True),
+                    key="hero_voice_tgl",
+                )
+            with hc3:
+                hero_send = st.button("Preguntar ➤", key="hero_send_btn", type="primary", use_container_width=True)
+            st.markdown("</div>", unsafe_allow_html=True)
 
+            if hero_send and (hero_q.strip() or hero_file is not None):
+                with st.spinner("ATLAS está investigando en múltiples fuentes de la web..."):
+                    ans_h, srcs_h = ask_atlas_mind(
+                        question=hero_q,
+                        user_name="amigo",
+                        uploaded_file=hero_file,
+                        use_web_knowledge=st.session_state.get("web_knowledge", True),
+                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
+                        chat_history=st.session_state["public_chat_history"],
+                    )
+                full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
+                st.session_state["public_chat_history"].append({"role": "user", "content": hero_q.strip() or hero_file.name})
+                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
+                with st.chat_message("assistant", avatar="🌐"):
+                    st.markdown(full_h)
+                if st.session_state.get("voice_auto", True):
+                    speak_atlas(ans_h, autoplay=True, force=True)
+
+            st.markdown(
+                """
+<div class="metrics-strip">
+<div class="m-box"><div class="m-num">24/7</div><div class="m-lbl">Disponible en la nube</div></div>
+<div class="m-box"><div class="m-num">1,500+</div><div class="m-lbl">Mercados Spot, Futuros y OTC</div></div>
+<div class="m-box"><div class="m-num">Multi-Web</div><div class="m-lbl">Investigación en tiempo real</div></div>
+<div class="m-box"><div class="m-num">Voz IA</div><div class="m-lbl">Onda sonora en español</div></div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+        # --- VISTA 2: HABLA CON ATLAS (CONVERSACIÓN COMPLETA) ---
+        elif cur_lt == "habla":
+            st.markdown(
+                """
+<div style="margin-top:1.2rem;padding:1.2rem 1.35rem;background:rgba(18,20,30,0.92);border:1px solid rgba(16,232,138,0.35);border-radius:20px;">
+<div style="font-size:1.5rem;font-weight:900;color:#FFFFFF;">🧠 Habla con ATLAS</div>
+<div style="font-size:0.86rem;color:#9CA3AF;margin-top:0.2rem;">Investigación extensa multi-fuente en vivo, análisis de archivos e imágenes, y voz fluida con onda sonora.</div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+            pub_c1, pub_c2 = st.columns([0.7, 0.3])
+            with pub_c1:
+                st.session_state["voice_auto"] = st.toggle(
+                    "🔊 Hablar en automático cada respuesta",
+                    value=st.session_state.get("voice_auto", True),
+                    key="habla_voice_toggle",
+                )
+            with pub_c2:
+                if st.button("🧹 Limpiar chat", key="pub_clear_chat", use_container_width=True):
+                    st.session_state["public_chat_history"] = []
+                    st.rerun()
+
+            for msg_p in st.session_state["public_chat_history"][-10:]:
+                with st.chat_message(msg_p["role"], avatar="🌐" if msg_p["role"] == "assistant" else "👤"):
+                    st.markdown(msg_p["content"])
+
+            pub_file = st.file_uploader(
+                "📎 Adjuntar imagen o archivo (opcional)",
+                type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
+                key="pub_atlas_file",
+            )
+            q_col1, q_col2 = st.columns([0.80, 0.20])
+            with q_col1:
+                pub_q = st.text_input(
+                    "Escribe tu pregunta aquí",
+                    placeholder="Pregúntale lo que quieras a ATLAS...",
+                    key="pub_atlas_input",
+                    label_visibility="collapsed",
+                )
+            with q_col2:
+                send_pub = st.button("Enviar ➤", key="pub_atlas_send", type="primary", use_container_width=True)
+
+            if send_pub and (pub_q.strip() or pub_file is not None):
+                user_msg_txt = pub_q.strip() or f"Analiza el archivo adjunto: {pub_file.name}"
+                st.session_state["public_chat_history"].append({"role": "user", "content": user_msg_txt})
+                with st.spinner("ATLAS está investigando en la web y sintetizando la respuesta..."):
+                    ans_txt, ans_srcs = ask_atlas_mind(
+                        question=pub_q,
+                        user_name="amigo",
+                        uploaded_file=pub_file,
+                        use_web_knowledge=st.session_state.get("web_knowledge", True),
+                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
+                        chat_history=st.session_state["public_chat_history"],
+                    )
+                full_ans = ans_txt + ("\n\n**Fuentes consultadas:** " + " · ".join(ans_srcs) if ans_srcs else "")
+                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_ans})
+                with st.chat_message("assistant", avatar="🌐"):
+                    st.markdown(full_ans)
+                if st.session_state.get("voice_auto", True):
+                    speak_atlas(ans_txt, autoplay=True, force=True)
+
+        # --- VISTA 3: INICIAR SESIÓN / CREAR CUENTA ---
+        elif cur_lt in {"login", "register"}:
+            col_brand, col_auth = st.columns([1.05, 1.05], gap="large")
             with col_brand:
                 atlas_circuit_svg = '<svg viewBox="0 0 360 120" width="430" xmlns="http://www.w3.org/2000/svg" style="display:block;max-width:100%;margin-bottom:0.8rem;"><circle cx="48" cy="24" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="52.5,24 115,24 126,15 162,15" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="174,15 244,15 256,24 307.5,24" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="312" cy="24" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="105,10 154,10 160,15" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><polyline points="186,10 248,10 242,15" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><text x="180" y="79" text-anchor="middle" font-family="Inter, Arial Black, sans-serif" font-weight="900" font-size="60" letter-spacing="3" fill="#F9FAFB">ATLAS</text><circle cx="48" cy="96" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="52.5,96 115,96 126,105 198,105" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="210,105 244,105 256,96 307.5,96" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="312" cy="96" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="108,110 165,110 172,105" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><polyline points="202,110 236,110 230,105" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/></svg>'
                 st.markdown(
                     f"""
 <div class="brand-hero-pad" style="padding:3.2rem 1rem 1.5rem 0.2rem;">
 {atlas_circuit_svg}
-<div class="brand-hero-title" style="font-size:2.15rem;font-weight:800;color:#FFFFFF;line-height:1.15;margin-top:0.4rem;">
-Tu IA para el trading
-</div>
+<div class="brand-hero-title" style="font-size:2.15rem;font-weight:800;color:#FFFFFF;line-height:1.15;margin-top:0.4rem;">Tu IA para el trading</div>
 <div style="font-size:0.95rem;color:#9CA3AF;margin-top:0.75rem;max-width:420px;line-height:1.55;">
 Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa en la nube y voz neural en español.
 </div>
@@ -870,7 +1426,10 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
 
             with col_auth:
                 st.markdown('<div style="text-align:center;font-size:1.45rem;font-weight:900;color:#FFFFFF;margin:0.3rem 0 0.6rem 0;">¡Bienvenido a ATLAS!</div>', unsafe_allow_html=True)
-                tab_reg, tab_login = st.tabs(["CREAR CUENTA", "INICIAR SESIÓN"])
+                if cur_lt == "login":
+                    tab_login, tab_reg = st.tabs(["INICIAR SESIÓN", "CREAR CUENTA"])
+                else:
+                    tab_reg, tab_login = st.tabs(["CREAR CUENTA", "INICIAR SESIÓN"])
 
                 with tab_reg:
                     r1, r1b = st.columns([0.9, 0.1])
@@ -898,13 +1457,11 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
                             st.markdown(f'<div class="{"val-pill-ok" if ok_n else "val-pill-bad"}">{"✓" if ok_n else "✕"}</div>', unsafe_allow_html=True)
 
                     surname = st.text_input("Apellido", key="reg_surname", placeholder="Rojas")
-
                     ph_c1, ph_c2 = st.columns([0.36, 0.64])
                     with ph_c1:
                         dial = st.selectbox("País", ["🇻🇪 +58", "🇺🇸 +1", "🇨🇴 +57", "🇲🇽 +52", "🇪🇸 +34", "🇦🇷 +54", "🇨🇱 +56", "🇵🇪 +51"], key="reg_dial")
                     with ph_c2:
                         phone_num = st.text_input("Teléfono", key="reg_phone", placeholder="412 555 0199")
-
                     currency = st.selectbox("Moneda de la cuenta", ["USD", "USDT", "EUR", "VES", "COP", "MXN"], key="reg_curr")
                     terms_ok = st.checkbox("He leído y acepto los Términos y Declaración de Riesgo", value=True, key="reg_terms")
 
@@ -965,7 +1522,6 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
                                 else:
                                     sent_ok, sent_msg = send_reset_email(rst_email.strip().lower(), res_code)
                                     _show_auth_alert(sent_msg, "success" if sent_ok else "info")
-
                         rst_code = st.text_input("Código de 6 dígitos recibido", key="rst_code", placeholder="123456")
                         rst_new_pw = st.text_input("Nueva contraseña", type="password", key="rst_new_pw", placeholder="Mínimo 8 caracteres")
                         if st.button("Cambiar contraseña", key="btn_apply_rst", type="primary", use_container_width=True):
@@ -975,108 +1531,27 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
                                 ok_r, msg_r = reset_password_with_code(rst_email, rst_code, rst_new_pw)
                                 _show_auth_alert(msg_r, "success" if ok_r else "error")
 
-                # Accesos sociales con logos SVG oficiales (Google, Facebook y X)
-                st.markdown(
-                    '<div style="text-align:center;color:#9CA3AF;font-size:0.82rem;font-weight:600;margin:0.95rem 0 0.35rem 0;">— o continúa con —</div>',
-                    unsafe_allow_html=True,
-                )
-
+                st.markdown('<div style="text-align:center;color:#9CA3AF;font-size:0.82rem;font-weight:600;margin:0.95rem 0 0.35rem 0;">— o continúa con —</div>', unsafe_allow_html=True)
                 base_url = _get_secret("APP_BASE_URL")
                 g_id = _get_secret("GOOGLE_CLIENT_ID")
                 f_id = _get_secret("FACEBOOK_APP_ID")
                 x_id = _get_secret("X_CLIENT_ID")
-
                 svg_google = '<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.3-1 2.4-2.1 3.1l3.3 2.6c1.9-1.8 2.5-4.4 2.5-8z"/><path fill="#FBBC05" d="M6.1 14.3c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L2.8 7.1C2.1 8.6 1.7 10.2 1.7 12s.4 3.4 1.1 4.9l3.3-2.6z"/><path fill="#34A853" d="M12 21.5c2.6 0 4.8-.9 6.4-2.3l-3.3-2.6c-.9.6-2 .9-3.1.9-2.4 0-4.4-1.6-5.1-3.8l-3.3 2.6c1.6 3.1 4.8 5.2 8.4 5.2z"/></svg>'
                 svg_fb = '<svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1877F2"/><path fill="#FFFFFF" d="M13.4 19v-6.4h2.1l.3-2.5h-2.4V8.5c0-.7.2-1.2 1.2-1.2h1.3V5.1c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.1-3.2 3.3v1.8H8.7v2.5h2.1V19h2.6z"/></svg>'
                 svg_x = '<svg width="17" height="17" viewBox="0 0 24 24"><path fill="#FFFFFF" d="M18.2 2H21l-6.6 7.5L22 22h-6l-4.7-6.2L5.9 22H3.1l7-8L2 2h6.1l4.2 5.6L18.2 2zm-1.1 18h1.7L7.1 3.9H5.3L17.1 20z"/></svg>'
-
                 g_href = ("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"client_id": g_id, "redirect_uri": base_url, "response_type": "code", "scope": "openid email profile", "state": "google"})) if (g_id and base_url) else "?oauth_missing=Google"
                 f_href = ("https://www.facebook.com/v19.0/dialog/oauth?" + urlencode({"client_id": f_id, "redirect_uri": base_url, "scope": "email,public_profile", "state": "facebook"})) if (f_id and base_url) else "?oauth_missing=Facebook"
                 x_href = ("https://twitter.com/i/oauth2/authorize?" + urlencode({"response_type": "code", "client_id": x_id, "redirect_uri": base_url, "scope": "tweet.read users.read", "state": "x", "code_challenge": "atlas_pkce_verifier", "code_challenge_method": "plain"})) if (x_id and base_url) else "?oauth_missing=X"
-
                 st.markdown(
-                    f"""
-    <div class="social-grid">
-    <a class="social-link-btn" href="{g_href}" target="_self">{svg_google}<span>Google</span></a>
-    <a class="social-link-btn" href="{f_href}" target="_self">{svg_fb}<span>Facebook</span></a>
-    <a class="social-link-btn" href="{x_href}" target="_self">{svg_x}<span>X</span></a>
-    </div>
-    """,
+                    f'<div class="social-grid"><a class="social-link-btn" href="{g_href}" target="_self">{svg_google}<span>Google</span></a><a class="social-link-btn" href="{f_href}" target="_self">{svg_fb}<span>Facebook</span></a><a class="social-link-btn" href="{x_href}" target="_self">{svg_x}<span>X</span></a></div>',
                     unsafe_allow_html=True,
                 )
-
                 missing_prov = st.query_params.get("oauth_missing")
                 if missing_prov:
-                    _show_auth_alert(
-                        f"Para iniciar con {missing_prov} directo desde la nube, agrega sus credenciales OAuth y APP_BASE_URL en Streamlit Cloud → Settings → Secrets.",
-                        "info",
-                    )
+                    _show_auth_alert(f"Para iniciar con {missing_prov} directo, agrega sus credenciales OAuth y APP_BASE_URL en Streamlit Secrets.", "info")
 
-            # --- PREGÚNTALE A ATLAS (ACCESO LIBRE CON WIKIPEDIA, ARCHIVOS E IMÁGENES) ---
-            st.markdown(
-                """
-<div style="margin-top:2.2rem;padding:1.25rem 1.3rem;background:rgba(18,20,30,0.92);border:1px solid rgba(16,232,138,0.32);border-radius:20px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">
-<div style="font-size:1.25rem;font-weight:900;color:#FFFFFF;">🧠 Pregúntale a ATLAS</div>
-<div style="font-size:0.84rem;color:#9CA3AF;margin-top:0.2rem;">Pregúntame de cualquier tema (ciencia, historia, código, trading), mándame imágenes o sube archivos para analizarlos juntos.</div>
-</div>
-""",
-                unsafe_allow_html=True,
-            )
-
-            pub_c1, pub_c2 = st.columns([0.65, 0.35])
-            with pub_c1:
-                st.session_state["voice_auto"] = st.toggle(
-                    "🔊 Que ATLAS hable en automático",
-                    value=st.session_state.get("voice_auto", True),
-                    key="pub_voice_toggle",
-                )
-            with pub_c2:
-                if st.button("🧹 Limpiar chat", key="pub_clear_chat", use_container_width=True):
-                    st.session_state["public_chat_history"] = []
-                    st.rerun()
-
-            for msg_p in st.session_state["public_chat_history"][-8:]:
-                with st.chat_message(msg_p["role"], avatar="🌐" if msg_p["role"] == "assistant" else "👤"):
-                    st.markdown(msg_p["content"])
-
-            pub_file = st.file_uploader(
-                "📎 Adjuntar imagen o archivo (opcional)",
-                type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
-                key="pub_atlas_file",
-            )
-            q_col1, q_col2 = st.columns([0.80, 0.20])
-            with q_col1:
-                pub_q = st.text_input(
-                    "Escribe tu pregunta aquí",
-                    placeholder="Ej: ¿Qué es la física cuántica? o analiza este archivo...",
-                    key="pub_atlas_input",
-                    label_visibility="collapsed",
-                )
-            with q_col2:
-                send_pub = st.button("Preguntar", key="pub_atlas_send", type="primary", use_container_width=True)
-
-            if send_pub and (pub_q.strip() or pub_file is not None):
-                user_msg_txt = pub_q.strip() or f"Analiza el archivo adjunto: {pub_file.name}"
-                st.session_state["public_chat_history"].append({"role": "user", "content": user_msg_txt})
-                with st.spinner("ATLAS está consultando su conciencia y Wikipedia..."):
-                    ans_txt, ans_srcs = ask_atlas_mind(
-                        question=pub_q,
-                        user_name="amigo",
-                        uploaded_file=pub_file,
-                        use_web_knowledge=st.session_state.get("web_knowledge", True),
-                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
-                        chat_history=st.session_state["public_chat_history"],
-                    )
-                full_ans = ans_txt
-                if ans_srcs:
-                    full_ans += "\n\n**Fuentes consultadas:** " + " · ".join(ans_srcs)
-                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_ans})
-                with st.chat_message("assistant", avatar="🌐"):
-                    st.markdown(full_ans)
-                if st.session_state.get("voice_auto", True):
-                    speak_atlas(ans_txt[:550], autoplay=True, force=True)
-
-            # --- GALERÍA ANIMADA DE CAPTURAS REALES DEBAJO DEL INICIO DE SESIÓN ---
+        # --- GALERÍA DE CAPTURAS REALES (VISIBLE EN INICIO Y EN CAPTURAS) ---
+        if cur_lt in {"inicio", "capturas"}:
             assets_dir = Path(__file__).parent / "assets"
             real_shots = [
                 (assets_dir / "real_spot.jpg", "⚡ Mercado Spot y Velas Japonesas", "Análisis en vivo de criptos, forex y acciones con indicadores y medidor de confianza."),
@@ -1096,77 +1571,16 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
                         f'<div class="shot-desc">{desc_s}</div>'
                         f'</div>'
                     )
-
             st.markdown(
                 f"""
-<style>
-@keyframes floatShot {{
-    0%, 100% {{ transform: translateY(0px); }}
-    50% {{ transform: translateY(-6px); }}
-}}
-.shots-wrap {{
-    margin-top: 2.6rem;
-    padding-top: 1.8rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-}}
-.shots-grid {{
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.8rem;
-    margin-top: 1.4rem;
-}}
-@media (max-width: 720px) {{
-    .shots-grid {{ grid-template-columns: 1fr; }}
-}}
-.shot-card {{
-    background: rgba(20, 22, 32, 0.94);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 22px;
-    padding: 1.15rem;
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
-    animation: floatShot 4.6s ease-in-out infinite;
-    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-}}
-.shot-card:hover {{
-    transform: translateY(-4px) scale(1.02);
-    border-color: #10E88A;
-    box-shadow: 0 18px 42px rgba(16, 232, 138, 0.18);
-}}
-.shot-card img {{
-    width: 100%;
-    border-radius: 10px;
-    display: block;
-}}
-.shot-title {{
-    font-size: 1.18rem;
-    font-weight: 800;
-    color: #F9FAFB !important;
-    margin-top: 0.55rem;
-}}
-.shot-desc {{
-    font-size: 0.92rem;
-    color: #9CA3AF !important;
-    margin-top: 0.18rem;
-    line-height: 1.4;
-}}
-.about-dark {{
-    background: rgba(20, 22, 32, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 16px;
-    padding: 1.2rem 1.35rem;
-    margin-top: 1.2rem;
-}}
-</style>
-<div class="shots-wrap">
-<div style="text-align:center;font-size:1.35rem;font-weight:900;color:#FFFFFF;">✨ Así luce ATLAS por dentro</div>
-<div style="text-align:center;font-size:0.84rem;color:#9CA3AF;margin-top:0.2rem;">Desliza para ver capturas reales de la plataforma</div>
-<div class="shots-grid">
-{''.join(cards_html)}
-</div>
+<div style="margin-top:2.8rem;padding-top:1.8rem;border-top:1px solid rgba(255,255,255,0.12);">
+<div style="text-align:center;font-size:1.45rem;font-weight:900;color:#FFFFFF;">✨ Así luce ATLAS por dentro</div>
+<div style="text-align:center;font-size:0.86rem;color:#9CA3AF;margin-top:0.2rem;">Capturas reales de la plataforma</div>
+<div class="shots-grid">{''.join(cards_html)}</div>
 <div class="about-dark">
-<div style="font-size:1.02rem;font-weight:800;color:#10E88A;">🌐 ¿Qué es ATLAS y quién la creó?</div>
-<div style="font-size:0.84rem;color:#D1D5DB;margin-top:0.35rem;line-height:1.55;">
-<strong>ATLAS</strong> es una IA autónoma de trading para <strong>Spot, Futuros y OTC</strong> creada por <strong>Rojas Corporation</strong> (2026). Analiza velas japonesas reales, detecta regímenes de mercado, aprende de tus videos en la Nube y te habla con voz natural en español.
+<div style="font-size:1.05rem;font-weight:800;color:#10E88A;">🌐 ¿Qué es ATLAS y quién la creó?</div>
+<div style="font-size:0.86rem;color:#D1D5DB;margin-top:0.35rem;line-height:1.55;">
+<strong>ATLAS</strong> es una inteligencia artificial autónoma creada por <strong>Rojas Corporation</strong> (2026). Combina investigación web profunda multi-fuente en tiempo real, análisis de documentos e imágenes, voz neural en español y escáner cuantitativo para Spot, Futuros y OTC.
 </div>
 </div>
 </div>
@@ -1175,11 +1589,7 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
             )
 
         st.markdown(
-            """
-<div style="text-align:center;color:#6B7280;font-size:0.84rem;font-weight:500;margin-top:2.4rem;">
-Copyright © Rojas Corporation 2026
-</div>
-""",
+            '<div style="text-align:center;color:#6B7280;font-size:0.84rem;font-weight:500;margin-top:2.4rem;">Copyright © Rojas Corporation 2026</div>',
             unsafe_allow_html=True,
         )
 
