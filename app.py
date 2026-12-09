@@ -591,8 +591,8 @@ if "voice_auto" not in st.session_state:
     st.session_state["voice_auto"] = True
 if "otc_tf" not in st.session_state:
     st.session_state["otc_tf"] = "1min"
-if "sidebar_open" not in st.session_state:
-    st.session_state["sidebar_open"] = True
+if "dock_open" not in st.session_state:
+    st.session_state["dock_open"] = True
 if "atlas_theme" not in st.session_state:
     st.session_state["atlas_theme"] = "crema"
 if "gemini_key" not in st.session_state:
@@ -716,28 +716,9 @@ _handle_oauth_callback()
 # --- PANTALLA 1: REGISTRO / LOGIN + PANEL SUPERIOR "CÓMO ES ATLAS" ---
 if st.session_state["user"] is None:
     with auth_shell.container():
-        is_preview = st.session_state["landing_tab"] == "preview"
-        if is_preview:
-            st.markdown(
-                """
-                <style>
-                section[data-testid="stSidebar"] { display: none !important; }
-                .stApp { background: #F4F1EA !important; color: #1F2937 !important; }
-                .stApp p, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3 { color: #1F2937 !important; }
-                .block-container { padding-top: 1.4rem; padding-bottom: 3.5rem; max-width: 1120px; }
-                .stButton > button { background: #FFFFFF !important; border: 1px solid #DEDAD0 !important; border-radius: 999px !important; color: #2B2B2B !important; font-weight: 600 !important; }
-                .stButton > button[kind="primary"] { background: #2B2B2B !important; border-color: #2B2B2B !important; color: #FFFFFF !important; }
-                .stButton > button[kind="primary"] * { color: #FFFFFF !important; }
-                .atlas-about-box { background: #FFFFFF; border: 1px solid #E2DFD7; border-radius: 22px; padding: 1.6rem 1.8rem; margin-top: 1.3rem; box-shadow: 0 12px 32px rgba(0,0,0,0.05); }
-                .preview-img-card { background: #FFFFFF; border: 1px solid #E2DFD7; border-radius: 18px; padding: 0.85rem; box-shadow: 0 10px 26px rgba(0,0,0,0.05); margin-bottom: 0.8rem; }
-                </style>
-                """,
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(
-                """
-                <style>
+        st.markdown(
+            """
+            <style>
                 section[data-testid="stSidebar"] { display: none !important; }
                 .stApp {
                     background: radial-gradient(circle at 12% 78%, rgba(76, 29, 149, 0.38), transparent 46%),
@@ -819,76 +800,28 @@ if st.session_state["user"] is None:
                     font-weight:700; font-size:0.86rem; transition:0.15s;
                 }
                 .social-link-btn:hover { background:#1F2233; border-color:#10E88A; }
+                @media (max-width: 768px) {
+                    .block-container { padding: 0.8rem 0.75rem 2.5rem 0.75rem !important; }
+                    .brand-hero-pad { padding: 0.6rem 0.2rem 0.4rem 0.2rem !important; text-align: center; }
+                    .brand-hero-pad svg { margin: 0 auto 0.4rem auto !important; width: 260px !important; }
+                    .brand-hero-title { font-size: 1.55rem !important; }
+                    div[data-testid="stForm"] { padding: 1.05rem 0.95rem !important; }
+                }
                 </style>
                 """,
                 unsafe_allow_html=True,
             )
 
-        nav_l, nav_r = st.columns(2)
-        with nav_l:
-            if st.button(
-                "🔐 Iniciar Sesión",
-                use_container_width=True,
-                type="primary" if st.session_state["landing_tab"] == "login" else "secondary",
-            ):
-                st.session_state["landing_tab"] = "login"
-                st.rerun()
-        with nav_r:
-            if st.button(
-                "✨ Cómo es ATLAS",
-                use_container_width=True,
-                type="primary" if st.session_state["landing_tab"] == "preview" else "secondary",
-            ):
-                st.session_state["landing_tab"] = "preview"
-                st.rerun()
-
-        if is_preview:
-            st.markdown(
-                """
-<div style="text-align:center;font-size:2.05rem;font-weight:900;color:#1F2937;margin-top:0.6rem;">Así es ATLAS por dentro</div>
-<div style="text-align:center;font-size:0.96rem;color:#4B5563;margin-bottom:1.4rem;">Inteligencia artificial de trading creada para analizar mercados reales en segundos</div>
-""",
-                unsafe_allow_html=True,
-            )
-            assets_dir = Path(__file__).parent / "assets"
-            previews = [
-                (assets_dir / "real_spot.jpg", "📊 Tablero Principal y Velas Japonesas", "Gráficos reales con velas japonesas, indicadores institucionales, soporte/techo y medidor de confianza en vivo."),
-                (assets_dir / "real_futuros.jpg", "📈 Futuros Institucionales", "Detección de régimen de mercado, Stop Loss / Take Profit automáticos y torneo de estrategias."),
-                (assets_dir / "real_otc.jpg", "⚡ Escáner OTC Multi-Bróker", "Temporalidades de 1min a 1hr para cualquier bróker con confluencia técnica y diagnóstico por voz."),
-                (assets_dir / "real_scripts.jpg", "📜 Scripts Lua y Pine Script", "Estrategias medidas con efectividad real listas para copiar en IQ Option y TradingView."),
-            ]
-            for img_p, title_p, desc_p in previews:
-                st.markdown('<div class="preview-img-card" style="padding:1.2rem;margin-bottom:1.4rem;">', unsafe_allow_html=True)
-                if img_p.exists():
-                    st.image(str(img_p), use_container_width=True)
-                st.markdown(
-                    f'<div style="font-weight:800;font-size:1.15rem;margin-top:0.65rem;color:#111827;">{title_p}</div>'
-                    f'<div style="font-size:0.92rem;color:#4B5563;margin-top:0.25rem;">{desc_p}</div></div>',
-                    unsafe_allow_html=True,
-                )
-            st.markdown(
-                """
-<div class="atlas-about-box">
-<div style="font-size:1.25rem;font-weight:800;color:#111827;margin-bottom:0.45rem;">🌐 ¿Qué es ATLAS y quién la creó?</div>
-<div style="font-size:0.93rem;color:#374151;line-height:1.6;">
-<strong>ATLAS</strong> es una plataforma autónoma de inteligencia cuantitativa para el trading en <strong>Spot, Futuros y Opciones OTC</strong>. Combina datos reales de mercado en vivo, análisis multi-indicador con velas japonesas, detección de régimen de mercado, aprendizaje en la Nube y voz neural en español para ayudarte a tomar decisiones con disciplina y sin ruido.
-<br><br>
-Fue creada y desarrollada por <strong>Rojas Corporation</strong> (Venezuela, 2026) con la misión de poner herramientas de análisis de nivel institucional al alcance de cualquier trader desde su PC o celular.
-</div>
-</div>
-""",
-                unsafe_allow_html=True,
-            )
-        else:
+        if True:
             col_brand, col_auth = st.columns([1.05, 1.05], gap="large")
 
             with col_brand:
                 atlas_circuit_svg = '<svg viewBox="0 0 360 120" width="430" xmlns="http://www.w3.org/2000/svg" style="display:block;max-width:100%;margin-bottom:0.8rem;"><circle cx="48" cy="24" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="52.5,24 115,24 126,15 162,15" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="174,15 244,15 256,24 307.5,24" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="312" cy="24" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="105,10 154,10 160,15" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><polyline points="186,10 248,10 242,15" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><text x="180" y="79" text-anchor="middle" font-family="Inter, Arial Black, sans-serif" font-weight="900" font-size="60" letter-spacing="3" fill="#F9FAFB">ATLAS</text><circle cx="48" cy="96" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="52.5,96 115,96 126,105 198,105" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="210,105 244,105 256,96 307.5,96" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="312" cy="96" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="108,110 165,110 172,105" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><polyline points="202,110 236,110 230,105" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/></svg>'
                 st.markdown(
                     f"""
-<div style="padding:3.2rem 1rem 1.5rem 0.2rem;">
+<div class="brand-hero-pad" style="padding:3.2rem 1rem 1.5rem 0.2rem;">
 {atlas_circuit_svg}
-<div style="font-size:2.15rem;font-weight:800;color:#FFFFFF;line-height:1.15;margin-top:0.4rem;">
+<div class="brand-hero-title" style="font-size:2.15rem;font-weight:800;color:#FFFFFF;line-height:1.15;margin-top:0.4rem;">
 Tu IA para el trading
 </div>
 <div style="font-size:0.95rem;color:#9CA3AF;margin-top:0.75rem;max-width:420px;line-height:1.55;">
@@ -1189,7 +1122,6 @@ st.markdown(
     }}
 
     section[data-testid="stSidebar"] {{
-        display: flex !important;
         background-color: {T['sidebar_bg']} !important;
         color: #FFFFFF !important;
         width: 150px !important;
@@ -1224,6 +1156,39 @@ st.markdown(
         background: rgba(255, 255, 255, 0.14) !important;
         border: 1px solid rgba(255, 255, 255, 0.22) !important;
         color: #FFFFFF !important;
+    }}
+
+    @media (max-width: 768px) {{
+        .main .block-container {{
+            margin: 6px !important;
+            padding: 0.95rem 0.8rem 2rem 0.8rem !important;
+            border-radius: 18px !important;
+        }}
+        .bento-hello-title {{ font-size: 1.45rem !important; }}
+        .bento-hello-sub {{ font-size: 0.78rem !important; }}
+        .bento-kpi-white {{ padding: 0.75rem 0.8rem !important; border-radius: 14px !important; }}
+        .bento-kpi-val {{ font-size: 1.2rem !important; }}
+        .bento-white-card, .bento-black-card {{ padding: 0.9rem !important; border-radius: 16px !important; }}
+        div[data-testid="stElementContainer"]:has(.atlas-dock-anchor) + div[data-testid="stHorizontalBlock"] {{
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            overflow-x: auto !important;
+            width: 94vw !important;
+            max-width: 94vw !important;
+            bottom: 10px !important;
+            padding: 0.35rem 0.45rem !important;
+            gap: 0.25rem !important;
+            justify-content: flex-start !important;
+        }}
+        div[data-testid="stElementContainer"]:has(.atlas-dock-anchor) + div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {{
+            width: auto !important;
+            min-width: max-content !important;
+            flex: 0 0 auto !important;
+        }}
+        div[data-testid="stElementContainer"]:has(.atlas-dock-anchor) + div[data-testid="stHorizontalBlock"] .stButton > button {{
+            font-size: 0.74rem !important;
+            padding: 0.34rem 0.58rem !important;
+        }}
     }}
 
     .main .stButton > button {{
@@ -1322,38 +1287,34 @@ a_logo_64 = '<svg viewBox="0 0 120 120" width="64" height="64" xmlns="http://www
 a_logo_44 = '<svg viewBox="0 0 120 120" width="46" height="46" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto 0.6rem auto;border-radius:12px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/><text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="5.2" font-weight="600" letter-spacing="1.8" fill="#F4F1EA">ROJAS CORPORATION</text></svg>'
 
 # --- BARRA LATERAL NEGRA ULTRA FINA ---
-if st.session_state.get("sidebar_open", True):
-    with st.sidebar:
-        if st.button("◀ Ocultar", key="btn_hide_sidebar", help="Ocultar barra lateral", use_container_width=True):
-            st.session_state["sidebar_open"] = False
-            st.rerun()
-        st.markdown(a_logo_44, unsafe_allow_html=True)
+with st.sidebar:
+    st.markdown(a_logo_44, unsafe_allow_html=True)
 
-        for tab_id, tab_lbl in [("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros"), ("OTC", "📷 OTC"), ("Nube", "☁️ Nube")]:
-            is_active = active_tab == tab_id and st.session_state["active_view"] == "dashboard"
-            if st.button(tab_lbl, key=f"sb_{tab_id}", use_container_width=True, type="primary" if is_active else "secondary"):
-                st.session_state["market_tab"] = tab_id
-                st.session_state["active_view"] = "dashboard"
-                st.rerun()
-
-        st.markdown("<div style='height:85px;'></div>", unsafe_allow_html=True)
-        st.divider()
-
-        if st.button("⚙️ Config", key="sb_cfg", use_container_width=True):
-            st.session_state["active_view"] = "settings"
-            st.rerun()
-        if st.button("🚪 Salir", key="sb_exit", use_container_width=True):
-            st.session_state["user"] = None
+    for tab_id, tab_lbl in [("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros"), ("OTC", "📷 OTC"), ("Nube", "☁️ Nube")]:
+        is_active = active_tab == tab_id and st.session_state["active_view"] == "dashboard"
+        if st.button(tab_lbl, key=f"sb_{tab_id}", use_container_width=True, type="primary" if is_active else "secondary"):
+            st.session_state["market_tab"] = tab_id
+            st.session_state["active_view"] = "dashboard"
             st.rerun()
 
-        if user.get("avatar_b64"):
-            sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;"><img src="data:image/png;base64,{user["avatar_b64"]}" /></div>'
-        else:
-            sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;">{user.get("avatar", "🦊")}</div>'
-        st.markdown(sb_av, unsafe_allow_html=True)
-        if st.button("👤 Perfil", key="sb_prof", use_container_width=True):
-            st.session_state["active_view"] = "profile"
-            st.rerun()
+    st.markdown("<div style='height:95px;'></div>", unsafe_allow_html=True)
+    st.divider()
+
+    if st.button("⚙️ Config", key="sb_cfg", use_container_width=True):
+        st.session_state["active_view"] = "settings"
+        st.rerun()
+    if st.button("🚪 Salir", key="sb_exit", use_container_width=True):
+        st.session_state["user"] = None
+        st.rerun()
+
+    if user.get("avatar_b64"):
+        sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;"><img src="data:image/png;base64,{user["avatar_b64"]}" /></div>'
+    else:
+        sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;">{user.get("avatar", "🦊")}</div>'
+    st.markdown(sb_av, unsafe_allow_html=True)
+    if st.button("👤 Perfil", key="sb_prof", use_container_width=True):
+        st.session_state["active_view"] = "profile"
+        st.rerun()
 
 
 # --- CABECERA PRINCIPAL CON EL MONOGRAMA A JUNTO A LA BIENVENIDA ---
@@ -1366,38 +1327,6 @@ _pending_welcome = bool(st.session_state.get("voice_auto", True) and not st.sess
 if _pending_welcome and active_tab == "Nube":
     st.session_state["welcome_spoken"] = True
     speak_atlas(f"Hola {first_name}, qué gusto verte de nuevo en ATLAS. Tu nube y tus reglas ya están listas.", autoplay=True)
-
-is_sb = st.session_state.get("sidebar_open", True)
-if not is_sb:
-    nav_cols = st.columns([1.3, 0.9, 1.0, 0.9, 0.9, 0.9, 0.9, 0.8])
-    with nav_cols[0]:
-        if st.button("▶ Mostrar menú", key="btn_toggle_sidebar", type="primary", use_container_width=True):
-            st.session_state["sidebar_open"] = True
-            st.rerun()
-    for idx_n, (tid, tlbl) in enumerate([("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros"), ("OTC", "📷 OTC"), ("Nube", "☁️ Nube")], start=1):
-        with nav_cols[idx_n]:
-            if st.button(tlbl, key=f"top_{tid}", use_container_width=True):
-                st.session_state["market_tab"] = tid
-                st.session_state["active_view"] = "dashboard"
-                st.rerun()
-    with nav_cols[5]:
-        if st.button("⚙️", key="top_cfg", help="Configuración", use_container_width=True):
-            st.session_state["active_view"] = "settings"
-            st.rerun()
-    with nav_cols[6]:
-        if st.button("👤", key="top_prof", help="Perfil", use_container_width=True):
-            st.session_state["active_view"] = "profile"
-            st.rerun()
-    with nav_cols[7]:
-        if st.button("🚪", key="top_exit", help="Salir", use_container_width=True):
-            st.session_state["user"] = None
-            st.rerun()
-else:
-    col_tog, _ = st.columns([0.18, 0.82])
-    with col_tog:
-        if st.button("◀ Ocultar menú", key="btn_toggle_sidebar", use_container_width=True):
-            st.session_state["sidebar_open"] = False
-            st.rerun()
 
 st.markdown(
     f"""
