@@ -21,6 +21,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image
 
+from core.atlas_brain import institutional_trade_brain
 from core.atlas_mind import ask_atlas_mind
 from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
 from core.memory import add_memory, get_global_memories, get_global_stats, get_memories, get_memory_context_text, init_memory_db, update_memory_outcome
@@ -790,7 +791,7 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
         import edge_tts
 
         async def _gen_edge() -> bytes:
-            communicate = edge_tts.Communicate(speech_text, "es-VE-PaolaNeural", rate="+7%")
+            communicate = edge_tts.Communicate(speech_text, "es-VE-PaolaNeural", rate="+10%")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -1460,25 +1461,29 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
 
         # --- GALERÍA DE CAPTURAS REALES (VISIBLE EN INICIO Y EN CAPTURAS) ---
         if cur_lt in {"inicio", "capturas"}:
-            assets_dir = Path(__file__).parent / "assets"
-            real_shots = [
-                (assets_dir / "real_spot.jpg", "⚡ Mercado Spot y Velas Japonesas", "Análisis en vivo de criptos, forex y acciones con indicadores y medidor de confianza."),
-                (assets_dir / "real_futuros.jpg", "📈 Futuros Institucionales", "Detección de régimen de mercado, soporte/techo y torneo de estrategias."),
-                (assets_dir / "real_otc.jpg", "🎯 Escáner OTC Multi-Bróker", "Temporalidades de 1min a 1hr con confluencia técnica y diagnóstico por voz."),
-                (assets_dir / "real_scripts.jpg", "📜 Scripts Lua y Pine Script", "Estrategias medidas con efectividad real listas para copiar en IQ Option y TradingView."),
-            ]
-            cards_html = []
-            for idx_s, (img_p, tit_s, desc_s) in enumerate(real_shots):
-                if img_p.exists():
-                    b64_img = base64.b64encode(img_p.read_bytes()).decode("utf-8")
-                    delay = f"{idx_s * 0.45:.2f}s"
-                    cards_html.append(
-                        f'<div class="shot-card" style="animation-delay:{delay};">'
-                        f'<img src="data:image/jpeg;base64,{b64_img}" alt="{tit_s}"/>'
-                        f'<div class="shot-title">{tit_s}</div>'
-                        f'<div class="shot-desc">{desc_s}</div>'
-                        f'</div>'
-                    )
+            @st.cache_data(ttl=3600, show_spinner=False)
+            def _load_landing_cards() -> str:
+                assets_dir = Path(__file__).parent / "assets"
+                real_shots = [
+                    (assets_dir / "real_spot.jpg", "⚡ Mercado Spot y Velas Japonesas", "Análisis en vivo de criptos, forex y acciones con indicadores y medidor de confianza."),
+                    (assets_dir / "real_futuros.jpg", "📈 Futuros Institucionales", "Detección de régimen de mercado, soporte/techo y torneo de estrategias."),
+                    (assets_dir / "real_otc.jpg", "🎯 Escáner OTC Multi-Bróker", "Temporalidades de 1min a 1hr con confluencia técnica y diagnóstico por voz."),
+                    (assets_dir / "real_scripts.jpg", "📜 Scripts Lua y Pine Script", "Estrategias medidas con efectividad real listas para copiar en IQ Option y TradingView."),
+                ]
+                out = []
+                for idx_s, (img_p, tit_s, desc_s) in enumerate(real_shots):
+                    if img_p.exists():
+                        b64_img = base64.b64encode(img_p.read_bytes()).decode("utf-8")
+                        delay = f"{idx_s * 0.45:.2f}s"
+                        out.append(
+                            f'<div class="shot-card" style="animation-delay:{delay};">'
+                            f'<img src="data:image/jpeg;base64,{b64_img}" alt="{tit_s}"/>'
+                            f'<div class="shot-title">{tit_s}</div>'
+                            f'<div class="shot-desc">{desc_s}</div>'
+                            f'</div>'
+                        )
+                return "".join(out)
+            cards_html = [_load_landing_cards()]
             st.markdown(
                 f"""
 <div style="margin-top:2.8rem;padding-top:1.8rem;border-top:1px solid rgba(255,255,255,0.12);">
@@ -2133,9 +2138,15 @@ if active_tab == "Nube":
 # TAB 2: OTC (PARES DE TODOS LOS BRÓKERS + BOTONES DE TIEMPO + ESCÁNER FOTO)
 # ==============================================================================
 elif active_tab == "OTC":
-    otc_mode_pair, otc_mode_scripts, otc_mode_photo = st.tabs(["📊 Pares y Temporalidades (Todos los Brókers)", "📜 Scripts y Efectividad", "📷 Escáner Visual (Foto / Pantalla en Vivo)"])
+    otc_submode = st.radio(
+        "Modo OTC",
+        options=["📊 Pares y Temporalidades (Todos los Brókers)", "📜 Scripts y Efectividad", "📷 Escáner Visual (Foto / Pantalla en Vivo)"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="otc_submode_radio",
+    )
 
-    with otc_mode_pair:
+    if otc_submode.startswith("📊"):
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
         b_col, p_col = st.columns([1, 1.4])
         with b_col:
@@ -2287,7 +2298,7 @@ elif active_tab == "OTC":
 
         st.markdown("</div>", unsafe_allow_html=True)
 
-    with otc_mode_scripts:
+    elif otc_submode.startswith("📜"):
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
         st.subheader("📜 Scripts Listos + Efectividad Real por Estrategia")
         st.caption("Elige tu plataforma, revisa la efectividad calculada sobre el par y tiempo elegidos, y copia el script con un clic.")
@@ -2346,7 +2357,7 @@ elif active_tab == "OTC":
 
         st.markdown("</div>", unsafe_allow_html=True)
 
-    with otc_mode_photo:
+    else:
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
         st.subheader("Escáner Visual OTC Detallado")
         st.caption("Sube una captura, usa tu cámara o comparte tu pantalla en vivo: ATLAS detecta la moneda, si HAY o NO HAY operación, las posibles entradas exactas y aprende de cada análisis en la Nube Global.")
@@ -2625,66 +2636,29 @@ else:
             vol_avg = float(df["Volume"].tail(20).mean()) if df["Volume"].tail(20).mean() > 0 else 1.0
             vol_ratio = float(df["Volume"].iloc[-1]) / vol_avg
 
-            bull_trend = last_price > ema20_now and ema20_now > ema50_now and macd_hist >= 0
-            bear_trend = last_price < ema20_now and ema20_now < ema50_now and macd_hist <= 0
-
-            if (winner["last_entry"] and macd_hist >= 0) or (bull_trend and 50 <= rsi_now <= 68):
-                pressure_phrase = "fuerte compra con entrada de volumen y poca venta" if vol_ratio > 1.15 else "poca venta y fuerte compra"
-                reason_phrase = f"La estrategia {winner['strategy']} lidera con {winner['return_pct']:.1f}% de retorno y el RSI está en {rsi_now:.0f} puntos"
-                action_phrase = f"te recomiendo que compres alrededor de las {next_window}"
-                sig_cls = "sig-badge-buy"
-                sig_txt = f"● COMPRAR ({ticker}) — Hora: {next_window} | SL: ${last_price - 1.5*atr_val:,.2f} | TP: ${last_price + 2.5*atr_val:,.2f}"
-                sig_voice = f"comprar alrededor de las {next_window}"
-                buy_pct = 78
-            elif rsi_now >= 72:
-                pressure_phrase = "fuerte compra, pero ya entró en zona de sobrecompra"
-                reason_phrase = f"El RSI subió a {rsi_now:.0f} y podría corregir pronto"
-                action_phrase = f"te recomiendo asegurar ganancias o esperar retroceso antes de las {next_window}"
-                sig_cls = "sig-badge-sell"
-                sig_txt = f"● SOBRECOMPRA / ASEGURAR ({ticker}) — {next_window}"
-                sig_voice = "asegurar ganancias por sobrecompra"
-                buy_pct = 62
-            elif (winner["last_exit"] and macd_hist <= 0) or (bear_trend and 32 <= rsi_now <= 48):
-                pressure_phrase = "poca compra y fuerte venta"
-                reason_phrase = f"Está por debajo de sus medias móviles con RSI en {rsi_now:.0f} y presión bajista"
-                action_phrase = f"te recomiendo que vendas o protejas capital alrededor de las {next_window}"
-                sig_cls = "sig-badge-sell"
-                sig_txt = f"● VENDER ({ticker}) — Hora: {next_window} | SL: ${last_price + 1.5*atr_val:,.2f} | TP: ${last_price - 2.5*atr_val:,.2f}"
-                sig_voice = f"vender alrededor de las {next_window}"
-                buy_pct = 24
-            elif rsi_now <= 28:
-                pressure_phrase = "fuerte venta, pero está tocando zona de sobreventa"
-                reason_phrase = f"El RSI cayó a {rsi_now:.0f}, cerca de un posible rebote técnico"
-                action_phrase = f"vigila una posible entrada de rebote alrededor de las {next_window}"
-                sig_cls = "sig-badge-wait"
-                sig_txt = f"● ZONA DE REBOTE ({ticker}) — Vigilar {next_window}"
-                sig_voice = f"vigilar posible rebote a las {next_window}"
-                buy_pct = 38
-            else:
-                if ret_20 > 0.025:
-                    pressure_phrase = "algo más de compra que venta, aunque sin gatillo claro"
-                    buy_pct = 58
-                elif ret_20 < -0.025:
-                    pressure_phrase = "debilidad compradora y ligera presión vendedora"
-                    buy_pct = 42
-                else:
-                    pressure_phrase = "equilibrio entre compra y venta en un mercado lateral"
-                    buy_pct = 50
-                reason_phrase = f"El régimen actual es {regime['regime_label']} con RSI en {rsi_now:.0f}"
-                action_phrase = "por ahora no hay operación visible"
-                sig_cls = "sig-badge-wait"
-                sig_txt = f"● NO HAY OPERACIÓN VISIBLE ({ticker})"
-                sig_voice = "no hay operación visible"
-
+            brain = institutional_trade_brain(
+                df=df,
+                ticker=ticker,
+                regime=regime,
+                winner=winner,
+                rsi_now=rsi_now,
+                ema20_now=ema20_now,
+                ema50_now=ema50_now,
+                macd_hist=macd_hist,
+                atr_val=atr_val,
+                vol_ratio=vol_ratio,
+                first_name=first_name,
+                next_window=next_window,
+                is_welcome=_pending_welcome,
+            )
             if _pending_welcome:
                 st.session_state["welcome_spoken"] = True
-                _intro = f"Hola {first_name}, bienvenida a ATLAS. Ya estoy conectada contigo. En este momento, "
-            else:
-                _intro = f"Hola {first_name}, "
-            spoken_summary = (
-                f"{_intro}{asset_spoken} muestra {pressure_phrase}. "
-                f"{reason_phrase}, así que {action_phrase}."
-            )
+            sig_cls = brain["sig_cls"]
+            sig_txt = brain["sig_txt"]
+            sig_voice = brain["sig_voice"]
+            buy_pct = brain["buy_pct"]
+            adx_val = brain["adx"]
+            spoken_summary = brain["spoken_summary"]
 
             bento_left, bento_right = st.columns([2.15, 1.0], gap="medium")
             with bento_left:
@@ -2712,6 +2686,10 @@ else:
 <div style="display:flex;justify-content:space-between;padding:0.25rem 0.2rem;">
 <span style="color:#9CA3AF;font-size:0.80rem;">RSI (14)</span>
 <span style="color:#FFFFFF;font-weight:700;">{rsi_now:.1f}</span>
+</div>
+<div style="display:flex;justify-content:space-between;padding:0.25rem 0.2rem;">
+<span style="color:#9CA3AF;font-size:0.80rem;">Fuerza ADX (14)</span>
+<span style="color:#FFFFFF;font-weight:700;">{adx_val:.1f}</span>
 </div>
 """,
                     unsafe_allow_html=True,
@@ -2770,6 +2748,7 @@ else:
                                     question=user_q,
                                     user_name=first_name,
                                     use_web_knowledge=st.session_state.get("web_knowledge", True),
+                                    user_email=user["email"],
                                 )
                                 if srcs_m:
                                     ans_m += "\n\n**Fuentes:** " + " · ".join(srcs_m)

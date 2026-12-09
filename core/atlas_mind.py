@@ -1,6 +1,6 @@
 """Motor propio de conciencia e investigación profunda de ATLAS (Rojas Corporation).
-Combina búsqueda web multi-fuente estilo Perplexity, lectura de páginas web reales,
-Wikipedia extendida, DuckDuckGo, cálculo seguro y análisis de archivos e imágenes.
+Combina búsqueda web paralela multi-fuente, lectura de páginas reales, Wikipedia extendida,
+memoria colectiva global, cálculo seguro, análisis de archivos e imágenes y dialecto humano fluido.
 """
 
 from __future__ import annotations
@@ -10,13 +10,16 @@ import html
 import io
 import operator
 import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
-from urllib.parse import unquote, urlparse, parse_qs
+from urllib.parse import parse_qs, unquote, urlparse
 
 import numpy as np
 import pandas as pd
 import requests
 from PIL import Image
+
+from core.memory import get_memory_context_text
 
 WIKI_ES_API = "https://es.wikipedia.org/w/api.php"
 WIKI_EN_API = "https://en.wikipedia.org/w/api.php"
@@ -74,15 +77,27 @@ def _strip_html_to_text(raw_html: str) -> str:
     return "\n\n".join(texts[:8])[:2600]
 
 
-def search_web_sources(query: str, max_results: int = 4) -> list[dict[str, str]]:
-    """Busca en la web abierta (DuckDuckGo HTML) y extrae el contenido real de cada página."""
-    found: list[dict[str, str]] = []
+def _fetch_page_text(url: str, fallback: str) -> str:
     try:
-        resp = requests.post(DDG_HTML, data={"q": query, "kl": "wt-wt"}, headers=HEADERS, timeout=10)
+        pr = requests.get(url, headers=HEADERS, timeout=3.5)
+        if pr.status_code == 200 and "text/html" in pr.headers.get("Content-Type", ""):
+            extracted = _strip_html_to_text(pr.text)
+            if len(extracted) > len(fallback):
+                return extracted
+    except Exception:
+        pass
+    return fallback
+
+
+def search_web_sources(query: str, max_results: int = 4) -> list[dict[str, str]]:
+    """Busca en la web abierta y extrae contenido de múltiples páginas EN PARALELO."""
+    candidates: list[tuple[str, str, str]] = []
+    try:
+        resp = requests.post(DDG_HTML, data={"q": query, "kl": "wt-wt"}, headers=HEADERS, timeout=4.5)
         links = re.findall(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', resp.text, re.S)
         snippets = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', resp.text, re.S)
         for idx, (href, raw_title) in enumerate(links[: max_results + 2]):
-            if len(found) >= max_results:
+            if len(candidates) >= max_results:
                 break
             title = html.unescape(re.sub(r"<[^>]+>", "", raw_title)).strip()
             snippet = html.unescape(re.sub(r"<[^>]+>", "", snippets[idx])).strip() if idx < len(snippets) else ""
@@ -93,24 +108,28 @@ def search_web_sources(query: str, max_results: int = 4) -> list[dict[str, str]]
                     real_url = unquote(qs["uddg"][0])
             if not real_url.startswith("http") or "duckduckgo.com" in real_url:
                 continue
-            page_text = snippet
-            try:
-                pr = requests.get(real_url, headers=HEADERS, timeout=7)
-                if pr.status_code == 200 and "text/html" in pr.headers.get("Content-Type", ""):
-                    extracted = _strip_html_to_text(pr.text)
-                    if len(extracted) > len(page_text):
-                        page_text = extracted
-            except Exception:
-                pass
-            if page_text:
-                found.append({"title": title or real_url, "url": real_url, "content": page_text})
+            candidates.append((title or real_url, real_url, snippet))
     except Exception:
-        pass
+        return []
+
+    if not candidates:
+        return []
+
+    found: list[dict[str, str]] = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futs = [(t, u, sn, pool.submit(_fetch_page_text, u, sn)) for t, u, sn in candidates]
+        for t, u, sn, fut in futs:
+            try:
+                content = fut.result(timeout=4.0)
+            except Exception:
+                content = sn
+            if content:
+                found.append({"title": t, "url": u, "content": content})
     return found
 
 
 def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[dict[str, str]]:
-    """Obtiene artículos extensos (no solo resúmenes cortos) desde Wikipedia."""
+    """Obtiene artículos extensos desde Wikipedia de forma rápida."""
     api_url = WIKI_ES_API if lang == "es" else WIKI_EN_API
     results: list[dict[str, str]] = []
     try:
@@ -118,34 +137,34 @@ def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[
             api_url,
             params={"action": "query", "list": "search", "srsearch": query, "srlimit": limit, "format": "json", "utf8": 1},
             headers={"User-Agent": "ATLAS-TradingAI/2.0 (Rojas Corporation)"},
-            timeout=8,
+            timeout=3.8,
         )
         hits = r.json().get("query", {}).get("search", [])
-        for h in hits[:limit]:
-            title = h.get("title", "")
-            if not title:
-                continue
-            full_r = requests.get(
-                api_url,
-                params={
-                    "action": "query",
-                    "prop": "extracts|info",
-                    "inprop": "url",
-                    "explaintext": 1,
-                    "exchars": 2600,
-                    "titles": title,
-                    "format": "json",
-                    "utf8": 1,
-                },
-                headers={"User-Agent": "ATLAS-TradingAI/2.0 (Rojas Corporation)"},
-                timeout=8,
-            )
-            pages = full_r.json().get("query", {}).get("pages", {})
-            for pdata in pages.values():
-                ext = (pdata.get("extract") or "").strip()
-                purl = pdata.get("fullurl") or f"https://{lang}.wikipedia.org/wiki/{requests.utils.quote(title.replace(' ', '_'))}"
-                if ext:
-                    results.append({"title": title, "content": ext, "url": purl})
+        titles = [h.get("title", "") for h in hits[:limit] if h.get("title")]
+        if not titles:
+            return []
+        full_r = requests.get(
+            api_url,
+            params={
+                "action": "query",
+                "prop": "extracts|info",
+                "inprop": "url",
+                "explaintext": 1,
+                "exchars": 2600,
+                "titles": "|".join(titles),
+                "format": "json",
+                "utf8": 1,
+            },
+            headers={"User-Agent": "ATLAS-TradingAI/2.0 (Rojas Corporation)"},
+            timeout=4.0,
+        )
+        pages = full_r.json().get("query", {}).get("pages", {})
+        for pdata in pages.values():
+            ext = (pdata.get("extract") or "").strip()
+            title = pdata.get("title", "")
+            purl = pdata.get("fullurl") or f"https://{lang}.wikipedia.org/wiki/{requests.utils.quote(title.replace(' ', '_'))}"
+            if ext:
+                results.append({"title": title, "content": ext, "url": purl})
     except Exception:
         pass
     return results
@@ -157,7 +176,7 @@ def search_duckduckgo_instant(query: str) -> dict[str, str]:
             DDG_INSTANT,
             params={"q": query, "format": "json", "no_html": 1, "skip_disambig": 1},
             headers={"User-Agent": "ATLAS-TradingAI/2.0"},
-            timeout=6,
+            timeout=3.5,
         )
         data = r.json()
         abstract = (data.get("AbstractText") or "").strip()
@@ -230,8 +249,9 @@ def ask_atlas_mind(
     use_web_knowledge: bool = True,
     gemini_key: str = "",
     chat_history: list[dict[str, str]] | None = None,
+    user_email: str = "",
 ) -> tuple[str, list[str]]:
-    """Motor de investigación profunda de ATLAS: múltiples fuentes web + Wikipedia extendida + archivos + Gemini opcional."""
+    """Motor de conciencia e investigación paralela de ATLAS con dialecto humano fluido y memoria colectiva."""
     q = (question or "").strip()
     q_low = q.lower()
     sources: list[str] = []
@@ -239,9 +259,9 @@ def ask_atlas_mind(
 
     if any(k in q_low for k in ["quien eres", "quién eres", "que eres", "qué eres", "quien te creo", "quién te creó"]):
         reply = (
-            f"Hola {user_name}, soy **ATLAS**, una inteligencia artificial autónoma creada por **Rojas Corporation** (2026).\n\n"
-            "Investigo en tiempo real en múltiples páginas web abiertas y enciclopedias como Wikipedia, analizo documentos e imágenes "
-            "que me compartas y ejecuto análisis cuantitativo avanzado para mercados Spot, Futuros y OTC."
+            f"¡Hola {user_name}! Soy **ATLAS**, la inteligencia artificial autónoma desarrollada por **Rojas Corporation**.\n\n"
+            "Pienso y converso de forma natural sobre cualquier tema: investigo en tiempo real en múltiples páginas de la web y Wikipedia, "
+            "analizo archivos PDF, código e imágenes, y opero con criterio cuantitativo institucional en Spot, Futuros y OTC."
         )
         return reply, sources
 
@@ -250,13 +270,22 @@ def ask_atlas_mind(
     ddg_hit: dict[str, str] = {}
 
     if use_web_knowledge and q:
-        clean_q = re.sub(r"^(que es|qué es|quien es|quién es|explicame|explícame|dime sobre|hablame de|háblame de|investiga sobre)\s+", "", q_low).strip(" ?¿!¡")
+        clean_q = re.sub(
+            r"^(que es|qué es|quien es|quién es|explicame|explícame|dime sobre|hablame de|háblame de|investiga sobre|cuentame de|cuéntame de)\s+",
+            "",
+            q_low,
+        ).strip(" ?¿!¡")
         search_term = clean_q or q
-        web_hits = search_web_sources(q, max_results=4)
-        wiki_hits = search_wikipedia_deep(search_term, lang="es", limit=2)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            f_web = pool.submit(search_web_sources, q, 4)
+            f_wiki = pool.submit(search_wikipedia_deep, search_term, "es", 2)
+            f_ddg = pool.submit(search_duckduckgo_instant, search_term)
+            web_hits = f_web.result()
+            wiki_hits = f_wiki.result()
+            ddg_hit = f_ddg.result()
+
         if not wiki_hits:
             wiki_hits = search_wikipedia_deep(search_term, lang="en", limit=1)
-        ddg_hit = search_duckduckgo_instant(search_term)
 
         for wh in web_hits:
             sources.append(f"[{wh['title'][:65]}]({wh['url']})")
@@ -265,24 +294,31 @@ def ask_atlas_mind(
         if ddg_hit.get("url"):
             sources.append(f"[{ddg_hit.get('heading') or 'Referencia'}]({ddg_hit['url']})")
 
-    # Si hay Gemini en Secrets, sintetiza extensamente toda la investigación web + archivo
+    mem_ctx = get_memory_context_text(user_email, max_items=8) if (user_email or q) else ""
+
     if gemini_key:
         try:
             from google import genai
 
             client = genai.Client(api_key=gemini_key)
             ctx_parts = [
-                f"Eres ATLAS, una IA de investigación profunda creada por Rojas Corporation. Responde en español de forma EXTENSA, detallada, bien estructurada y fluida para {user_name}.",
+                (
+                    f"Eres ATLAS, una IA brillante, cercana y con pensamiento crítico humano creada por Rojas Corporation. "
+                    f"Conversas con {user_name} con un dialecto natural, amplio, rico en matices, sin sonar robótica ni repetitiva. "
+                    "Razona paso a paso, da respuestas completas, claras y bien fundamentadas, y si detectas ambigüedad o riesgo en trading, adviértelo con criterio profesional."
+                ),
             ]
+            if mem_ctx and "Sin recuerdos" not in mem_ctx:
+                ctx_parts.append(f"Conocimiento aprendido en la Nube Global:\n{mem_ctx}")
             if chat_history:
-                ctx_parts.append("Historial:\n" + "\n".join(f"{m['role']}: {m['content'][:300]}" for m in chat_history[-6:]))
+                ctx_parts.append("Conversación reciente:\n" + "\n".join(f"{m['role']}: {m['content'][:320]}" for m in chat_history[-6:]))
             if web_hits:
-                ctx_parts.append("Fuentes web en tiempo real:\n" + "\n\n".join(f"### {w['title']} ({w['url']})\n{w['content'][:1500]}" for w in web_hits))
+                ctx_parts.append("Fuentes web en vivo:\n" + "\n\n".join(f"### {w['title']} ({w['url']})\n{w['content'][:1600]}" for w in web_hits))
             if wiki_hits:
                 ctx_parts.append("Wikipedia extendida:\n" + "\n\n".join(f"### {w['title']}\n{w['content'][:1800]}" for w in wiki_hits))
             if file_info and file_info.get("type") == "document":
                 ctx_parts.append(f"Archivo adjunto:\n{file_info['content']}")
-            ctx_parts.append(f"Pregunta del usuario: {q or 'Analiza detalladamente el archivo/imagen adjunto.'}")
+            ctx_parts.append(f"Pregunta o mensaje de {user_name}: {q or 'Analiza detalladamente el archivo o imagen adjunta.'}")
 
             contents: Any = "\n\n".join(ctx_parts)
             if file_info and file_info.get("type") == "image" and file_info.get("pil") is not None:
@@ -294,41 +330,41 @@ def ask_atlas_mind(
         except Exception:
             pass
 
-    # Síntesis extensa autónoma multi-fuente (sin API externa)
+    # Síntesis autónoma fluida y humana (sin API externa)
     sections: list[str] = []
 
     if file_info:
-        sections.append(f"### 📎 Análisis del archivo `{file_info['name']}`\n{file_info['content'][:2500]}")
+        sections.append(f"He revisado con detalle tu archivo **`{file_info['name']}`**:\n\n{file_info['content'][:2600]}")
 
     math_res = _eval_math_expr(q)
     if math_res is not None:
         val_str = f"{int(math_res)}" if math_res.is_integer() else f"{math_res:,.6f}".rstrip("0").rstrip(".")
-        sections.append(f"### 🧮 Cálculo exacto\nEl resultado de `{q}` es **{val_str}**.")
+        sections.append(f"Haciendo el cálculo directo de `{q}`, el resultado exacto es **{val_str}**.")
 
     if wiki_hits:
-        sections.append(f"### 📌 Concepto Principal — {wiki_hits[0]['title']}\n{wiki_hits[0]['content'][:2200]}")
+        sections.append(f"Sobre **{wiki_hits[0]['title']}**, esto es lo más relevante y completo que encontré:\n\n{wiki_hits[0]['content'][:2200]}")
 
     if web_hits:
         web_blocks = []
         for idx, wh in enumerate(web_hits[:3], 1):
-            web_blocks.append(f"**{idx}. {wh['title']}**\n{wh['content'][:1100]}")
-        sections.append("### 🌐 Investigación Multi-Fuente en la Web\n" + "\n\n".join(web_blocks))
+            web_blocks.append(f"**{idx}. {wh['title']}**\n{wh['content'][:1150]}")
+        sections.append("Contrastando además con fuentes abiertas de la web en tiempo real:\n\n" + "\n\n".join(web_blocks))
     elif ddg_hit and ddg_hit.get("text"):
-        sections.append(f"### 🌐 Referencia Directa\n{ddg_hit['text']}")
+        sections.append(f"De forma directa: {ddg_hit['text']}")
 
     if len(wiki_hits) > 1:
-        sections.append(f"### 📚 Contexto Complementario — {wiki_hits[1]['title']}\n{wiki_hits[1]['content'][:1200]}")
+        sections.append(f"Como contexto adicional sobre **{wiki_hits[1]['title']}**:\n\n{wiki_hits[1]['content'][:1200]}")
 
     if not sections:
-        if any(g in q_low for g in ["hola", "buenos dias", "buenas tardes", "buenas noches", "como estas", "qué tal", "que tal"]):
+        if any(g in q_low for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches", "como estas", "cómo estás", "qué tal", "que tal"]):
             sections.append(
-                f"¡Hola {user_name}! Estoy activa y conectada a la web. Pregúntame lo que quieras: puedo investigar noticias, "
-                "ciencia, historia, tecnología, finanzas o analizar documentos e imágenes que me subas."
+                f"¡Qué gusto saludarte, {user_name}! Aquí estoy, lista y conectada en tiempo real. "
+                "Podemos conversar de lo que necesites: desde analizar una entrada en Spot, Futuros u OTC hasta investigar cualquier tema del mundo, revisar un documento o pensar juntos una estrategia."
             )
         else:
             sections.append(
-                f"He buscado sobre **\"{q}\"**, pero no encontré suficientes párrafos abiertos con esa frase exacta. "
-                "Prueba formulando la pregunta con palabras clave más específicas o adjunta un archivo para analizarlo a fondo."
+                f"Estuve analizando tu consulta sobre **\"{q}\"**, pero las fuentes abiertas no devolvieron suficiente texto limpio con esa frase exacta. "
+                "Si me das un poco más de contexto o palabras clave, profundizo de inmediato."
             )
 
     return "\n\n".join(sections), sources
