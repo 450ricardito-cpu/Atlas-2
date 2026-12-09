@@ -12,3 +12,4 @@ requests
 edge-tts
 gTTS
 google-genai
+pypdf

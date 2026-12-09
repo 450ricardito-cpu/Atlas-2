@@ -19,6 +19,7 @@ import requests
 import streamlit as st
 from PIL import Image
 
+from core.atlas_mind import ask_atlas_mind
 from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
 from core.memory import add_memory, get_memories, get_memory_context_text, init_memory_db, update_memory_outcome
 from core.regime import detect_market_regime
@@ -625,6 +626,10 @@ if "atlas_theme" not in st.session_state:
     st.session_state["atlas_theme"] = "crema"
 if "gemini_key" not in st.session_state:
     st.session_state["gemini_key"] = _get_secret("GEMINI_API_KEY")
+if "web_knowledge" not in st.session_state:
+    st.session_state["web_knowledge"] = True
+if "public_chat_history" not in st.session_state:
+    st.session_state["public_chat_history"] = []
 
 
 auth_shell = st.empty()
@@ -1006,6 +1011,70 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
                         f"Para iniciar con {missing_prov} directo desde la nube, agrega sus credenciales OAuth y APP_BASE_URL en Streamlit Cloud → Settings → Secrets.",
                         "info",
                     )
+
+            # --- PREGÚNTALE A ATLAS (ACCESO LIBRE CON WIKIPEDIA, ARCHIVOS E IMÁGENES) ---
+            st.markdown(
+                """
+<div style="margin-top:2.2rem;padding:1.25rem 1.3rem;background:rgba(18,20,30,0.92);border:1px solid rgba(16,232,138,0.32);border-radius:20px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">
+<div style="font-size:1.25rem;font-weight:900;color:#FFFFFF;">🧠 Pregúntale a ATLAS</div>
+<div style="font-size:0.84rem;color:#9CA3AF;margin-top:0.2rem;">Pregúntame de cualquier tema (ciencia, historia, código, trading), mándame imágenes o sube archivos para analizarlos juntos.</div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+            pub_c1, pub_c2 = st.columns([0.65, 0.35])
+            with pub_c1:
+                st.session_state["voice_auto"] = st.toggle(
+                    "🔊 Que ATLAS hable en automático",
+                    value=st.session_state.get("voice_auto", True),
+                    key="pub_voice_toggle",
+                )
+            with pub_c2:
+                if st.button("🧹 Limpiar chat", key="pub_clear_chat", use_container_width=True):
+                    st.session_state["public_chat_history"] = []
+                    st.rerun()
+
+            for msg_p in st.session_state["public_chat_history"][-8:]:
+                with st.chat_message(msg_p["role"], avatar="🌐" if msg_p["role"] == "assistant" else "👤"):
+                    st.markdown(msg_p["content"])
+
+            pub_file = st.file_uploader(
+                "📎 Adjuntar imagen o archivo (opcional)",
+                type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
+                key="pub_atlas_file",
+            )
+            q_col1, q_col2 = st.columns([0.80, 0.20])
+            with q_col1:
+                pub_q = st.text_input(
+                    "Escribe tu pregunta aquí",
+                    placeholder="Ej: ¿Qué es la física cuántica? o analiza este archivo...",
+                    key="pub_atlas_input",
+                    label_visibility="collapsed",
+                )
+            with q_col2:
+                send_pub = st.button("Preguntar", key="pub_atlas_send", type="primary", use_container_width=True)
+
+            if send_pub and (pub_q.strip() or pub_file is not None):
+                user_msg_txt = pub_q.strip() or f"Analiza el archivo adjunto: {pub_file.name}"
+                st.session_state["public_chat_history"].append({"role": "user", "content": user_msg_txt})
+                with st.spinner("ATLAS está consultando su conciencia y Wikipedia..."):
+                    ans_txt, ans_srcs = ask_atlas_mind(
+                        question=pub_q,
+                        user_name="amigo",
+                        uploaded_file=pub_file,
+                        use_web_knowledge=st.session_state.get("web_knowledge", True),
+                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
+                        chat_history=st.session_state["public_chat_history"],
+                    )
+                full_ans = ans_txt
+                if ans_srcs:
+                    full_ans += "\n\n**Fuentes consultadas:** " + " · ".join(ans_srcs)
+                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_ans})
+                with st.chat_message("assistant", avatar="🌐"):
+                    st.markdown(full_ans)
+                if st.session_state.get("voice_auto", True):
+                    speak_atlas(ans_txt[:550], autoplay=True, force=True)
 
             # --- GALERÍA ANIMADA DE CAPTURAS REALES DEBAJO DEL INICIO DE SESIÓN ---
             assets_dir = Path(__file__).parent / "assets"
@@ -1444,8 +1513,12 @@ if st.session_state["active_view"] == "settings":
     )
 
     new_voice_auto = st.toggle(
-        "🔊 Voz automática (ATLAS habla por sí sola al analizar)",
+        "🔊 Voz automática (ATLAS habla por sí sola en saludos, escaneos y chat)",
         value=st.session_state.get("voice_auto", True),
+    )
+    st.session_state["web_knowledge"] = st.toggle(
+        "🌐 Conocimiento universal en vivo (Wikipedia y fuentes abiertas)",
+        value=st.session_state.get("web_knowledge", True),
     )
 
     with st.expander("🔧 Conexiones avanzadas (opcional)", expanded=False):
@@ -2235,16 +2308,28 @@ else:
                     user_q = st.text_input("Pregunta", placeholder="¿Por qué ganó esta estrategia?", key=f"q_{active_tab}")
                     if st.button("Enviar a ATLAS", key=f"ask_{active_tab}", use_container_width=True) and user_q:
                         if not gemini_key:
-                            local_ans = (
-                                f"**Diagnóstico ATLAS para {ticker}:**\n\n"
-                                f"- **Estrategia líder:** `{winner['strategy']}` con **{winner['return_pct']:.2f}%** de retorno, Sharpe **{winner['sharpe']:.2f}** y Win Rate de **{winner['win_rate_pct']:.1f}%**.\n"
-                                f"- **Régimen actual:** {regime['regime_label']} ({regime['confidence']:.0%} de confianza).\n"
-                                f"- **Indicadores:** RSI(14) en **{rsi_now:.1f}**, EMA 20 en **${ema20_now:,.2f}** vs EMA 50 en **${ema50_now:,.2f}**.\n"
-                                f"- **Recomendación actual:** {sig_txt}."
-                            )
-                            st.markdown(local_ans)
-                            if st.session_state.get("voice_auto"):
-                                speak_atlas(spoken_summary, autoplay=True, force=True)
+                            if any(w in user_q.lower() for w in ["estrategia", "precio", "compra", "venta", "rsi", "macd", "mercado", "por qué", "por que", "señal"]):
+                                local_ans = (
+                                    f"**Diagnóstico ATLAS para {ticker}:**\n\n"
+                                    f"- **Estrategia líder:** `{winner['strategy']}` con **{winner['return_pct']:.2f}%** de retorno, Sharpe **{winner['sharpe']:.2f}** y Win Rate de **{winner['win_rate_pct']:.1f}%**.\n"
+                                    f"- **Régimen actual:** {regime['regime_label']} ({regime['confidence']:.0%} de confianza).\n"
+                                    f"- **Indicadores:** RSI(14) en **{rsi_now:.1f}**, EMA 20 en **${ema20_now:,.2f}** vs EMA 50 en **${ema50_now:,.2f}**.\n"
+                                    f"- **Recomendación actual:** {sig_txt}."
+                                )
+                                st.markdown(local_ans)
+                                if st.session_state.get("voice_auto"):
+                                    speak_atlas(spoken_summary, autoplay=True, force=True)
+                            else:
+                                ans_m, srcs_m = ask_atlas_mind(
+                                    question=user_q,
+                                    user_name=first_name,
+                                    use_web_knowledge=st.session_state.get("web_knowledge", True),
+                                )
+                                if srcs_m:
+                                    ans_m += "\n\n**Fuentes:** " + " · ".join(srcs_m)
+                                st.markdown(ans_m)
+                                if st.session_state.get("voice_auto"):
+                                    speak_atlas(ans_m[:550], autoplay=True, force=True)
                         else:
                             try:
                                 from google import genai
