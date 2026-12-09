@@ -1448,16 +1448,17 @@ if st.session_state["active_view"] == "settings":
         value=st.session_state.get("voice_auto", True),
     )
 
-    st.session_state["elevenlabs_key"] = st.text_input(
-        "Clave API ElevenLabs (voz personalizada)",
-        value=st.session_state.get("elevenlabs_key", _get_secret("ELEVENLABS_API_KEY")),
-        type="password",
-    )
-    st.session_state["gemini_key"] = st.text_input(
-        "Clave API Gemini (chat, OTC visual y estudio de videos)",
-        value=st.session_state.get("gemini_key", _get_secret("GEMINI_API_KEY")),
-        type="password",
-    )
+    with st.expander("🔧 Conexiones avanzadas (opcional)", expanded=False):
+        st.session_state["elevenlabs_key"] = st.text_input(
+            "ElevenLabs (voz personalizada)",
+            value=st.session_state.get("elevenlabs_key", _get_secret("ELEVENLABS_API_KEY")),
+            type="password",
+        )
+        st.session_state["gemini_key"] = st.text_input(
+            "Gemini (IA multimodal)",
+            value=st.session_state.get("gemini_key", _get_secret("GEMINI_API_KEY")),
+            type="password",
+        )
 
     c_s1, c_s2 = st.columns(2)
     with c_s1:
@@ -1629,20 +1630,19 @@ if active_tab == "Nube":
         st.subheader("🎥 Pasar Video para que ATLAS estudie")
         st.caption("Sube un video de trading (.mp4, .mov, .webm) o pega un enlace/tema para que Atlas extraiga reglas y las guarde en su memoria.")
 
-        gemini_key = st.text_input(
-            "Clave API de Gemini (necesaria para estudiar videos)",
-            value=st.session_state.get("gemini_key", _get_secret("GEMINI_API_KEY")),
-            type="password",
-            key="nube_gemini_key",
-        )
+        gemini_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
         video_file = st.file_uploader("Sube un video para estudiar", type=["mp4", "mov", "webm", "mkv"])
         yt_link = st.text_input("O pega un enlace de YouTube / notas de estudio", placeholder="https://youtu.be/...")
 
         if st.button("🧠 Estudiar y Guardar en Memoria", type="primary", use_container_width=True):
-            if not gemini_key:
-                st.warning("Ingresa tu clave gratuita de Gemini API arriba para que Atlas estudie el video.")
-            elif video_file is None and not yt_link.strip():
-                st.warning("Sube un video o pega un enlace para que Atlas lo estudie.")
+            if video_file is None and not yt_link.strip():
+                st.warning("Sube un video o pega un enlace o nota para que Atlas lo guarde.")
+            elif not gemini_key:
+                src_label = video_file.name if video_file is not None else yt_link.strip()[:80]
+                summary_local = f"Material guardado en la Nube de ATLAS: {src_label}. Úsalo como referencia activa en tus análisis."
+                add_memory(user["email"], "Estudio Video", src_label, summary_local, outcome="pendiente")
+                st.success("Material guardado en tu Nube.")
+                st.markdown(summary_local)
             else:
                 try:
                     from google import genai
@@ -1939,11 +1939,7 @@ elif active_tab == "OTC":
         st.subheader("Escáner Visual OTC")
         st.caption("Captura o sube la imagen de cualquier gráfico OTC de tu bróker y ATLAS leerá la estructura y señal.")
 
-        api_key = st.text_input(
-            "Clave API de Gemini (gratis en aistudio.google.com)",
-            value=st.session_state.get("gemini_key", _get_secret("GEMINI_API_KEY")),
-            type="password",
-        )
+        api_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
 
         tab_up, tab_cam = st.tabs(["Subir captura", "Cámara del teléfono"])
         with tab_up:
@@ -1958,7 +1954,22 @@ elif active_tab == "OTC":
 
             if st.button("Escanear Gráfico OTC con ATLAS", type="primary", use_container_width=True):
                 if not api_key:
-                    st.warning("Ingresa tu clave de Gemini API arriba para activar el escáner visual.")
+                    import numpy as _np
+                    arr = _np.array(image.convert("RGB"))
+                    right_half = arr[:, arr.shape[1] // 2 :, :]
+                    r, g, b = right_half[:, :, 0].astype(int), right_half[:, :, 1].astype(int), right_half[:, :, 2].astype(int)
+                    green_px = int(_np.sum((g > r + 25) & (g > b + 15)))
+                    red_px = int(_np.sum((r > g + 25) & (r > b + 15)))
+                    tot_px = max(1, green_px + red_px)
+                    bull_ratio = green_px / tot_px * 100.0
+                    if bull_ratio >= 58:
+                        local_res = f"**Lectura Visual ATLAS:** Predominio de velas alcistas ({bull_ratio:.0f}% verdes vs {100-bull_ratio:.0f}% rojas en la zona reciente). Sesgo **COMPRAR / CALL** si confirma ruptura limpia."
+                    elif bull_ratio <= 42:
+                        local_res = f"**Lectura Visual ATLAS:** Predominio de velas bajistas ({100-bull_ratio:.0f}% rojas vs {bull_ratio:.0f}% verdes en la zona reciente). Sesgo **VENDER / PUT** si continúa el rechazo."
+                    else:
+                        local_res = f"**Lectura Visual ATLAS:** Equilibrio entre velas verdes ({bull_ratio:.0f}%) y rojas ({100-bull_ratio:.0f}%). **ESPERAR** mejor confirmación."
+                    st.session_state["otc_last_analysis"] = local_res
+                    add_memory(user["email"], "OTC Visual", "Análisis de captura", local_res[:300], outcome="pendiente")
                 else:
                     try:
                         from google import genai
@@ -2220,17 +2231,20 @@ else:
 
             with c_bot2:
                 with st.expander("💬 Pregúntale a ATLAS (con Memoria Nube)", expanded=True):
-                    gemini_key = st.text_input(
-                        "Clave API de Gemini",
-                        value=st.session_state.get("gemini_key", _get_secret("GEMINI_API_KEY")),
-                        type="password",
-                        key=f"gem_key_{active_tab}",
-                        placeholder="Pega tu API key de Gemini",
-                    )
+                    gemini_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
                     user_q = st.text_input("Pregunta", placeholder="¿Por qué ganó esta estrategia?", key=f"q_{active_tab}")
                     if st.button("Enviar a ATLAS", key=f"ask_{active_tab}", use_container_width=True) and user_q:
                         if not gemini_key:
-                            st.warning("Ingresa tu clave gratuita de Gemini API (aistudio.google.com).")
+                            local_ans = (
+                                f"**Diagnóstico ATLAS para {ticker}:**\n\n"
+                                f"- **Estrategia líder:** `{winner['strategy']}` con **{winner['return_pct']:.2f}%** de retorno, Sharpe **{winner['sharpe']:.2f}** y Win Rate de **{winner['win_rate_pct']:.1f}%**.\n"
+                                f"- **Régimen actual:** {regime['regime_label']} ({regime['confidence']:.0%} de confianza).\n"
+                                f"- **Indicadores:** RSI(14) en **{rsi_now:.1f}**, EMA 20 en **${ema20_now:,.2f}** vs EMA 50 en **${ema50_now:,.2f}**.\n"
+                                f"- **Recomendación actual:** {sig_txt}."
+                            )
+                            st.markdown(local_ans)
+                            if st.session_state.get("voice_auto"):
+                                speak_atlas(spoken_summary, autoplay=True, force=True)
                         else:
                             try:
                                 from google import genai
