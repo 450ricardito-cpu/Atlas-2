@@ -401,15 +401,21 @@ def _init_db():
 def touch_and_count_online(session_id: str) -> tuple[int, int]:
     now = datetime.now()
     cutoff = (now - timedelta(minutes=10)).isoformat()
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO active_sessions (session_id, last_seen) VALUES (?, ?)",
-            (session_id, now.isoformat()),
-        )
-        conn.execute("DELETE FROM active_sessions WHERE last_seen < ?", (cutoff,))
-        online_n = conn.execute("SELECT COUNT(*) FROM active_sessions").fetchone()[0]
-        total_u = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    return max(1, int(online_n)), int(total_u)
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS active_sessions (session_id TEXT PRIMARY KEY, last_seen TEXT NOT NULL)"
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO active_sessions (session_id, last_seen) VALUES (?, ?)",
+                (session_id, now.isoformat()),
+            )
+            conn.execute("DELETE FROM active_sessions WHERE last_seen < ?", (cutoff,))
+            online_n = conn.execute("SELECT COUNT(*) FROM active_sessions").fetchone()[0]
+            total_u = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        return max(1, int(online_n)), int(total_u)
+    except Exception:
+        return 1, 1
 
 
 def _hash_pw(password: str) -> str:
@@ -558,24 +564,38 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
 ELEVENLABS_VOICE_ID = "ByzPpv6d6pT90CCpgb7k"
 
 
-def _clean_speech_text(raw: str) -> str:
-    # Quitar markdown, URLs y encabezados para que lo hablado concuerde limpio con el texto
+def _clean_display_text(raw: str) -> str:
     t = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", raw)
     t = re.sub(r"[#*_`>]+", " ", t)
+    return " ".join(t.split())
+
+
+def _clean_speech_text(raw: str) -> str:
+    t = _clean_display_text(raw)
     t = t.replace("%", " por ciento").replace("OTC", "o te ce").replace("RSI", "erre ese i").replace("MACD", "mac de")
     t = t.replace("USDT", "u ese de te").replace("/", " contra ").replace("|", ", ").replace("•", ", ")
     return " ".join(t.split())
 
 
-def _render_voice_wave(audio_bytes: bytes, autoplay: bool = True):
-    """Renderiza una línea/onda sonora animada al ritmo del audio sin barra de nota de voz."""
+def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool = True):
+    """Renderiza el orbe luminoso animado a la izquierda y el texto sincronizado en vivo a la derecha."""
+    import json as _json
     b64 = base64.b64encode(audio_bytes).decode("ascii")
-    uid = f"w_{abs(hash(b64[:40]))}"
+    uid = f"orb_{abs(hash(b64[:48] + spoken_text[:24]))}"
     auto_attr = "autoplay" if autoplay else ""
-    html_wave = f"""
-    <div style="display:flex;align-items:center;gap:10px;background:rgba(17,18,22,0.86);border:1px solid rgba(74,222,128,0.35);border-radius:999px;padding:6px 14px;height:46px;box-sizing:border-box;">
-      <button id="btn_{uid}" onclick="toggle_{uid}()" style="background:#4ADE80;color:#062819;border:none;border-radius:50%;width:28px;height:28px;font-weight:900;cursor:pointer;flex-shrink:0;font-size:12px;">▶</button>
-      <canvas id="cv_{uid}" height="32" style="width:100%;height:32px;display:block;"></canvas>
+    safe_words = _json.dumps(spoken_text.split() if spoken_text else ["ATLAS", "hablando..."])
+    html_orb = f"""
+    <div id="box_{uid}" style="display:flex;align-items:center;gap:14px;background:rgba(13,17,28,0.92);border:1px solid rgba(56,189,248,0.30);border-radius:18px;padding:10px 16px;min-height:68px;box-sizing:border-box;box-shadow:0 8px 26px rgba(0,0,0,0.42);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;">
+      <button id="btn_{uid}" onclick="toggle_{uid}()" title="Reproducir / Pausar voz de ATLAS" style="background:transparent;border:none;padding:0;margin:0;cursor:pointer;flex-shrink:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;position:relative;outline:none;">
+        <canvas id="cv_{uid}" width="108" height="108" style="width:54px;height:54px;display:block;"></canvas>
+      </button>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:#60A5FA;">
+          <span id="dot_{uid}" style="width:7px;height:7px;border-radius:50%;background:#38BDF8;box-shadow:0 0 8px #38BDF8;display:inline-block;"></span>
+          <span id="st_{uid}">ATLAS · Hablando</span>
+        </div>
+        <div id="txt_{uid}" style="font-size:14.5px;font-weight:600;color:#F8FAFC;line-height:1.38;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"></div>
+      </div>
       <audio id="au_{uid}" {auto_attr} style="display:none;">
         <source src="data:audio/mp3;base64,{b64}" type="audio/mpeg">
       </audio>
@@ -584,14 +604,33 @@ def _render_voice_wave(audio_bytes: bytes, autoplay: bool = True):
     (function() {{
       const audio = document.getElementById("au_{uid}");
       const canvas = document.getElementById("cv_{uid}");
-      const btn = document.getElementById("btn_{uid}");
+      const txtEl = document.getElementById("txt_{uid}");
+      const stEl = document.getElementById("st_{uid}");
+      const dotEl = document.getElementById("dot_{uid}");
       const ctx = canvas.getContext("2d");
+      const words = {safe_words};
       let actx = null, analyser = null, dataArr = null, wired = false;
 
-      function resize() {{
-        canvas.width = canvas.clientWidth || 420;
+      function updateSubtitle() {{
+        if (!words || !words.length) return;
+        const dur = (audio.duration && isFinite(audio.duration) && audio.duration > 0) ? audio.duration : Math.max(2.5, words.length * 0.36);
+        const cur = audio.currentTime || 0;
+        const ratio = Math.min(1, Math.max(0, cur / dur));
+        const idx = Math.min(words.length - 1, Math.floor(ratio * words.length));
+        const winSize = 11;
+        const start = Math.max(0, Math.floor(idx / winSize) * winSize);
+        const end = Math.min(words.length, start + winSize);
+        const slice = words.slice(start, end);
+        const rel = idx - start;
+        txtEl.innerHTML = slice.map((w, i) => {{
+          if (i === rel && !audio.paused && !audio.ended) {{
+            return `<span style="color:#FFFFFF;text-shadow:0 0 10px rgba(56,189,248,0.65);">${{w}}</span>`;
+          }} else if (i < rel) {{
+            return `<span style="color:#CBD5E1;">${{w}}</span>`;
+          }}
+          return `<span style="color:#64748B;">${{w}}</span>`;
+        }}).join(" ");
       }}
-      resize();
 
       function wireAudio() {{
         if (wired) return;
@@ -600,7 +639,7 @@ def _render_voice_wave(audio_bytes: bytes, autoplay: bool = True):
           actx = new AudioCtx();
           const srcNode = actx.createMediaElementSource(audio);
           analyser = actx.createAnalyser();
-          analyser.fftSize = 128;
+          analyser.fftSize = 64;
           srcNode.connect(analyser);
           analyser.connect(actx.destination);
           dataArr = new Uint8Array(analyser.frequencyBinCount);
@@ -611,63 +650,100 @@ def _render_voice_wave(audio_bytes: bytes, autoplay: bool = True):
       window["toggle_{uid}"] = function() {{
         wireAudio();
         if (actx && actx.state === "suspended") actx.resume();
-        if (audio.paused) {{ audio.play().catch(()=>{{}}); btn.textContent = "❚❚"; }}
-        else {{ audio.pause(); btn.textContent = "▶"; }}
+        if (audio.paused || audio.ended) {{
+          if (audio.ended) audio.currentTime = 0;
+          audio.play().catch(()=>{{}});
+        }} else {{
+          audio.pause();
+        }}
       }};
 
-      audio.addEventListener("play", () => {{ wireAudio(); if (actx && actx.state === "suspended") actx.resume(); btn.textContent = "❚❚"; }});
-      audio.addEventListener("pause", () => {{ btn.textContent = "▶"; }});
-      audio.addEventListener("ended", () => {{ btn.textContent = "▶"; }});
+      audio.addEventListener("play", () => {{
+        wireAudio();
+        if (actx && actx.state === "suspended") actx.resume();
+        stEl.textContent = "ATLAS · Hablando";
+        dotEl.style.background = "#38BDF8";
+        dotEl.style.boxShadow = "0 0 10px #38BDF8";
+      }});
+      audio.addEventListener("pause", () => {{
+        if (!audio.ended) {{
+          stEl.textContent = "ATLAS · En pausa (toca el orbe)";
+          dotEl.style.background = "#94A3B8";
+          dotEl.style.boxShadow = "none";
+        }}
+      }});
+      audio.addEventListener("ended", () => {{
+        stEl.textContent = "ATLAS · Listo (toca el orbe para repetir)";
+        dotEl.style.background = "#10E88A";
+        dotEl.style.boxShadow = "0 0 8px #10E88A";
+        txtEl.innerHTML = `<span style="color:#E2E8F0;">${{words.slice(-11).join(" ")}}</span>`;
+      }});
+      audio.addEventListener("timeupdate", updateSubtitle);
 
       let phase = 0;
       function draw() {{
         requestAnimationFrame(draw);
-        const w = canvas.width, h = canvas.height, mid = h / 2;
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
         ctx.clearRect(0, 0, w, h);
-        ctx.lineWidth = 2.4;
-        ctx.strokeStyle = "#4ADE80";
-        ctx.beginPath();
         const playing = !audio.paused && !audio.ended;
+        let amp = 0.0;
         if (wired && analyser && playing) {{
-          analyser.getByteTimeDomainData(dataArr);
-          const step = w / dataArr.length;
-          for (let i = 0; i < dataArr.length; i++) {{
-            const v = (dataArr[i] - 128) / 128.0;
-            const y = mid + v * (h * 0.46);
-            if (i === 0) ctx.moveTo(0, y);
-            else ctx.lineTo(i * step, y);
-          }}
-        }} else {{
-          phase += playing ? 0.18 : 0.03;
-          const amp = playing ? 9 : 1.5;
-          for (let x = 0; x <= w; x += 4) {{
-            const env = Math.sin((x / w) * Math.PI);
-            const y = mid + Math.sin(x * 0.045 + phase) * amp * env;
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }}
+          analyser.getByteFrequencyData(dataArr);
+          let sum = 0;
+          for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
+          amp = Math.min(1.0, (sum / (dataArr.length * 140)));
+        }} else if (playing) {{
+          amp = 0.35 + 0.25 * Math.sin(phase * 2.3);
         }}
-        ctx.stroke();
+        phase += playing ? 0.09 : 0.03;
+
+        const baseR = 26 + amp * 9 + Math.sin(phase) * (playing ? 2.5 : 1.0);
+        // Halo exterior
+        const halo = ctx.createRadialGradient(cx, cy, baseR * 0.4, cx, cy, baseR + 18);
+        halo.addColorStop(0, playing ? "rgba(56,189,248,0.65)" : "rgba(59,130,246,0.32)");
+        halo.addColorStop(0.55, playing ? "rgba(37,99,235,0.28)" : "rgba(37,99,235,0.10)");
+        halo.addColorStop(1, "rgba(15,23,42,0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR + 18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Esfera 3D luminosa
+        const orb = ctx.createRadialGradient(cx - baseR * 0.28, cy - baseR * 0.28, baseR * 0.12, cx, cy, baseR);
+        orb.addColorStop(0, "#E0F2FE");
+        orb.addColorStop(0.32, "#38BDF8");
+        orb.addColorStop(0.75, "#2563EB");
+        orb.addColorStop(1, "#0F172A");
+        ctx.fillStyle = orb;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+        ctx.fill();
       }}
+      updateSubtitle();
       draw();
       if ({str(autoplay).lower()}) {{
-        audio.play().catch(() => {{ btn.textContent = "▶"; }});
+        audio.play().catch(() => {{
+          stEl.textContent = "Toca el orbe para escuchar";
+          dotEl.style.background = "#FBBF24";
+          dotEl.style.boxShadow = "0 0 8px #FBBF24";
+        }});
       }}
     }})();
     </script>
     """
-    components.html(html_wave, height=54)
+    components.html(html_orb, height=82)
 
 
 def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
-    """Genera audio natural y fluido en español y lo muestra como línea de onda sonora animada."""
+    """Genera audio natural y fluido en español y lo muestra con el orbe luminoso + subtítulos en vivo."""
     if autoplay and not force:
         if st.session_state.get("_audio_emitted_this_run", False):
             return
         st.session_state["_audio_emitted_this_run"] = True
 
-    text = _clean_speech_text(text)
-    if not text:
+    display_text = _clean_display_text(text)
+    speech_text = _clean_speech_text(text)
+    if not speech_text:
         return
     el_key = st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY")
     if el_key:
@@ -679,7 +755,7 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
                 "Accept": "audio/mpeg",
             }
             payload = {
-                "text": text,
+                "text": speech_text,
                 "model_id": "eleven_multilingual_v2",
                 "voice_settings": {
                     "stability": 0.36,
@@ -690,7 +766,7 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
             }
             resp = requests.post(url, json=payload, headers=headers, timeout=25)
             if resp.status_code == 200:
-                _render_voice_wave(resp.content, autoplay=autoplay)
+                _render_voice_wave(resp.content, spoken_text=display_text, autoplay=autoplay)
                 return
         except Exception:
             pass
@@ -699,7 +775,7 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
         import edge_tts
 
         async def _gen_edge() -> bytes:
-            communicate = edge_tts.Communicate(text, "es-VE-PaolaNeural", rate="+7%")
+            communicate = edge_tts.Communicate(speech_text, "es-VE-PaolaNeural", rate="+7%")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -708,7 +784,7 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
 
         audio_bytes = asyncio.run(_gen_edge())
         if audio_bytes:
-            _render_voice_wave(audio_bytes, autoplay=autoplay)
+            _render_voice_wave(audio_bytes, spoken_text=display_text, autoplay=autoplay)
             return
     except Exception:
         pass
@@ -717,279 +793,12 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
         from gtts import gTTS
 
         buf = io.BytesIO()
-        tts = gTTS(text=text, lang="es", slow=False)
+        tts = gTTS(text=speech_text, lang="es", slow=False)
         tts.write_to_fp(buf)
         buf.seek(0)
-        _render_voice_wave(buf.read(), autoplay=autoplay)
+        _render_voice_wave(buf.read(), spoken_text=display_text, autoplay=autoplay)
     except Exception:
         pass
-
-
-# --- BASE DE DATOS DE USUARIOS (SQLite) ---
-DB_PATH = Path(__file__).parent / "data" / "users.db"
-DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-
-def _init_db():
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                avatar TEXT DEFAULT '🦊',
-                avatar_b64 TEXT DEFAULT '',
-                theme TEXT DEFAULT 'crema',
-                voice_auto INTEGER DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS password_resets (
-                email TEXT PRIMARY KEY,
-                code TEXT NOT NULL,
-                expires_at TEXT NOT NULL
-            )
-            """
-        )
-        for ddl in [
-            "ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT '🦊'",
-            "ALTER TABLE users ADD COLUMN avatar_b64 TEXT DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN theme TEXT DEFAULT 'crema'",
-            "ALTER TABLE users ADD COLUMN voice_auto INTEGER DEFAULT 1",
-            "ALTER TABLE users ADD COLUMN surname TEXT DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN currency TEXT DEFAULT 'USD'",
-        ]:
-            try:
-                conn.execute(ddl)
-            except sqlite3.OperationalError:
-                pass
-    init_memory_db()
-
-
-def _hash_pw(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
-
-
-def register_user(name: str, email: str, password: str, surname: str = "", phone: str = "", currency: str = "USD") -> tuple[bool, str]:
-    try:
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.execute(
-                "INSERT INTO users (name, surname, email, password_hash, phone, currency, avatar, avatar_b64, theme, voice_auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (name.strip(), surname.strip(), email.strip().lower(), _hash_pw(password), phone.strip(), currency, "🦊", "", "crema", 1),
-            )
-        return True, "Cuenta creada correctamente."
-    except sqlite3.IntegrityError:
-        return False, "Ese correo ya está registrado. Inicia sesión en la otra pestaña."
-
-
-def authenticate_user(email: str, password: str) -> dict | None:
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE email = ? AND password_hash = ?",
-            (email.strip().lower(), _hash_pw(password)),
-        ).fetchone()
-    if row:
-        return {
-            "name": row[0],
-            "email": row[1],
-            "avatar": row[2] or "🦊",
-            "avatar_b64": row[3] or "",
-            "created_at": row[4] or "",
-            "theme": row[5] if row[5] in ATLAS_THEMES else "crema",
-            "voice_auto": True if row[6] is None else bool(row[6]),
-        }
-    return None
-
-
-def upsert_oauth_user(name: str, email: str) -> dict:
-    clean_email = email.strip().lower()
-    clean_name = (name or clean_email.split("@")[0]).strip()
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE email = ?",
-            (clean_email,),
-        ).fetchone()
-        if not row:
-            rand_pw = _hash_pw(f"oauth_{clean_email}_{random.randint(100000, 999999)}")
-            conn.execute(
-                "INSERT INTO users (name, email, password_hash, avatar, avatar_b64, theme, voice_auto) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (clean_name, clean_email, rand_pw, "🦊", "", "crema", 1),
-            )
-            row = conn.execute(
-                "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE email = ?",
-                (clean_email,),
-            ).fetchone()
-    return {
-        "name": row[0],
-        "email": row[1],
-        "avatar": row[2] or "🦊",
-        "avatar_b64": row[3] or "",
-        "created_at": row[4] or "",
-        "theme": row[5] if row[5] in ATLAS_THEMES else "crema",
-        "voice_auto": True if row[6] is None else bool(row[6]),
-    }
-
-
-def update_user_profile(email: str, name: str, avatar: str, avatar_b64: str):
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            "UPDATE users SET name = ?, avatar = ?, avatar_b64 = ? WHERE email = ?",
-            (name.strip(), avatar, avatar_b64, email.strip().lower()),
-        )
-
-
-def update_user_preferences(email: str, theme: str, voice_auto: bool):
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            "UPDATE users SET theme = ?, voice_auto = ? WHERE email = ?",
-            (theme, 1 if voice_auto else 0, email.strip().lower()),
-        )
-
-
-def create_password_reset_code(email: str) -> tuple[bool, str]:
-    clean_email = email.strip().lower()
-    with sqlite3.connect(DB_PATH) as conn:
-        exists = conn.execute("SELECT 1 FROM users WHERE email = ?", (clean_email,)).fetchone()
-        if not exists:
-            return False, "No existe ninguna cuenta registrada con ese correo."
-        code = f"{random.randint(100000, 999999)}"
-        expires = (datetime.now() + timedelta(minutes=15)).isoformat()
-        conn.execute(
-            "INSERT OR REPLACE INTO password_resets (email, code, expires_at) VALUES (?, ?, ?)",
-            (clean_email, code, expires),
-        )
-    return True, code
-
-
-def send_reset_email(to_email: str, code: str) -> tuple[bool, str]:
-    smtp_email = _get_secret("SMTP_EMAIL")
-    smtp_pass = _get_secret("SMTP_PASSWORD")
-    if not smtp_email or not smtp_pass:
-        return (
-            False,
-            "El envío automático de correos requiere configurar SMTP_EMAIL y SMTP_PASSWORD en Streamlit Secrets (por ejemplo, una App Password de Gmail).",
-        )
-    try:
-        msg = EmailMessage()
-        msg["Subject"] = "ATLAS | Código de recuperación de contraseña"
-        msg["From"] = f"ATLAS - Rojas Corporation <{smtp_email}>"
-        msg["To"] = to_email
-        msg.set_content(
-            f"Hola,\n\nTu código de recuperación para ATLAS es: {code}\n\n"
-            "Este código vence en 15 minutos.\n\n— Rojas Corporation"
-        )
-        context = ssl.create_default_context()
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=15) as server:
-            server.login(smtp_email, smtp_pass)
-            server.send_message(msg)
-        return True, "Código enviado a tu correo. Revisa tu bandeja de entrada o spam."
-    except Exception as exc:
-        return False, f"No se pudo enviar el correo: {exc}"
-
-
-def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[bool, str]:
-    clean_email = email.strip().lower()
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            "SELECT code, expires_at FROM password_resets WHERE email = ?",
-            (clean_email,),
-        ).fetchone()
-        if not row:
-            return False, "Primero solicita un código de recuperación."
-        saved_code, expires_at = row
-        if saved_code != code.strip():
-            return False, "El código ingresado es incorrecto."
-        if datetime.now() > datetime.fromisoformat(expires_at):
-            return False, "El código expiró. Solicita uno nuevo."
-        conn.execute(
-            "UPDATE users SET password_hash = ? WHERE email = ?",
-            (_hash_pw(new_password), clean_email),
-        )
-        conn.execute("DELETE FROM password_resets WHERE email = ?", (clean_email,))
-    return True, "Contraseña actualizada. Ya puedes iniciar sesión."
-
-
-ELEVENLABS_VOICE_ID = "ByzPpv6d6pT90CCpgb7k"
-
-
-def _clean_speech_text(raw: str) -> str:
-    t = raw.replace("%", " por ciento").replace("OTC", "o te ce").replace("RSI", "erre ese i").replace("MACD", "mac de")
-    t = t.replace("USDT", "u ese de te").replace("/", " contra ").replace("|", ", ").replace("•", ", ")
-    return " ".join(t.split())
-
-
-def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
-    """Genera audio natural y fluido en español usando ElevenLabs o edge-tts sin pisar audios."""
-    if autoplay and not force:
-        if st.session_state.get("_audio_emitted_this_run", False):
-            return
-        st.session_state["_audio_emitted_this_run"] = True
-
-    text = _clean_speech_text(text)
-    el_key = st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY")
-    if el_key:
-        try:
-            url = f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}"
-            headers = {
-                "xi-api-key": el_key.strip(),
-                "Content-Type": "application/json",
-                "Accept": "audio/mpeg",
-            }
-            payload = {
-                "text": text,
-                "model_id": "eleven_multilingual_v2",
-                "voice_settings": {
-                    "stability": 0.36,
-                    "similarity_boost": 0.84,
-                    "style": 0.35,
-                    "use_speaker_boost": True,
-                },
-            }
-            resp = requests.post(url, json=payload, headers=headers, timeout=25)
-            if resp.status_code == 200:
-                st.audio(resp.content, format="audio/mp3", autoplay=autoplay)
-                return
-            st.warning(f"ElevenLabs respondió ({resp.status_code}): usando voz de respaldo.")
-        except Exception as exc:
-            st.warning(f"Error con ElevenLabs ({exc}): usando voz de respaldo.")
-
-    try:
-        import edge_tts
-
-        async def _gen_edge() -> bytes:
-            communicate = edge_tts.Communicate(text, "es-VE-PaolaNeural", rate="+7%")
-            audio_chunks = bytearray()
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    audio_chunks.extend(chunk["data"])
-            return bytes(audio_chunks)
-
-        audio_bytes = asyncio.run(_gen_edge())
-        if audio_bytes:
-            st.audio(audio_bytes, format="audio/mp3", autoplay=autoplay)
-            return
-    except Exception:
-        pass
-
-    try:
-        from gtts import gTTS
-
-        buf = io.BytesIO()
-        tts = gTTS(text=text, lang="es", slow=False)
-        tts.write_to_fp(buf)
-        buf.seek(0)
-        st.audio(buf.read(), format="audio/mp3", autoplay=autoplay)
-    except ImportError:
-        st.info("Para activar la voz natural, ejecuta: `pip install edge-tts` o configura tu clave de ElevenLabs.")
-    except Exception as exc:
-        st.warning(f"No se pudo generar el audio: {exc}")
-
 
 _init_db()
 st.session_state["_audio_emitted_this_run"] = False
@@ -1504,12 +1313,17 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
 
             with col_auth:
                 st.markdown('<div style="text-align:center;font-size:1.45rem;font-weight:900;color:#FFFFFF;margin:0.3rem 0 0.6rem 0;">¡Bienvenido a ATLAS!</div>', unsafe_allow_html=True)
-                if cur_lt == "login":
-                    tab_login, tab_reg = st.tabs(["INICIAR SESIÓN", "CREAR CUENTA"])
-                else:
-                    tab_reg, tab_login = st.tabs(["CREAR CUENTA", "INICIAR SESIÓN"])
+                sw1, sw2 = st.columns(2)
+                with sw1:
+                    if st.button("INICIAR SESIÓN", key="auth_sw_login", use_container_width=True, type="primary" if cur_lt == "login" else "secondary"):
+                        st.session_state["landing_tab"] = "login"
+                        st.rerun()
+                with sw2:
+                    if st.button("CREAR CUENTA", key="auth_sw_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
+                        st.session_state["landing_tab"] = "register"
+                        st.rerun()
 
-                with tab_reg:
+                if cur_lt == "register":
                     r1, r1b = st.columns([0.9, 0.1])
                     with r1:
                         email = st.text_input("Correo (Login)", key="reg_email", placeholder="tu@gmail.com")
@@ -1568,7 +1382,7 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
                             else:
                                 _show_auth_alert(msg, "error")
 
-                with tab_login:
+                else:
                     with st.form("login_form"):
                         email_in = st.text_input("Correo (Login)", key="login_email", placeholder="tu@correo.com")
                         pw_in = st.text_input("Contraseña", type="password", key="login_pw", placeholder="Tu contraseña")
