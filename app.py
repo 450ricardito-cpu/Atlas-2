@@ -44,7 +44,8 @@ st.markdown(
     }
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
-    header {visibility: hidden;}
+    header[data-testid="stHeader"] { background: transparent !important; }
+    [data-testid="stToolbar"] { visibility: hidden; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -589,6 +590,8 @@ if "voice_auto" not in st.session_state:
     st.session_state["voice_auto"] = True
 if "otc_tf" not in st.session_state:
     st.session_state["otc_tf"] = "1min"
+if "sidebar_open" not in st.session_state:
+    st.session_state["sidebar_open"] = True
 if "atlas_theme" not in st.session_state:
     st.session_state["atlas_theme"] = "crema"
 if "gemini_key" not in st.session_state:
@@ -847,22 +850,21 @@ if st.session_state["user"] is None:
                 unsafe_allow_html=True,
             )
             assets_dir = Path(__file__).parent / "assets"
-            p_cols = st.columns(3, gap="medium")
             previews = [
                 (assets_dir / "real_spot.jpg", "📊 Tablero Principal y Velas Japonesas", "Gráficos reales con velas japonesas, indicadores institucionales, soporte/techo y medidor de confianza en vivo."),
-                (assets_dir / "real_otc.jpg", "⚡ Escáner OTC y Scripts Listos", "Temporalidades de 1min a 1hr para cualquier bróker con scripts listos para IQ Option y TradingView."),
-                (assets_dir / "real_scripts.jpg", "☁️ Nube Adaptativa y Voz en Español", "Aprende de tus videos, recuerda tus reglas y te habla automáticamente con voz natural."),
+                (assets_dir / "real_futuros.jpg", "📈 Futuros Institucionales", "Detección de régimen de mercado, Stop Loss / Take Profit automáticos y torneo de estrategias."),
+                (assets_dir / "real_otc.jpg", "⚡ Escáner OTC Multi-Bróker", "Temporalidades de 1min a 1hr para cualquier bróker con confluencia técnica y diagnóstico por voz."),
+                (assets_dir / "real_scripts.jpg", "📜 Scripts Lua y Pine Script", "Estrategias medidas con efectividad real listas para copiar en IQ Option y TradingView."),
             ]
-            for col, (img_p, title_p, desc_p) in zip(p_cols, previews):
-                with col:
-                    st.markdown('<div class="preview-img-card">', unsafe_allow_html=True)
-                    if img_p.exists():
-                        st.image(str(img_p), use_container_width=True)
-                    st.markdown(
-                        f'<div style="font-weight:800;font-size:0.98rem;margin-top:0.45rem;color:#111827;">{title_p}</div>'
-                        f'<div style="font-size:0.83rem;color:#4B5563;margin-top:0.2rem;">{desc_p}</div></div>',
-                        unsafe_allow_html=True,
-                    )
+            for img_p, title_p, desc_p in previews:
+                st.markdown('<div class="preview-img-card" style="padding:1.2rem;margin-bottom:1.4rem;">', unsafe_allow_html=True)
+                if img_p.exists():
+                    st.image(str(img_p), use_container_width=True)
+                st.markdown(
+                    f'<div style="font-weight:800;font-size:1.15rem;margin-top:0.65rem;color:#111827;">{title_p}</div>'
+                    f'<div style="font-size:0.92rem;color:#4B5563;margin-top:0.25rem;">{desc_p}</div></div>',
+                    unsafe_allow_html=True,
+                )
             st.markdown(
                 """
 <div class="atlas-about-box">
@@ -1078,18 +1080,18 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
 }}
 .shots-grid {{
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1rem;
-    margin-top: 1.1rem;
+    grid-template-columns: 1fr;
+    gap: 1.8rem;
+    margin-top: 1.4rem;
 }}
 @media (max-width: 720px) {{
     .shots-grid {{ grid-template-columns: 1fr; }}
 }}
 .shot-card {{
-    background: rgba(20, 22, 32, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 16px;
-    padding: 0.75rem;
+    background: rgba(20, 22, 32, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 22px;
+    padding: 1.15rem;
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
     animation: floatShot 4.6s ease-in-out infinite;
     transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
@@ -1105,13 +1107,13 @@ Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa e
     display: block;
 }}
 .shot-title {{
-    font-size: 0.9rem;
+    font-size: 1.18rem;
     font-weight: 800;
     color: #F9FAFB !important;
     margin-top: 0.55rem;
 }}
 .shot-desc {{
-    font-size: 0.78rem;
+    font-size: 0.92rem;
     color: #9CA3AF !important;
     margin-top: 0.18rem;
     line-height: 1.4;
@@ -1186,6 +1188,7 @@ st.markdown(
     }}
 
     section[data-testid="stSidebar"] {{
+        {"display: none !important;" if not st.session_state.get("sidebar_open", True) else ""}
         background-color: {T['sidebar_bg']} !important;
         color: #FFFFFF !important;
         width: 150px !important;
@@ -1319,6 +1322,9 @@ a_logo_44 = '<svg viewBox="0 0 120 120" width="46" height="46" xmlns="http://www
 
 # --- BARRA LATERAL NEGRA ULTRA FINA ---
 with st.sidebar:
+    if st.button("◀", key="btn_hide_sidebar", help="Ocultar barra lateral", use_container_width=True):
+        st.session_state["sidebar_open"] = False
+        st.rerun()
     st.markdown(a_logo_44, unsafe_allow_html=True)
 
     for tab_id, tab_lbl in [("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros"), ("OTC", "📷 OTC"), ("Nube", "☁️ Nube")]:
@@ -1358,6 +1364,13 @@ _pending_welcome = bool(st.session_state.get("voice_auto", True) and not st.sess
 if _pending_welcome and active_tab == "Nube":
     st.session_state["welcome_spoken"] = True
     speak_atlas(f"Hola {first_name}, qué gusto verte de nuevo en ATLAS. Tu nube y tus reglas ya están listas.", autoplay=True)
+
+if not st.session_state.get("sidebar_open", True):
+    col_tog, _ = st.columns([0.14, 0.86])
+    with col_tog:
+        if st.button("▶ Menú", key="btn_show_sidebar", help="Mostrar barra lateral", use_container_width=True):
+            st.session_state["sidebar_open"] = True
+            st.rerun()
 
 st.markdown(
     f"""
