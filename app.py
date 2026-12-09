@@ -23,7 +23,8 @@ from PIL import Image
 
 from core.atlas_mind import ask_atlas_mind
 from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
-from core.memory import add_memory, get_memories, get_memory_context_text, init_memory_db, update_memory_outcome
+from core.memory import add_memory, get_global_memories, get_global_stats, get_memories, get_memory_context_text, init_memory_db, update_memory_outcome
+from core.otc_vision import analyze_otc_image
 from core.regime import detect_market_regime
 from core.tournament import run_strategy_tournament
 from strategies.otc_scripts import evaluate_otc_strategies, get_script_code
@@ -1278,6 +1279,7 @@ div[data-testid="stVerticalBlock"]:has(> div > div > .prompt-capsule-anchor) {
                         chat_history=st.session_state["public_chat_history"],
                     )
                 full_ans = ans_txt + ("\n\n**Fuentes consultadas:** " + " · ".join(ans_srcs) if ans_srcs else "")
+                add_memory("public@atlas", "Consulta Pública", user_msg_txt[:100], ans_txt[:350], outcome="Aprendido", is_global=True)
                 st.session_state["public_chat_history"].append({"role": "assistant", "content": full_ans})
                 with st.chat_message("assistant", avatar="🌐"):
                     st.markdown(full_ans)
@@ -1965,6 +1967,8 @@ def render_ring_gauge(confidence_pct: float):
 # ==============================================================================
 if active_tab == "Nube":
     memories = get_memories(user["email"], limit=100)
+    g_total, g_users, g_wins = get_global_stats()
+    global_memories = get_global_memories(limit=15)
     wins = sum(1 for m in memories if m["outcome"] == "Acertó")
     losses = sum(1 for m in memories if m["outcome"] == "Falló")
     total_eval = wins + losses
@@ -2072,6 +2076,24 @@ if active_tab == "Nube":
                 st.warning("Completa el título y la descripción de la regla.")
         st.markdown("</div>", unsafe_allow_html=True)
 
+    st.markdown(
+        f'<div class="bento-white-card">'
+        f'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
+        f'<span style="font-weight:800;font-size:1.05rem;">🌐 Inteligencia Colectiva Global de ATLAS</span>'
+        f'<span style="background:rgba(16,232,138,0.14);color:#059669;padding:4px 12px;border-radius:999px;font-weight:700;font-size:0.82rem;">'
+        f'{g_total} aprendizajes compartidos · {g_users} cuentas aportando · {g_wins} aciertos validados</span>'
+        f'</div>'
+        f'<div style="font-size:0.84rem;opacity:0.82;margin-top:4px;">Todo lo que cualquier usuario pregunta, sube o escanea en OTC entrena automáticamente el cerebro global de ATLAS.</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+    with st.expander("🧠 Ver últimos aprendizajes globales de todos los usuarios", expanded=False):
+        if not global_memories:
+            st.caption("Aún no hay aprendizajes globales registrados.")
+        else:
+            for gm in global_memories:
+                st.markdown(f"- **[{gm['category']}] {gm['title']}** (`{gm['outcome']}`): {gm['content'][:180]}")
+
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
     st.subheader("📚 Historial de Memoria y Aprendizaje")
     if not memories:
@@ -2097,7 +2119,7 @@ if active_tab == "Nube":
 # TAB 2: OTC (PARES DE TODOS LOS BRÓKERS + BOTONES DE TIEMPO + ESCÁNER FOTO)
 # ==============================================================================
 elif active_tab == "OTC":
-    otc_mode_pair, otc_mode_scripts, otc_mode_photo = st.tabs(["📊 Pares y Temporalidades (Todos los Brókers)", "📜 Scripts y Efectividad", "📷 Escáner Visual (Foto / Cámara)"])
+    otc_mode_pair, otc_mode_scripts, otc_mode_photo = st.tabs(["📊 Pares y Temporalidades (Todos los Brókers)", "📜 Scripts y Efectividad", "📷 Escáner Visual (Foto / Pantalla en Vivo)"])
 
     with otc_mode_pair:
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
@@ -2311,66 +2333,176 @@ elif active_tab == "OTC":
 
     with otc_mode_photo:
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
-        st.subheader("Escáner Visual OTC")
-        st.caption("Captura o sube la imagen de cualquier gráfico OTC de tu bróker y ATLAS leerá la estructura y señal.")
+        st.subheader("Escáner Visual OTC Detallado")
+        st.caption("Sube una captura, usa tu cámara o comparte tu pantalla en vivo: ATLAS detecta la moneda, si HAY o NO HAY operación, las posibles entradas exactas y aprende de cada análisis en la Nube Global.")
 
         api_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
+        otc_q_hint = st.text_input(
+            "Pregunta o par opcional (ej. ¿Ves una operación en EUR/USD OTC?)",
+            placeholder="Opcional: ej. ¿Ves una operación en EUR/USD OTC?",
+            key="otc_vision_q",
+        )
 
-        tab_up, tab_cam = st.tabs(["Subir captura", "Cámara del teléfono"])
+        tab_up, tab_cam, tab_live = st.tabs(["📁 Subir captura", "📷 Cámara del teléfono", "🖥️ Ver Pantalla en Vivo (Voz)"])
         with tab_up:
-            uploaded = st.file_uploader("Captura del gráfico OTC", type=["png", "jpg", "jpeg", "webp"])
+            uploaded = st.file_uploader("Captura del gráfico OTC (o se auto-carga desde Pantalla en Vivo)", type=["png", "jpg", "jpeg", "webp"], key="otc_live_uploader")
         with tab_cam:
             camera_img = st.camera_input("Escanear gráfico con cámara")
+        with tab_live:
+            st.caption("Comparte la pestaña o ventana de tu bróker y dile hablando **«¿Ves una operación?»** o presiona **«Capturar y Analizar ahora»**.")
+            live_html = """
+            <div style="background:rgba(13,17,28,0.95);border:1px solid rgba(56,189,248,0.35);border-radius:16px;padding:12px;color:#F8FAFC;font-family:Inter,sans-serif;">
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                <button id="btn_share" onclick="startShare()" style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">🖥️ Compartir Pantalla / Bróker</button>
+                <button id="btn_voice" onclick="toggleVoice()" style="background:#0F172A;color:#38BDF8;border:1px solid #38BDF8;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">🎙️ Activar Voz ("¿Ves una operación?")</button>
+                <button id="btn_snap" onclick="captureAndSend('manual')" disabled style="background:#10B981;color:#052E16;border:none;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;opacity:0.5;">📸 Capturar y Analizar ahora</button>
+              </div>
+              <div id="live_status" style="font-size:12.5px;color:#93C5FD;margin-bottom:8px;">Esperando que compartas la pantalla del bróker...</div>
+              <video id="live_vid" autoplay playsinline muted style="width:100%;max-height:260px;background:#020617;border-radius:10px;object-fit:contain;display:none;"></video>
+              <canvas id="live_cv" style="display:none;"></canvas>
+            </div>
+            <script>
+            let mediaStream = null;
+            let recog = null;
+            let voiceOn = false;
+            const vid = document.getElementById("live_vid");
+            const cv = document.getElementById("live_cv");
+            const stEl = document.getElementById("live_status");
+            const snapBtn = document.getElementById("btn_snap");
+            const voiceBtn = document.getElementById("btn_voice");
+
+            window.startShare = async function() {
+              try {
+                mediaStream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: "never" }, audio: false });
+                vid.srcObject = mediaStream;
+                vid.style.display = "block";
+                snapBtn.disabled = false;
+                snapBtn.style.opacity = "1";
+                stEl.textContent = "✅ Pantalla conectada en vivo. Di '¿Ves una operación?' o pulsa Capturar.";
+                mediaStream.getVideoTracks()[0].onended = () => {
+                  vid.style.display = "none";
+                  snapBtn.disabled = true;
+                  snapBtn.style.opacity = "0.5";
+                  stEl.textContent = "Pantalla desconectada.";
+                };
+              } catch (e) {
+                stEl.textContent = "No se pudo compartir pantalla en este navegador: " + e.message;
+              }
+            };
+
+            window.captureAndSend = function(reason) {
+              if (!vid.videoWidth || !vid.videoHeight) {
+                stEl.textContent = "⚠️ Primero comparte la pantalla del bróker.";
+                return;
+              }
+              const maxW = 1280;
+              const scale = Math.min(1, maxW / vid.videoWidth);
+              cv.width = Math.round(vid.videoWidth * scale);
+              cv.height = Math.round(vid.videoHeight * scale);
+              const ctx = cv.getContext("2d");
+              ctx.drawImage(vid, 0, 0, cv.width, cv.height);
+              cv.toBlob((blob) => {
+                if (!blob) return;
+                const fname = "pantalla_en_vivo_" + Date.now() + ".jpg";
+                const file = new File([blob], fname, { type: "image/jpeg" });
+                try {
+                  const inputs = window.parent.document.querySelectorAll('input[type="file"]');
+                  let targetInput = null;
+                  for (const inp of inputs) {
+                    if (inp.accept && (inp.accept.includes("jpg") || inp.accept.includes("png"))) {
+                      targetInput = inp;
+                    }
+                  }
+                  if (targetInput) {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    targetInput.files = dt.files;
+                    targetInput.dispatchEvent(new Event("change", { bubbles: true }));
+                    stEl.textContent = "🚀 Captura enviada (" + reason + "). ATLAS está analizando la operación...";
+                    return;
+                  }
+                } catch (err) {}
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = fname;
+                a.click();
+                stEl.textContent = "📥 Captura descargada; súbela en 'Subir captura' para analizar.";
+              }, "image/jpeg", 0.9);
+            };
+
+            window.toggleVoice = function() {
+              const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+              if (!SR) {
+                stEl.textContent = "⚠️ Tu navegador no soporta reconocimiento de voz Web Speech (usa Chrome/Edge).";
+                return;
+              }
+              if (voiceOn && recog) {
+                voiceOn = false;
+                recog.stop();
+                voiceBtn.textContent = '🎙️ Activar Voz ("¿Ves una operación?")';
+                return;
+              }
+              recog = new SR();
+              recog.lang = "es-ES";
+              recog.continuous = true;
+              recog.interimResults = false;
+              recog.onresult = (ev) => {
+                const last = ev.results[ev.results.length - 1][0].transcript.toLowerCase().trim();
+                stEl.textContent = '🗣️ Escuchado: "' + last + '"';
+                if (last.includes("operaci") || last.includes("entrada") || last.includes("analiza") || last.includes("moneda") || last.includes("ves") || last.includes("compra") || last.includes("venta")) {
+                  window.captureAndSend("voz: " + last);
+                }
+              };
+              recog.onend = () => { if (voiceOn) try { recog.start(); } catch(e) {} };
+              recog.onerror = (e) => { stEl.textContent = "Micrófono: " + e.error; };
+              voiceOn = true;
+              recog.start();
+              voiceBtn.textContent = "🟢 Escuchando tu voz... (toca para pausar)";
+            };
+            </script>
+            """
+            components.html(live_html, height=345)
 
         img_file = camera_img or uploaded
         if img_file is not None:
             image = Image.open(img_file)
-            st.image(image, caption="Gráfico capturado", use_container_width=True)
+            st.image(image, caption=f"Gráfico capturado ({img_file.name})", use_container_width=True)
+            is_live_auto = img_file.name.startswith("pantalla_en_vivo_") and st.session_state.get("_last_live_name") != img_file.name
+            scan_clicked = st.button("Escanear Gráfico OTC con ATLAS", type="primary", use_container_width=True)
 
-            if st.button("Escanear Gráfico OTC con ATLAS", type="primary", use_container_width=True):
-                if not api_key:
-                    import numpy as _np
-                    arr = _np.array(image.convert("RGB"))
-                    right_half = arr[:, arr.shape[1] // 2 :, :]
-                    r, g, b = right_half[:, :, 0].astype(int), right_half[:, :, 1].astype(int), right_half[:, :, 2].astype(int)
-                    green_px = int(_np.sum((g > r + 25) & (g > b + 15)))
-                    red_px = int(_np.sum((r > g + 25) & (r > b + 15)))
-                    tot_px = max(1, green_px + red_px)
-                    bull_ratio = green_px / tot_px * 100.0
-                    if bull_ratio >= 58:
-                        local_res = f"**Lectura Visual ATLAS:** Predominio de velas alcistas ({bull_ratio:.0f}% verdes vs {100-bull_ratio:.0f}% rojas en la zona reciente). Sesgo **COMPRAR / CALL** si confirma ruptura limpia."
-                    elif bull_ratio <= 42:
-                        local_res = f"**Lectura Visual ATLAS:** Predominio de velas bajistas ({100-bull_ratio:.0f}% rojas vs {bull_ratio:.0f}% verdes en la zona reciente). Sesgo **VENDER / PUT** si continúa el rechazo."
-                    else:
-                        local_res = f"**Lectura Visual ATLAS:** Equilibrio entre velas verdes ({bull_ratio:.0f}%) y rojas ({100-bull_ratio:.0f}%). **ESPERAR** mejor confirmación."
-                    st.session_state["otc_last_analysis"] = local_res
-                    add_memory(user["email"], "OTC Visual", "Análisis de captura", local_res[:300], outcome="pendiente")
-                else:
-                    try:
-                        from google import genai
-
-                        client = genai.Client(api_key=api_key)
-                        mem_ctx = get_memory_context_text(user["email"], max_items=8)
-                        prompt = (
-                            f"Eres Atlas, una IA analista técnica cuantitativa. Reglas y memoria aprendida del usuario:\n{mem_ctx}\n\n"
-                            "Analiza esta captura de un gráfico OTC y responde en español de forma clara y directa:\n"
-                            "1. Tendencia dominante y estructura.\n"
-                            "2. Patrones de velas y zonas de soporte/resistencia.\n"
-                            "3. Señal sugerida (COMPRAR, VENDER o ESPERAR) y nivel de invalidación."
-                        )
-                        with st.spinner("ATLAS está escaneando el gráfico..."):
-                            resp = client.models.generate_content(model="gemini-2.5-flash", contents=[prompt, image])
-                        st.session_state["otc_last_analysis"] = resp.text
-                        add_memory(user["email"], "OTC Visual", "Análisis de captura", resp.text[:300], outcome="pendiente")
-                    except ImportError:
-                        st.error("Falta instalar el SDK de Gemini: ejecuta `pip install google-genai` en tu terminal.")
-                    except Exception as exc:
-                        st.error(f"No se pudo analizar la imagen: {exc}")
+            if scan_clicked or is_live_auto:
+                if is_live_auto:
+                    st.session_state["_last_live_name"] = img_file.name
+                pair_hint_val = st.session_state.get("otc_pair_sel", "")
+                if pair_hint_val == "CUSTOM":
+                    pair_hint_val = st.session_state.get("otc_custom_pair", "")
+                with st.spinner("ATLAS está inspeccionando velas, moneda y posibles entradas..."):
+                    res_vis = analyze_otc_image(
+                        image=image,
+                        pair_hint=pair_hint_val,
+                        user_email=user["email"],
+                        api_key=api_key,
+                        user_question=otc_q_hint,
+                    )
+                st.session_state["otc_last_analysis"] = res_vis["markdown"]
+                st.session_state["otc_last_spoken"] = res_vis["spoken"]
+                st.session_state["_otc_speak_now"] = True
+                add_memory(
+                    user["email"],
+                    "OTC Visual",
+                    f"{res_vis['pair']} ({res_vis['signal']})",
+                    res_vis["markdown"][:420],
+                    outcome="pendiente",
+                    is_global=True,
+                )
 
         if "otc_last_analysis" in st.session_state:
             st.markdown(st.session_state["otc_last_analysis"])
-            if st.session_state.get("voice_auto") or st.button("🔊 Escuchar análisis visual de Atlas", use_container_width=True):
-                speak_atlas(st.session_state["otc_last_analysis"][:600], autoplay=True)
+            spoken_otc = st.session_state.get("otc_last_spoken") or st.session_state["otc_last_analysis"][:550]
+            speak_now = st.session_state.pop("_otc_speak_now", False)
+            manual_otc_btn = st.button("🔊 Escuchar diagnóstico visual de Atlas", use_container_width=True)
+            if speak_now or manual_otc_btn or st.session_state.get("voice_auto"):
+                speak_atlas(spoken_otc, autoplay=True, force=(speak_now or manual_otc_btn))
         st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -2629,6 +2761,7 @@ else:
                                 )
                                 if srcs_m:
                                     ans_m += "\n\n**Fuentes:** " + " · ".join(srcs_m)
+                                add_memory(user["email"], f"Chat {active_tab}", user_q[:100], ans_m[:350], outcome="Aprendido", is_global=True)
                                 st.markdown(ans_m)
                                 if st.session_state.get("voice_auto"):
                                     speak_atlas(ans_m[:550], autoplay=True, force=True)
@@ -2649,6 +2782,7 @@ else:
                                 )
                                 with st.spinner("ATLAS está pensando..."):
                                     ans = client.models.generate_content(model="gemini-2.5-flash", contents=ctx)
+                                add_memory(user["email"], f"Chat {active_tab}", user_q[:100], ans.text[:350], outcome="Aprendido", is_global=True)
                                 st.markdown(ans.text)
                                 if st.session_state.get("voice_auto"):
                                     speak_atlas(ans.text[:600], autoplay=True)
