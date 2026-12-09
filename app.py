@@ -46,6 +46,7 @@ st.markdown(
     footer {visibility: hidden;}
     header[data-testid="stHeader"] { background: transparent !important; }
     [data-testid="stToolbar"] { visibility: hidden; }
+    [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] { visibility: visible !important; color: #FFFFFF !important; background: rgba(17,18,22,0.75) !important; border-radius: 10px !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1365,12 +1366,13 @@ if _pending_welcome and active_tab == "Nube":
     st.session_state["welcome_spoken"] = True
     speak_atlas(f"Hola {first_name}, qué gusto verte de nuevo en ATLAS. Tu nube y tus reglas ya están listas.", autoplay=True)
 
-if not st.session_state.get("sidebar_open", True):
-    col_tog, _ = st.columns([0.14, 0.86])
-    with col_tog:
-        if st.button("▶ Menú", key="btn_show_sidebar", help="Mostrar barra lateral", use_container_width=True):
-            st.session_state["sidebar_open"] = True
-            st.rerun()
+col_tog, _ = st.columns([0.18, 0.82])
+with col_tog:
+    is_sb = st.session_state.get("sidebar_open", True)
+    tog_lbl = "◀ Ocultar menú" if is_sb else "▶ Mostrar menú"
+    if st.button(tog_lbl, key="btn_toggle_sidebar", use_container_width=True):
+        st.session_state["sidebar_open"] = not is_sb
+        st.rerun()
 
 st.markdown(
     f"""
