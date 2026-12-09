@@ -503,8 +503,20 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
 ELEVENLABS_VOICE_ID = "ByzPpv6d6pT90CCpgb7k"
 
 
-def speak_atlas(text: str, autoplay: bool = True):
-    """Genera audio natural en español usando ElevenLabs (voz elegida) o edge-tts."""
+def _clean_speech_text(raw: str) -> str:
+    t = raw.replace("%", " por ciento").replace("OTC", "o te ce").replace("RSI", "erre ese i").replace("MACD", "mac de")
+    t = t.replace("USDT", "u ese de te").replace("/", " contra ").replace("|", ", ").replace("•", ", ")
+    return " ".join(t.split())
+
+
+def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
+    """Genera audio natural y fluido en español usando ElevenLabs o edge-tts sin pisar audios."""
+    if autoplay and not force:
+        if st.session_state.get("_audio_emitted_this_run", False):
+            return
+        st.session_state["_audio_emitted_this_run"] = True
+
+    text = _clean_speech_text(text)
     el_key = st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY")
     if el_key:
         try:
@@ -518,9 +530,9 @@ def speak_atlas(text: str, autoplay: bool = True):
                 "text": text,
                 "model_id": "eleven_multilingual_v2",
                 "voice_settings": {
-                    "stability": 0.45,
-                    "similarity_boost": 0.80,
-                    "style": 0.25,
+                    "stability": 0.36,
+                    "similarity_boost": 0.84,
+                    "style": 0.35,
                     "use_speaker_boost": True,
                 },
             }
@@ -536,7 +548,7 @@ def speak_atlas(text: str, autoplay: bool = True):
         import edge_tts
 
         async def _gen_edge() -> bytes:
-            communicate = edge_tts.Communicate(text, "es-VE-PaolaNeural")
+            communicate = edge_tts.Communicate(text, "es-VE-PaolaNeural", rate="+7%")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -565,6 +577,7 @@ def speak_atlas(text: str, autoplay: bool = True):
 
 
 _init_db()
+st.session_state["_audio_emitted_this_run"] = False
 
 if "user" not in st.session_state:
     st.session_state["user"] = None
@@ -836,9 +849,9 @@ if st.session_state["user"] is None:
             assets_dir = Path(__file__).parent / "assets"
             p_cols = st.columns(3, gap="medium")
             previews = [
-                (assets_dir / "preview_dashboard.jpg", "📊 Tablero Principal y Velas Japonesas", "Gráficos reales con velas japonesas, indicadores institucionales, soporte/techo y medidor de confianza en vivo."),
-                (assets_dir / "preview_otc.jpg", "⚡ Escáner OTC y Scripts Listos", "Temporalidades de 1min a 1hr para cualquier bróker con scripts listos para IQ Option y TradingView."),
-                (assets_dir / "preview_nube.jpg", "☁️ Nube Adaptativa y Voz en Español", "Aprende de tus videos, recuerda tus reglas y te habla automáticamente con voz natural."),
+                (assets_dir / "real_spot.jpg", "📊 Tablero Principal y Velas Japonesas", "Gráficos reales con velas japonesas, indicadores institucionales, soporte/techo y medidor de confianza en vivo."),
+                (assets_dir / "real_otc.jpg", "⚡ Escáner OTC y Scripts Listos", "Temporalidades de 1min a 1hr para cualquier bróker con scripts listos para IQ Option y TradingView."),
+                (assets_dir / "real_scripts.jpg", "☁️ Nube Adaptativa y Voz en Español", "Aprende de tus videos, recuerda tus reglas y te habla automáticamente con voz natural."),
             ]
             for col, (img_p, title_p, desc_p) in zip(p_cols, previews):
                 with col:
@@ -1016,9 +1029,107 @@ Fue creada y desarrollada por <strong>Rojas Corporation</strong> (Venezuela, 202
                     "info",
                 )
 
+            # --- GALERÍA ANIMADA DE CAPTURAS REALES DEBAJO DEL INICIO DE SESIÓN ---
+            assets_dir = Path(__file__).parent / "assets"
+            real_shots = [
+                (assets_dir / "real_spot.jpg", "⚡ Mercado Spot y Velas Japonesas", "Análisis en vivo de criptos, forex y acciones con indicadores y medidor de confianza."),
+                (assets_dir / "real_futuros.jpg", "📈 Futuros Institucionales", "Detección de régimen de mercado, soporte/techo y torneo de estrategias."),
+                (assets_dir / "real_otc.jpg", "🎯 Escáner OTC Multi-Bróker", "Temporalidades de 1min a 1hr con confluencia técnica y diagnóstico por voz."),
+                (assets_dir / "real_scripts.jpg", "📜 Scripts Lua y Pine Script", "Estrategias medidas con efectividad real listas para copiar en IQ Option y TradingView."),
+            ]
+            cards_html = []
+            for idx_s, (img_p, tit_s, desc_s) in enumerate(real_shots):
+                if img_p.exists():
+                    b64_img = base64.b64encode(img_p.read_bytes()).decode("utf-8")
+                    delay = f"{idx_s * 0.45:.2f}s"
+                    cards_html.append(
+                        f'<div class="shot-card" style="animation-delay:{delay};">'
+                        f'<img src="data:image/jpeg;base64,{b64_img}" alt="{tit_s}"/>'
+                        f'<div class="shot-title">{tit_s}</div>'
+                        f'<div class="shot-desc">{desc_s}</div>'
+                        f'</div>'
+                    )
+
+            st.markdown(
+                f"""
+<style>
+@keyframes floatShot {{
+    0%, 100% {{ transform: translateY(0px); }}
+    50% {{ transform: translateY(-6px); }}
+}}
+.shots-wrap {{
+    margin-top: 2.6rem;
+    padding-top: 1.8rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}}
+.shots-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+    margin-top: 1.1rem;
+}}
+@media (max-width: 720px) {{
+    .shots-grid {{ grid-template-columns: 1fr; }}
+}}
+.shot-card {{
+    background: rgba(20, 22, 32, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 0.75rem;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    animation: floatShot 4.6s ease-in-out infinite;
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}}
+.shot-card:hover {{
+    transform: translateY(-4px) scale(1.02);
+    border-color: #10E88A;
+    box-shadow: 0 18px 42px rgba(16, 232, 138, 0.18);
+}}
+.shot-card img {{
+    width: 100%;
+    border-radius: 10px;
+    display: block;
+}}
+.shot-title {{
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #F9FAFB !important;
+    margin-top: 0.55rem;
+}}
+.shot-desc {{
+    font-size: 0.78rem;
+    color: #9CA3AF !important;
+    margin-top: 0.18rem;
+    line-height: 1.4;
+}}
+.about-dark {{
+    background: rgba(20, 22, 32, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 1.2rem 1.35rem;
+    margin-top: 1.2rem;
+}}
+</style>
+<div class="shots-wrap">
+<div style="text-align:center;font-size:1.35rem;font-weight:900;color:#FFFFFF;">✨ Así luce ATLAS por dentro</div>
+<div style="text-align:center;font-size:0.84rem;color:#9CA3AF;margin-top:0.2rem;">Desliza para ver capturas reales de la plataforma</div>
+<div class="shots-grid">
+{''.join(cards_html)}
+</div>
+<div class="about-dark">
+<div style="font-size:1.02rem;font-weight:800;color:#10E88A;">🌐 ¿Qué es ATLAS y quién la creó?</div>
+<div style="font-size:0.84rem;color:#D1D5DB;margin-top:0.35rem;line-height:1.55;">
+<strong>ATLAS</strong> es una IA autónoma de trading para <strong>Spot, Futuros y OTC</strong> creada por <strong>Rojas Corporation</strong> (2026). Analiza velas japonesas reales, detecta regímenes de mercado, aprende de tus videos en la Nube y te habla con voz natural en español.
+</div>
+</div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
         st.markdown(
             """
-<div style="text-align:center;color:#6B7280;font-size:0.84rem;font-weight:500;margin-top:2.8rem;">
+<div style="text-align:center;color:#6B7280;font-size:0.84rem;font-weight:500;margin-top:2.4rem;">
 Copyright © Rojas Corporation 2026
 </div>
 """,
@@ -1229,9 +1340,10 @@ if user.get("avatar_b64"):
 else:
     top_av = f'<div class="avatar-circle" style="width:34px;height:34px;font-size:1rem;">{user.get("avatar", "🦊")}</div>'
 
-if st.session_state.get("voice_auto", True) and not st.session_state.get("welcome_spoken", False):
+_pending_welcome = bool(st.session_state.get("voice_auto", True) and not st.session_state.get("welcome_spoken", False))
+if _pending_welcome and active_tab == "Nube":
     st.session_state["welcome_spoken"] = True
-    speak_atlas(f"Hola {first_name}, bienvenida de nuevo a ATLAS. Ya estoy conectada y lista para analizar el mercado contigo.", autoplay=True)
+    speak_atlas(f"Hola {first_name}, qué gusto verte de nuevo en ATLAS. Tu nube y tus reglas ya están listas.", autoplay=True)
 
 st.markdown(
     f"""
@@ -1679,24 +1791,33 @@ elif active_tab == "OTC":
             if bull_score >= 60:
                 otc_cls = "sig-badge-buy"
                 otc_msg = f"● ENTRADA ENCONTRADA: COMPRAR / CALL ({otc_ticker}) a {selected_tf} • Hora: {next_min} ({bull_score}% confluencia)"
+                otc_prefix = f"Hola {first_name}, bienvenida a ATLAS. En " if _pending_welcome else f"Hola {first_name}, en "
+                if _pending_welcome:
+                    st.session_state["welcome_spoken"] = True
                 otc_voice = (
-                    f"Hola {first_name}, en {pair_spoken} a {selected_tf} encontré entrada de compra fuerte. "
+                    f"{otc_prefix}{pair_spoken} a {selected_tf} encontré entrada de compra fuerte. "
                     f"Te recomiendo comprar alrededor de las {next_min} con expiración a {selected_tf}."
                 )
                 conf_pct = float(bull_score)
             elif bear_score >= 60:
                 otc_cls = "sig-badge-sell"
                 otc_msg = f"● ENTRADA ENCONTRADA: VENDER / PUT ({otc_ticker}) a {selected_tf} • Hora: {next_min} ({bear_score}% confluencia)"
+                otc_prefix = f"Hola {first_name}, bienvenida a ATLAS. En " if _pending_welcome else f"Hola {first_name}, en "
+                if _pending_welcome:
+                    st.session_state["welcome_spoken"] = True
                 otc_voice = (
-                    f"Hola {first_name}, en {pair_spoken} a {selected_tf} encontré entrada de venta fuerte. "
+                    f"{otc_prefix}{pair_spoken} a {selected_tf} encontré entrada de venta fuerte. "
                     f"Te recomiendo vender alrededor de las {next_min} con expiración a {selected_tf}."
                 )
                 conf_pct = float(bear_score)
             else:
                 otc_cls = "sig-badge-wait"
                 otc_msg = f"● NO HAY ENTRADA CLARA EN {otc_ticker} ({selected_tf}) — Esperar mejor confluencia"
+                otc_prefix = f"Hola {first_name}, bienvenida a ATLAS. En " if _pending_welcome else f"Hola {first_name}, en "
+                if _pending_welcome:
+                    st.session_state["welcome_spoken"] = True
                 otc_voice = (
-                    f"Hola {first_name}, en {pair_spoken} a {selected_tf} por ahora no hay operación visible. "
+                    f"{otc_prefix}{pair_spoken} a {selected_tf} por ahora no hay operación visible. "
                     f"Espera una mejor confirmación antes de entrar."
                 )
                 conf_pct = float(max(bull_score, bear_score))
@@ -1728,8 +1849,9 @@ elif active_tab == "OTC":
                 )
                 st.markdown("</div>", unsafe_allow_html=True)
 
-            if st.session_state.get("voice_auto") or st.button("🔊 Escuchar entrada OTC de Atlas", use_container_width=True):
-                speak_atlas(otc_voice, autoplay=True)
+            manual_otc = st.button("🔊 Escuchar entrada OTC de Atlas", use_container_width=True)
+            if manual_otc or st.session_state.get("voice_auto"):
+                speak_atlas(otc_voice, autoplay=True, force=manual_otc)
 
             if st.button("☁️ Guardar este análisis OTC en la Nube", use_container_width=True):
                 add_memory(user["email"], f"OTC {broker}", f"{otc_ticker} ({selected_tf})", otc_msg, outcome="pendiente")
@@ -2011,8 +2133,13 @@ else:
                 sig_txt = f"● NO HAY OPERACIÓN VISIBLE ({ticker})"
                 sig_voice = "no hay operación visible"
 
+            if _pending_welcome:
+                st.session_state["welcome_spoken"] = True
+                _intro = f"Hola {first_name}, bienvenida a ATLAS. Ya estoy conectada contigo. En este momento, "
+            else:
+                _intro = f"Hola {first_name}, "
             spoken_summary = (
-                f"Hola {first_name}, mi análisis de hoy es que {asset_spoken} tiene {pressure_phrase}. "
+                f"{_intro}{asset_spoken} muestra {pressure_phrase}. "
                 f"{reason_phrase}, así que {action_phrase}."
             )
 
@@ -2050,8 +2177,9 @@ else:
 
             v_btn1, v_btn2 = st.columns([2, 1])
             with v_btn1:
-                if st.session_state.get("voice_auto") or st.button("🔊 Escuchar diagnóstico de Atlas", use_container_width=True):
-                    speak_atlas(spoken_summary, autoplay=True)
+                manual_listen = st.button("🔊 Escuchar diagnóstico de Atlas", use_container_width=True)
+                if manual_listen or st.session_state.get("voice_auto"):
+                    speak_atlas(spoken_summary, autoplay=True, force=manual_listen)
             with v_btn2:
                 if st.button("☁️ Guardar en Nube", use_container_width=True):
                     add_memory(user["email"], active_tab, f"{ticker} ({interval})", sig_txt, outcome="pendiente")
