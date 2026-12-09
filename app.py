@@ -374,6 +374,14 @@ def _init_db():
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS active_sessions (
+                session_id TEXT PRIMARY KEY,
+                last_seen TEXT NOT NULL
+            )
+            """
+        )
         for ddl in [
             "ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT '🦊'",
             "ALTER TABLE users ADD COLUMN avatar_b64 TEXT DEFAULT ''",
@@ -388,6 +396,20 @@ def _init_db():
             except sqlite3.OperationalError:
                 pass
     init_memory_db()
+
+
+def touch_and_count_online(session_id: str) -> tuple[int, int]:
+    now = datetime.now()
+    cutoff = (now - timedelta(minutes=10)).isoformat()
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO active_sessions (session_id, last_seen) VALUES (?, ?)",
+            (session_id, now.isoformat()),
+        )
+        conn.execute("DELETE FROM active_sessions WHERE last_seen < ?", (cutoff,))
+        online_n = conn.execute("SELECT COUNT(*) FROM active_sessions").fetchone()[0]
+        total_u = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    return max(1, int(online_n)), int(total_u)
 
 
 def _hash_pw(password: str) -> str:
@@ -992,6 +1014,8 @@ if "web_knowledge" not in st.session_state:
     st.session_state["web_knowledge"] = True
 if "public_chat_history" not in st.session_state:
     st.session_state["public_chat_history"] = []
+if "_sid" not in st.session_state:
+    st.session_state["_sid"] = f"s_{random.randint(10000000, 99999999)}"
 
 
 auth_shell = st.empty()
@@ -1242,8 +1266,8 @@ if st.session_state["user"] is None:
             unsafe_allow_html=True,
         )
 
-        # --- DOCK SUPERIOR DE NAVEGACIÓN (ESTILO CAPTURA 2) ---
-        nav_c = st.columns([0.9, 0.95, 1.35, 1.05, 1.15, 1.15])
+        # --- DOCK SUPERIOR DE NAVEGACIÓN ---
+        nav_c = st.columns([1.2, 0.95, 1.0, 1.15, 1.15])
         with nav_c[0]:
             st.markdown(
                 '<div style="display:flex;align-items:center;gap:8px;padding-top:4px;">'
@@ -1252,23 +1276,22 @@ if st.session_state["user"] is None:
                 unsafe_allow_html=True,
             )
         cur_lt = st.session_state.get("landing_tab", "inicio")
+        if cur_lt == "habla":
+            cur_lt = "inicio"
+            st.session_state["landing_tab"] = "inicio"
         with nav_c[1]:
             if st.button("Inicio", key="top_nav_inicio", use_container_width=True, type="primary" if cur_lt == "inicio" else "secondary"):
                 st.session_state["landing_tab"] = "inicio"
                 st.rerun()
         with nav_c[2]:
-            if st.button("🧠 Habla con ATLAS", key="top_nav_habla", use_container_width=True, type="primary" if cur_lt == "habla" else "secondary"):
-                st.session_state["landing_tab"] = "habla"
-                st.rerun()
-        with nav_c[3]:
             if st.button("Capturas", key="top_nav_caps", use_container_width=True, type="primary" if cur_lt == "capturas" else "secondary"):
                 st.session_state["landing_tab"] = "capturas"
                 st.rerun()
-        with nav_c[4]:
+        with nav_c[3]:
             if st.button("Iniciar Sesión", key="top_nav_login", use_container_width=True, type="primary" if cur_lt == "login" else "secondary"):
                 st.session_state["landing_tab"] = "login"
                 st.rerun()
-        with nav_c[5]:
+        with nav_c[4]:
             if st.button("Crear Cuenta", key="top_nav_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
                 st.session_state["landing_tab"] = "register"
                 st.rerun()
@@ -1286,30 +1309,74 @@ if st.session_state["user"] is None:
                 unsafe_allow_html=True,
             )
 
-            st.markdown('<div class="hero-prompt-shell">', unsafe_allow_html=True)
-            hero_q = st.text_input(
-                "Pregúntale a ATLAS",
-                placeholder="Pregúntale lo que quieras a ATLAS (ciencia, historia, programación, trading...)",
-                key="hero_atlas_q",
-                label_visibility="collapsed",
+            st.markdown(
+                """
+<style>
+.prompt-capsule-anchor + div[data-testid="stVerticalBlock"],
+div[data-testid="stVerticalBlock"]:has(> div > div > .prompt-capsule-anchor) {
+    background: rgba(20, 23, 34, 0.94) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    border-radius: 26px !important;
+    padding: 0.9rem 1.15rem 0.85rem 1.15rem !important;
+    max-width: 780px !important;
+    margin: 0 auto !important;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55) !important;
+}
+.prompt-capsule-input div[data-baseweb="input"] > div {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding-left: 0 !important;
+}
+.prompt-chip {
+    display:inline-flex;align-items:center;gap:6px;
+    background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
+    border-radius:999px;padding:0.32rem 0.75rem;font-size:0.78rem;font-weight:700;color:#E5E7EB !important;
+    margin-top:4px;
+}
+</style>
+""",
+                unsafe_allow_html=True,
             )
-            hc1, hc2, hc3 = st.columns([0.52, 0.26, 0.22])
-            with hc1:
-                hero_file = st.file_uploader(
-                    "➕ Adjuntar imagen o archivo",
-                    type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
-                    key="hero_atlas_file",
+
+            with st.container():
+                st.markdown('<div class="prompt-capsule-anchor"></div>', unsafe_allow_html=True)
+                st.markdown('<div class="prompt-capsule-input">', unsafe_allow_html=True)
+                hero_q = st.text_input(
+                    "Pregúntale a ATLAS",
+                    placeholder="Pregúntale lo que quieras a ATLAS o adjunta un archivo...",
+                    key="hero_atlas_q",
                     label_visibility="collapsed",
                 )
-            with hc2:
-                st.session_state["voice_auto"] = st.toggle(
-                    "🔊 Voz auto",
-                    value=st.session_state.get("voice_auto", True),
-                    key="hero_voice_tgl",
-                )
-            with hc3:
-                hero_send = st.button("Preguntar ➤", key="hero_send_btn", type="primary", use_container_width=True)
-            st.markdown("</div>", unsafe_allow_html=True)
+                st.markdown('</div>', unsafe_allow_html=True)
+
+                b1, b2, b3, b4, b5 = st.columns([0.11, 0.44, 0.15, 0.16, 0.14])
+                with b1:
+                    with st.popover("➕", help="Adjuntar imagen o archivo"):
+                        hero_file = st.file_uploader(
+                            "Imagen o archivo",
+                            type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
+                            key="hero_atlas_file",
+                        )
+                with b2:
+                    file_badge = f" · 📎 {hero_file.name[:14]}" if hero_file is not None else ""
+                    st.markdown(
+                        f'<div style="display:flex;gap:6px;flex-wrap:wrap;">'
+                        f'<span class="prompt-chip">🌐 ATLAS 2.0</span>'
+                        f'<span class="prompt-chip">🔎 Multi-Web{file_badge}</span>'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+                with b3:
+                    if st.button("🎙️" if st.session_state.get("voice_auto", True) else "🔇", key="hero_mic_btn", help="Voz automática", use_container_width=True):
+                        st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
+                        st.rerun()
+                with b4:
+                    if st.button("🧹", key="hero_clr_btn", help="Limpiar chat", use_container_width=True):
+                        st.session_state["public_chat_history"] = []
+                        st.rerun()
+                with b5:
+                    hero_send = st.button("➤", key="hero_send_btn", type="primary", use_container_width=True)
 
             if hero_send and (hero_q.strip() or hero_file is not None):
                 with st.spinner("ATLAS está investigando en múltiples fuentes de la web..."):
@@ -1328,6 +1395,11 @@ if st.session_state["user"] is None:
                     st.markdown(full_h)
                 if st.session_state.get("voice_auto", True):
                     speak_atlas(ans_h, autoplay=True, force=True)
+            elif st.session_state.get("public_chat_history"):
+                with st.expander(f"💬 Conversación con ATLAS ({len(st.session_state['public_chat_history'])//2})", expanded=False):
+                    for msg_h in st.session_state["public_chat_history"][-6:]:
+                        with st.chat_message(msg_h["role"], avatar="🌐" if msg_h["role"] == "assistant" else "👤"):
+                            st.markdown(msg_h["content"])
 
             st.markdown(
                 """
@@ -1407,6 +1479,7 @@ if st.session_state["user"] is None:
         elif cur_lt in {"login", "register"}:
             col_brand, col_auth = st.columns([1.05, 1.05], gap="large")
             with col_brand:
+                online_cnt, total_cnt = touch_and_count_online(st.session_state["_sid"])
                 atlas_circuit_svg = '<svg viewBox="0 0 360 120" width="430" xmlns="http://www.w3.org/2000/svg" style="display:block;max-width:100%;margin-bottom:0.8rem;"><circle cx="48" cy="24" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="52.5,24 115,24 126,15 162,15" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="174,15 244,15 256,24 307.5,24" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="312" cy="24" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="105,10 154,10 160,15" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><polyline points="186,10 248,10 242,15" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><text x="180" y="79" text-anchor="middle" font-family="Inter, Arial Black, sans-serif" font-weight="900" font-size="60" letter-spacing="3" fill="#F9FAFB">ATLAS</text><circle cx="48" cy="96" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="52.5,96 115,96 126,105 198,105" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="210,105 244,105 256,96 307.5,96" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="312" cy="96" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="108,110 165,110 172,105" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><polyline points="202,110 236,110 230,105" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/></svg>'
                 st.markdown(
                     f"""
@@ -1416,8 +1489,13 @@ if st.session_state["user"] is None:
 <div style="font-size:0.95rem;color:#9CA3AF;margin-top:0.75rem;max-width:420px;line-height:1.55;">
 Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa en la nube y voz neural en español.
 </div>
-<div style="margin-top:1.1rem;display:inline-flex;align-items:center;gap:8px;background:rgba(16,232,138,0.12);border:1px solid rgba(16,232,138,0.35);border-radius:999px;padding:0.35rem 0.85rem;font-size:0.8rem;font-weight:700;color:#10E88A;">
+<div style="margin-top:1.1rem;display:flex;flex-direction:column;align-items:flex-start;gap:8px;">
+<div style="display:inline-flex;align-items:center;gap:8px;background:rgba(16,232,138,0.12);border:1px solid rgba(16,232,138,0.35);border-radius:999px;padding:0.35rem 0.85rem;font-size:0.8rem;font-weight:700;color:#10E88A;">
 ● Creada por Rojas Corporation
+</div>
+<div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);border-radius:999px;padding:0.35rem 0.85rem;font-size:0.8rem;font-weight:700;color:#E5E7EB;">
+🟢 {online_cnt} usuarios conectados ahora · {total_cnt} registrados
+</div>
 </div>
 </div>
 """,
