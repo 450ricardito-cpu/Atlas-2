@@ -46,7 +46,21 @@ st.markdown(
     footer {visibility: hidden;}
     header[data-testid="stHeader"] { background: transparent !important; }
     [data-testid="stToolbar"] { visibility: hidden; }
-    [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] { visibility: visible !important; color: #FFFFFF !important; background: rgba(17,18,22,0.75) !important; border-radius: 10px !important; }
+    [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        z-index: 9999 !important;
+        background: #111216 !important;
+        color: #FFFFFF !important;
+        border: 1px solid rgba(255,255,255,0.28) !important;
+        border-radius: 12px !important;
+        margin: 8px !important;
+    }
+    [data-testid="stSidebarCollapsedControl"] *, [data-testid="collapsedControl"] * {
+        color: #FFFFFF !important;
+        fill: #FFFFFF !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1122,6 +1136,8 @@ st.markdown(
     }}
 
     section[data-testid="stSidebar"] {{
+        display: flex !important;
+        visibility: visible !important;
         background-color: {T['sidebar_bg']} !important;
         color: #FFFFFF !important;
         width: 150px !important;
