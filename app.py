@@ -1189,7 +1189,7 @@ st.markdown(
     }}
 
     section[data-testid="stSidebar"] {{
-        {"display: none !important;" if not st.session_state.get("sidebar_open", True) else ""}
+        display: flex !important;
         background-color: {T['sidebar_bg']} !important;
         color: #FFFFFF !important;
         width: 150px !important;
@@ -1322,37 +1322,38 @@ a_logo_64 = '<svg viewBox="0 0 120 120" width="64" height="64" xmlns="http://www
 a_logo_44 = '<svg viewBox="0 0 120 120" width="46" height="46" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto 0.6rem auto;border-radius:12px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/><text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="5.2" font-weight="600" letter-spacing="1.8" fill="#F4F1EA">ROJAS CORPORATION</text></svg>'
 
 # --- BARRA LATERAL NEGRA ULTRA FINA ---
-with st.sidebar:
-    if st.button("◀", key="btn_hide_sidebar", help="Ocultar barra lateral", use_container_width=True):
-        st.session_state["sidebar_open"] = False
-        st.rerun()
-    st.markdown(a_logo_44, unsafe_allow_html=True)
+if st.session_state.get("sidebar_open", True):
+    with st.sidebar:
+        if st.button("◀ Ocultar", key="btn_hide_sidebar", help="Ocultar barra lateral", use_container_width=True):
+            st.session_state["sidebar_open"] = False
+            st.rerun()
+        st.markdown(a_logo_44, unsafe_allow_html=True)
 
-    for tab_id, tab_lbl in [("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros"), ("OTC", "📷 OTC"), ("Nube", "☁️ Nube")]:
-        is_active = active_tab == tab_id and st.session_state["active_view"] == "dashboard"
-        if st.button(tab_lbl, use_container_width=True, type="primary" if is_active else "secondary"):
-            st.session_state["market_tab"] = tab_id
-            st.session_state["active_view"] = "dashboard"
+        for tab_id, tab_lbl in [("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros"), ("OTC", "📷 OTC"), ("Nube", "☁️ Nube")]:
+            is_active = active_tab == tab_id and st.session_state["active_view"] == "dashboard"
+            if st.button(tab_lbl, key=f"sb_{tab_id}", use_container_width=True, type="primary" if is_active else "secondary"):
+                st.session_state["market_tab"] = tab_id
+                st.session_state["active_view"] = "dashboard"
+                st.rerun()
+
+        st.markdown("<div style='height:85px;'></div>", unsafe_allow_html=True)
+        st.divider()
+
+        if st.button("⚙️ Config", key="sb_cfg", use_container_width=True):
+            st.session_state["active_view"] = "settings"
+            st.rerun()
+        if st.button("🚪 Salir", key="sb_exit", use_container_width=True):
+            st.session_state["user"] = None
             st.rerun()
 
-    st.markdown("<div style='height:95px;'></div>", unsafe_allow_html=True)
-    st.divider()
-
-    if st.button("⚙️ Config", use_container_width=True):
-        st.session_state["active_view"] = "settings"
-        st.rerun()
-    if st.button("🚪 Salir", use_container_width=True):
-        st.session_state["user"] = None
-        st.rerun()
-
-    if user.get("avatar_b64"):
-        sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;"><img src="data:image/png;base64,{user["avatar_b64"]}" /></div>'
-    else:
-        sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;">{user.get("avatar", "🦊")}</div>'
-    st.markdown(sb_av, unsafe_allow_html=True)
-    if st.button("👤 Perfil", use_container_width=True):
-        st.session_state["active_view"] = "profile"
-        st.rerun()
+        if user.get("avatar_b64"):
+            sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;"><img src="data:image/png;base64,{user["avatar_b64"]}" /></div>'
+        else:
+            sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;">{user.get("avatar", "🦊")}</div>'
+        st.markdown(sb_av, unsafe_allow_html=True)
+        if st.button("👤 Perfil", key="sb_prof", use_container_width=True):
+            st.session_state["active_view"] = "profile"
+            st.rerun()
 
 
 # --- CABECERA PRINCIPAL CON EL MONOGRAMA A JUNTO A LA BIENVENIDA ---
@@ -1366,13 +1367,37 @@ if _pending_welcome and active_tab == "Nube":
     st.session_state["welcome_spoken"] = True
     speak_atlas(f"Hola {first_name}, qué gusto verte de nuevo en ATLAS. Tu nube y tus reglas ya están listas.", autoplay=True)
 
-col_tog, _ = st.columns([0.18, 0.82])
-with col_tog:
-    is_sb = st.session_state.get("sidebar_open", True)
-    tog_lbl = "◀ Ocultar menú" if is_sb else "▶ Mostrar menú"
-    if st.button(tog_lbl, key="btn_toggle_sidebar", use_container_width=True):
-        st.session_state["sidebar_open"] = not is_sb
-        st.rerun()
+is_sb = st.session_state.get("sidebar_open", True)
+if not is_sb:
+    nav_cols = st.columns([1.3, 0.9, 1.0, 0.9, 0.9, 0.9, 0.9, 0.8])
+    with nav_cols[0]:
+        if st.button("▶ Mostrar menú", key="btn_toggle_sidebar", type="primary", use_container_width=True):
+            st.session_state["sidebar_open"] = True
+            st.rerun()
+    for idx_n, (tid, tlbl) in enumerate([("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros"), ("OTC", "📷 OTC"), ("Nube", "☁️ Nube")], start=1):
+        with nav_cols[idx_n]:
+            if st.button(tlbl, key=f"top_{tid}", use_container_width=True):
+                st.session_state["market_tab"] = tid
+                st.session_state["active_view"] = "dashboard"
+                st.rerun()
+    with nav_cols[5]:
+        if st.button("⚙️", key="top_cfg", help="Configuración", use_container_width=True):
+            st.session_state["active_view"] = "settings"
+            st.rerun()
+    with nav_cols[6]:
+        if st.button("👤", key="top_prof", help="Perfil", use_container_width=True):
+            st.session_state["active_view"] = "profile"
+            st.rerun()
+    with nav_cols[7]:
+        if st.button("🚪", key="top_exit", help="Salir", use_container_width=True):
+            st.session_state["user"] = None
+            st.rerun()
+else:
+    col_tog, _ = st.columns([0.18, 0.82])
+    with col_tog:
+        if st.button("◀ Ocultar menú", key="btn_toggle_sidebar", use_container_width=True):
+            st.session_state["sidebar_open"] = False
+            st.rerun()
 
 st.markdown(
     f"""
