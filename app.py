@@ -44,22 +44,36 @@ st.markdown(
     }
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
-    header[data-testid="stHeader"] { background: transparent !important; }
-    [data-testid="stToolbar"] { visibility: hidden; }
-    [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] {
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+        visibility: visible !important;
+        pointer-events: none !important;
+    }
+    header[data-testid="stHeader"] button,
+    [data-testid="stSidebarCollapsedControl"],
+    [data-testid="collapsedControl"],
+    [data-testid="stExpandSidebarButton"] {
+        pointer-events: auto !important;
         display: flex !important;
         visibility: visible !important;
         opacity: 1 !important;
-        z-index: 9999 !important;
+        z-index: 99999 !important;
         background: #111216 !important;
         color: #FFFFFF !important;
-        border: 1px solid rgba(255,255,255,0.28) !important;
+        border: 1.5px solid #4ADE80 !important;
         border-radius: 12px !important;
-        margin: 8px !important;
+        margin: 6px !important;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.45) !important;
     }
-    [data-testid="stSidebarCollapsedControl"] *, [data-testid="collapsedControl"] * {
+    header[data-testid="stHeader"] button *,
+    [data-testid="stSidebarCollapsedControl"] *,
+    [data-testid="collapsedControl"] *,
+    [data-testid="stExpandSidebarButton"] * {
         color: #FFFFFF !important;
         fill: #FFFFFF !important;
+    }
+    [data-testid="stToolbarActions"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"] {
+        display: none !important;
     }
     </style>
     """,
