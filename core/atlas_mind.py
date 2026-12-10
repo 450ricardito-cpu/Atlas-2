@@ -1,245 +1,578 @@
-"""Motor propio de conciencia e investigación profunda de ATLAS (Rojas Corporation).
-Combina búsqueda web paralela multi-fuente, lectura de páginas reales, Wikipedia extendida,
-memoria colectiva global, cálculo seguro, análisis de archivos e imágenes y dialecto humano fluido.
-"""
-
 from __future__ import annotations
 
 import ast
 import html
 import io
+import json
+import math
 import operator
 import re
+import urllib.parse
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
 
 import numpy as np
 import pandas as pd
-import requests
-from PIL import Image
 
 from core.memory import get_memory_context_text
+try:
+    from core.data_loader import load_market_data
+except Exception:
+    load_market_data = None  # type: ignore[assignment]
 
-WIKI_ES_API = "https://es.wikipedia.org/w/api.php"
-WIKI_EN_API = "https://en.wikipedia.org/w/api.php"
-DDG_HTML = "https://html.duckduckgo.com/html/"
-DDG_INSTANT = "https://api.duckduckgo.com/"
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-}
 
-_SAFE_OPS = {
+_OPS = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
     ast.Div: operator.truediv,
     ast.Pow: operator.pow,
-    ast.Mod: operator.mod,
     ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+    ast.Mod: operator.mod,
 }
+
+_NOISE_PATTERNS = re.compile(
+    r"(accept\s+all\s+cookies|cookie\s+policy|pol[íi]tica\s+de\s+cookies|pol[íi]tica\s+de\s+privacidad|"
+    r"manage\s+preferences|consent\s+settings|enable\s+javascript|please\s+turn\s+javascript|"
+    r"cloudflare|access\s+denied|403\s+forbidden|captcha|suscr[íi]bete\s+a\s+nuestro|"
+    r"iniciar\s+sesi[óo]n\s+para\s+continuar|skip\s+to\s+main\s+content|all\s+rights\s+reserved|"
+    r"todos\s+los\s+derechos\s+reservados|we\s+value\s+your\s+privacy)",
+    re.IGNORECASE,
+)
+
+# Mapa de activos reales para detección automática desde lenguaje natural
+_ASSET_ALIASES: list[tuple[re.Pattern[str], str, str]] = [
+    (re.compile(r"\b(bitcoin|btc|btcusd|btc/usd)\b", re.I), "BTC-USD", "Bitcoin (BTC/USD)"),
+    (re.compile(r"\b(ethereum|eth|ethusd|eth/usd)\b", re.I), "ETH-USD", "Ethereum (ETH/USD)"),
+    (re.compile(r"\b(solana|sol|solusd|sol/usd)\b", re.I), "SOL-USD", "Solana (SOL/USD)"),
+    (re.compile(r"\b(bnb|binance\s*coin)\b", re.I), "BNB-USD", "BNB (BNB/USD)"),
+    (re.compile(r"\b(xrp|ripple)\b", re.I), "XRP-USD", "XRP (XRP/USD)"),
+    (re.compile(r"\b(cardano|ada)\b", re.I), "ADA-USD", "Cardano (ADA/USD)"),
+    (re.compile(r"\b(dogecoin|doge)\b", re.I), "DOGE-USD", "Dogecoin (DOGE/USD)"),
+    (re.compile(r"\b(avalanche|avax)\b", re.I), "AVAX-USD", "Avalanche (AVAX/USD)"),
+    (re.compile(r"\b(chainlink|link)\b", re.I), "LINK-USD", "Chainlink (LINK/USD)"),
+    (re.compile(r"\b(sui)\b", re.I), "SUI20947-USD", "Sui (SUI/USD)"),
+    (re.compile(r"\b(oro|gold|xauusd|xau/usd|xau)\b", re.I), "GC=F", "Oro Futuros (GC=F / XAU)"),
+    (re.compile(r"\b(plata|silver|xagusd|xag)\b", re.I), "SI=F", "Plata Futuros (SI=F / XAG)"),
+    (re.compile(r"\b(petr[óo]leo|wti|crude\s*oil|brent|oil)\b", re.I), "CL=F", "Petróleo Crudo WTI (CL=F)"),
+    (re.compile(r"\b(gas\s*natural|natural\s*gas)\b", re.I), "NG=F", "Gas Natural (NG=F)"),
+    (re.compile(r"\b(eur/usd|eurusd|euro\s*d[óo]lar)\b", re.I), "EURUSD=X", "EUR/USD"),
+    (re.compile(r"\b(gbp/usd|gbpusd|libra\s*d[óo]lar)\b", re.I), "GBPUSD=X", "GBP/USD"),
+    (re.compile(r"\b(usd/jpy|usdjpy|d[óo]lar\s*yen)\b", re.I), "USDJPY=X", "USD/JPY"),
+    (re.compile(r"\b(usd/mxn|usdmxn)\b", re.I), "USDMXN=X", "USD/MXN"),
+    (re.compile(r"\b(dxy|[íi]ndice\s*d[óo]lar|dollar\s*index)\b", re.I), "DX-Y.NYB", "Índice Dólar (DXY)"),
+    (re.compile(r"\b(nasdaq|ndx|qqq|us100|nq)\b", re.I), "QQQ", "Nasdaq-100 (QQQ / NDX)"),
+    (re.compile(r"\b(s&p\s*500|sp500|spx|spy|es1!)\b", re.I), "SPY", "S&P 500 (SPY / SPX)"),
+    (re.compile(r"\b(dow\s*jones|us30|dia)\b", re.I), "DIA", "Dow Jones (DIA / US30)"),
+    (re.compile(r"\b(vix|[íi]ndice\s*de\s*volatilidad)\b", re.I), "^VIX", "Índice de Volatilidad (VIX)"),
+    (re.compile(r"\b(us10y|bonos?\s*(a\s*)?10\s*a[ñn]os|treasury\s*10)\b", re.I), "^TNX", "Rendimiento Bono US 10Y (^TNX)"),
+    (re.compile(r"\b(nvidia|nvda)\b", re.I), "NVDA", "NVIDIA (NVDA)"),
+    (re.compile(r"\b(apple|aapl)\b", re.I), "AAPL", "Apple (AAPL)"),
+    (re.compile(r"\b(microsoft|msft)\b", re.I), "MSFT", "Microsoft (MSFT)"),
+    (re.compile(r"\b(tesla|tsla)\b", re.I), "TSLA", "Tesla (TSLA)"),
+    (re.compile(r"\b(amazon|amzn)\b", re.I), "AMZN", "Amazon (AMZN)"),
+    (re.compile(r"\b(google|alphabet|googl)\b", re.I), "GOOGL", "Alphabet / Google (GOOGL)"),
+    (re.compile(r"\b(meta|facebook)\b", re.I), "META", "Meta Platforms (META)"),
+    (re.compile(r"\b(amd)\b", re.I), "AMD", "AMD (AMD)"),
+    (re.compile(r"\b(coinbase|coin)\b", re.I), "COIN", "Coinbase (COIN)"),
+    (re.compile(r"\b(microstrategy|strategy|mstr)\b", re.I), "MSTR", "MicroStrategy (MSTR)"),
+]
+
+_TRADING_CONTEXT_RE = re.compile(
+    r"\b(trading|trade|trader|mercado|mercados|precio|cotizaci[óo]n|an[áa]lisis|analiza|comprar|vender|"
+    r"long|short|alcista|bajista|tendencia|soporte|resistencia|liquidez|order\s*block|fvg|bos|choch|"
+    r"smc|smart\s*money|rsi|ema|macd|adx|atr|stop\s*loss|take\s*profit|apalancamiento|futuros|spot|otc|"
+    r"econom[íi]a|macroeconom[íi]a|inflaci[óo]n|fed|tasas?\s*de\s*inter[ée]s|pib|gdp|cpi|ipc|nfp|"
+    r"recesi[óo]n|bonos|divisas|forex|cripto|acciones|etf|riesgo|drawdown|kelly|sharpe|win\s*rate)\b",
+    re.I,
+)
 
 
 def _eval_math_expr(expr: str) -> float | None:
+    clean = expr.strip().replace("^", "**").replace("×", "*").replace("÷", "/")
+    if not clean or len(clean) > 120:
+        return None
+    if not re.fullmatch(r"[0-9\s\.\+\-\*\/\(\)\%]+", clean):
+        return None
     try:
-        clean = expr.strip().replace("^", "**").replace("×", "*").replace("÷", "/")
-        if not re.fullmatch(r"[0-9\.\+\-\*\/\(\)\s%]+", clean):
-            return None
-        node = ast.parse(clean, mode="eval").body
+        tree = ast.parse(clean, mode="eval")
+    except Exception:
+        return None
 
-        def _eval(n: ast.AST) -> float:
-            if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
-                return float(n.value)
-            if isinstance(n, ast.BinOp) and type(n.op) in _SAFE_OPS:
-                return _SAFE_OPS[type(n.op)](_eval(n.left), _eval(n.right))
-            if isinstance(n, ast.UnaryOp) and type(n.op) in _SAFE_OPS:
-                return _SAFE_OPS[type(n.op)](_eval(n.operand))
-            raise ValueError("Unsupported op")
+    def _eval(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return _eval(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return float(node.value)
+        if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+            return float(_OPS[type(node.op)](_eval(node.left), _eval(node.right)))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+            return float(_OPS[type(node.op)](_eval(node.operand)))
+        raise ValueError("Expresión no permitida")
 
-        return _eval(node)
+    try:
+        return _eval(tree)
     except Exception:
         return None
 
 
-def _strip_html_to_text(raw_html: str) -> str:
-    cleaned = re.sub(r"(?is)<(script|style|noscript|header|footer|nav|aside)[^>]*>.*?</\1>", " ", raw_html)
-    paragraphs = re.findall(r"(?is)<p[^>]*>(.*?)</p>", cleaned)
-    texts = []
-    for p in paragraphs:
-        t = re.sub(r"(?is)<[^>]+>", " ", p)
-        t = html.unescape(re.sub(r"\s+", " ", t)).strip()
-        if len(t) > 65:
-            texts.append(t)
-    if not texts:
-        plain = re.sub(r"(?is)<[^>]+>", " ", cleaned)
-        plain = html.unescape(re.sub(r"\s+", " ", plain)).strip()
-        return plain[:2200]
-    return "\n\n".join(texts[:8])[:2600]
+def _http_get(url: str, timeout: int = 8) -> str:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read()
+        return raw.decode("utf-8", errors="ignore")
 
 
-def _fetch_page_text(url: str, fallback: str) -> str:
+def _strip_html_to_text(raw_html: str, max_chars: int = 2400) -> str:
+    cleaned = re.sub(
+        r"<(script|style|noscript|svg|nav|footer|header|aside|form)[^>]*>.*?</\1>",
+        " ",
+        raw_html,
+        flags=re.S | re.I,
+    )
+    cleaned = re.sub(r"<(br|p|div|li|h[1-6]|tr)[^>]*>", "\n", cleaned, flags=re.I)
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    cleaned = html.unescape(cleaned)
+    lines: list[str] = []
+    seen: set[str] = set()
+    for raw_line in cleaned.splitlines():
+        line = re.sub(r"\s+", " ", raw_line).strip()
+        if len(line) < 35:
+            continue
+        if _NOISE_PATTERNS.search(line):
+            continue
+        key = line.lower()[:90]
+        if key in seen:
+            continue
+        seen.add(key)
+        lines.append(line)
+    text = "\n".join(lines)
+    return text[:max_chars]
+
+
+def _compute_rsi(close: pd.Series, period: int = 14) -> float:
+    delta = close.diff()
+    gain = delta.clip(lower=0.0).rolling(period).mean()
+    loss = (-delta.clip(upper=0.0)).rolling(period).mean()
+    rs = gain / loss.replace(0.0, np.nan)
+    rsi = 100.0 - (100.0 / (1.0 + rs))
+    val = rsi.iloc[-1]
+    return float(val) if pd.notna(val) else 50.0
+
+
+def _compute_adx_val(df: pd.DataFrame, period: int = 14) -> float:
+    high = df["High"]
+    low = df["Low"]
+    close = df["Close"]
+    tr = pd.concat(
+        [
+            high - low,
+            (high - close.shift(1)).abs(),
+            (low - close.shift(1)).abs(),
+        ],
+        axis=1,
+    ).max(axis=1)
+    up_move = high.diff()
+    down_move = -low.diff()
+    plus_dm = up_move.where((up_move > down_move) & (up_move > 0), 0.0)
+    minus_dm = down_move.where((down_move > up_move) & (down_move > 0), 0.0)
+    atr = tr.rolling(period).mean().replace(0.0, np.nan)
+    plus_di = 100.0 * (plus_dm.rolling(period).mean() / atr)
+    minus_di = 100.0 * (minus_dm.rolling(period).mean() / atr)
+    dx = (100.0 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0.0, np.nan))
+    adx = dx.rolling(period).mean()
+    val = adx.iloc[-1]
+    return float(val) if pd.notna(val) else 20.0
+
+
+def _compute_atr_val(df: pd.DataFrame, period: int = 14) -> float:
+    high = df["High"]
+    low = df["Low"]
+    close = df["Close"]
+    tr = pd.concat(
+        [
+            high - low,
+            (high - close.shift(1)).abs(),
+            (low - close.shift(1)).abs(),
+        ],
+        axis=1,
+    ).max(axis=1)
+    val = tr.rolling(period).mean().iloc[-1]
+    return float(val) if pd.notna(val) else float(close.iloc[-1] * 0.015)
+
+
+def _detect_tickers_in_query(query: str) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    seen_tickers: set[str] = set()
+    for pattern, ticker, label in _ASSET_ALIASES:
+        if pattern.search(query) and ticker not in seen_tickers:
+            seen_tickers.add(ticker)
+            found.append((ticker, label))
+    if not found and _TRADING_CONTEXT_RE.search(query):
+        # Detectar tickers explícitos tipo $NVDA o AAPL
+        for m in re.finditer(r"\$([A-Z]{1,5})\b", query):
+            tk = m.group(1)
+            if tk not in seen_tickers:
+                seen_tickers.add(tk)
+                found.append((tk, tk))
+    return found[:2]
+
+
+def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
     try:
-        pr = requests.get(url, headers=HEADERS, timeout=3.5)
-        if pr.status_code == 200 and "text/html" in pr.headers.get("Content-Type", ""):
-            extracted = _strip_html_to_text(pr.text)
-            if len(extracted) > len(fallback):
-                return extracted
+        df_1d = load_market_data(ticker, period="6mo", interval="1d")
+        if df_1d is None or df_1d.empty or len(df_1d) < 25:
+            return None
+
+        close = df_1d["Close"].astype(float)
+        price = float(close.iloc[-1])
+        prev_1d = float(close.iloc[-2]) if len(close) >= 2 else price
+        prev_5d = float(close.iloc[-6]) if len(close) >= 6 else price
+        chg_1d = ((price / prev_1d) - 1.0) * 100.0 if prev_1d else 0.0
+        chg_5d = ((price / prev_5d) - 1.0) * 100.0 if prev_5d else 0.0
+
+        ema20 = float(close.ewm(span=20, adjust=False).mean().iloc[-1])
+        ema50 = float(close.ewm(span=50, adjust=False).mean().iloc[-1])
+        ema200 = float(close.ewm(span=200, adjust=False).mean().iloc[-1]) if len(close) >= 120 else None
+        rsi14 = _compute_rsi(close, 14)
+        adx14 = _compute_adx_val(df_1d, 14)
+        atr14 = _compute_atr_val(df_1d, 14)
+        atr_pct = (atr14 / price) * 100.0 if price else 0.0
+
+        ema12 = close.ewm(span=12, adjust=False).mean()
+        ema26 = close.ewm(span=26, adjust=False).mean()
+        macd_line = ema12 - ema26
+        macd_sig = macd_line.ewm(span=9, adjust=False).mean()
+        macd_hist = float((macd_line - macd_sig).iloc[-1])
+
+        swing_high_20 = float(df_1d["High"].tail(20).max())
+        swing_low_20 = float(df_1d["Low"].tail(20).min())
+
+        # Lectura horaria (1h) para precisión táctica intradía
+        h1_note = ""
+        try:
+            df_1h = load_market_data(ticker, period="1mo", interval="1h")
+            if df_1h is not None and len(df_1h) >= 25:
+                c1h = df_1h["Close"].astype(float)
+                rsi_1h = _compute_rsi(c1h, 14)
+                e20_1h = float(c1h.ewm(span=20, adjust=False).mean().iloc[-1])
+                e50_1h = float(c1h.ewm(span=50, adjust=False).mean().iloc[-1])
+                bias_1h = "alcista" if e20_1h > e50_1h else "bajista"
+                h1_note = f"1H: sesgo {bias_1h}, RSI(14)={rsi_1h:.1f}"
+        except Exception:
+            pass
+
+        # Régimen y sesgo institucional
+        if adx14 < 18.0:
+            regime = "Rango / Baja direccionalidad (ADX < 18)"
+        elif price > ema20 > ema50:
+            regime = "Tendencia Alcista Estructurada"
+        elif price < ema20 < ema50:
+            regime = "Tendencia Bajista Estructurada"
+        else:
+            regime = "Transición / Consolidación Mixta"
+
+        # Filtro anti-sobreoperación (1:1.85 R:R)
+        sl_dist = max(atr14 * 1.5, price * 0.005)
+        tp_dist = sl_dist * 1.85
+        if adx14 >= 18.0 and price > ema20 > ema50 and rsi14 < 72.0 and macd_hist > 0:
+            action = "SESGO ALCISTA (Long en retroceso a EMA20 / zona de demanda)"
+            sl_price = price - sl_dist
+            tp_price = price + tp_dist
+        elif adx14 >= 18.0 and price < ema20 < ema50 and rsi14 > 28.0 and macd_hist < 0:
+            action = "SESGO BAJISTA (Short en rebote a EMA20 / zona de oferta)"
+            sl_price = price + sl_dist
+            tp_price = price - tp_dist
+        else:
+            action = "ESPERAR / SIN CONFLUENCIA LIMPIA (no forzar entrada)"
+            sl_price = None
+            tp_price = None
+
+        return {
+            "ticker": ticker,
+            "label": label,
+            "price": price,
+            "chg_1d": chg_1d,
+            "chg_5d": chg_5d,
+            "ema20": ema20,
+            "ema50": ema50,
+            "ema200": ema200,
+            "rsi14": rsi14,
+            "adx14": adx14,
+            "atr14": atr14,
+            "atr_pct": atr_pct,
+            "macd_hist": macd_hist,
+            "swing_high_20": swing_high_20,
+            "swing_low_20": swing_low_20,
+            "regime": regime,
+            "action": action,
+            "sl_price": sl_price,
+            "tp_price": tp_price,
+            "h1_note": h1_note,
+            "last_bar_date": str(df_1d.index[-1])[:16],
+        }
     except Exception:
-        pass
-    return fallback
+        return None
 
 
-def search_web_sources(query: str, max_results: int = 4) -> list[dict[str, str]]:
-    """Busca en la web abierta y extrae contenido de múltiples páginas EN PARALELO."""
-    candidates: list[tuple[str, str, str]] = []
-    try:
-        resp = requests.post(DDG_HTML, data={"q": query, "kl": "wt-wt"}, headers=HEADERS, timeout=4.5)
-        links = re.findall(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', resp.text, re.S)
-        snippets = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', resp.text, re.S)
-        for idx, (href, raw_title) in enumerate(links[: max_results + 2]):
-            if len(candidates) >= max_results:
-                break
-            title = html.unescape(re.sub(r"<[^>]+>", "", raw_title)).strip()
-            snippet = html.unescape(re.sub(r"<[^>]+>", "", snippets[idx])).strip() if idx < len(snippets) else ""
-            real_url = href
-            if "uddg=" in href:
-                qs = parse_qs(urlparse(href).query)
-                if qs.get("uddg"):
-                    real_url = unquote(qs["uddg"][0])
-            if not real_url.startswith("http") or "duckduckgo.com" in real_url:
-                continue
-            candidates.append((title or real_url, real_url, snippet))
-    except Exception:
-        return []
-
-    if not candidates:
-        return []
-
-    found: list[dict[str, str]] = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        futs = [(t, u, sn, pool.submit(_fetch_page_text, u, sn)) for t, u, sn in candidates]
-        for t, u, sn, fut in futs:
-            try:
-                content = fut.result(timeout=4.0)
-            except Exception:
-                content = sn
-            if content:
-                found.append({"title": t, "url": u, "content": content})
-    return found
+def _format_price(val: float) -> str:
+    if val >= 1000:
+        return f"${val:,.2f}"
+    if val >= 1:
+        return f"${val:,.4f}".rstrip("0").rstrip(".")
+    return f"${val:.6f}".rstrip("0").rstrip(".")
 
 
-def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[dict[str, str]]:
-    """Obtiene artículos extensos desde Wikipedia de forma rápida."""
-    api_url = WIKI_ES_API if lang == "es" else WIKI_EN_API
-    results: list[dict[str, str]] = []
-    try:
-        r = requests.get(
-            api_url,
-            params={"action": "query", "list": "search", "srsearch": query, "srlimit": limit, "format": "json", "utf8": 1},
-            headers={"User-Agent": "ATLAS-TradingAI/2.0 (Rojas Corporation)"},
-            timeout=3.8,
+def _format_live_market_block(metrics: dict[str, Any]) -> str:
+    p_str = _format_price(metrics["price"])
+    e20_str = _format_price(metrics["ema20"])
+    e50_str = _format_price(metrics["ema50"])
+    e200_str = _format_price(metrics["ema200"]) if metrics["ema200"] is not None else "N/D (<200 velas)"
+    hi_str = _format_price(metrics["swing_high_20"])
+    lo_str = _format_price(metrics["swing_low_20"])
+
+    lines = [
+        f"### Telemetría en Vivo: {metrics['label']} [`{metrics['ticker']}`] (última vela: {metrics['last_bar_date']})",
+        f"- **Precio actual:** {p_str} | **1D:** {metrics['chg_1d']:+.2f}% | **5D:** {metrics['chg_5d']:+.2f}%",
+        f"- **Estructura EMA (1D):** EMA20={e20_str} | EMA50={e50_str} | EMA200={e200_str}",
+        f"- **Momentum & Fuerza:** RSI(14)={metrics['rsi14']:.1f} | ADX(14)={metrics['adx14']:.1f} | Hist. MACD={metrics['macd_hist']:+.4f}",
+        f"- **Volatilidad & Liquidez (20D):** ATR(14)={_format_price(metrics['atr14'])} ({metrics['atr_pct']:.2f}%) | Resistencia/BSL={hi_str} | Soporte/SSL={lo_str}",
+        f"- **Régimen:** {metrics['regime']}" + (f" | {metrics['h1_note']}" if metrics["h1_note"] else ""),
+        f"- **Criterio Institucional (1:1.85 R:R):** {metrics['action']}",
+    ]
+    if metrics["sl_price"] is not None and metrics["tp_price"] is not None:
+        lines.append(
+            f"- **Niveles cuantitativos de referencia:** Stop Loss={_format_price(metrics['sl_price'])} | Take Profit (1:1.85)={_format_price(metrics['tp_price'])}"
         )
-        hits = r.json().get("query", {}).get("search", [])
-        titles = [h.get("title", "") for h in hits[:limit] if h.get("title")]
-        if not titles:
-            return []
-        full_r = requests.get(
-            api_url,
-            params={
-                "action": "query",
-                "prop": "extracts|info",
-                "inprop": "url",
-                "explaintext": 1,
-                "exchars": 2600,
-                "titles": "|".join(titles),
-                "format": "json",
-                "utf8": 1,
-            },
-            headers={"User-Agent": "ATLAS-TradingAI/2.0 (Rojas Corporation)"},
-            timeout=4.0,
+    return "\n".join(lines)
+
+
+def _match_economics_trading_knowledge(query_low: str) -> str:
+    """Base de conocimiento técnico-económico verificada para reforzar precisión y rigor."""
+    blocks: list[str] = []
+
+    if any(k in query_low for k in ["smc", "smart money", "order block", "fvg", "fair value", "bos", "choch", "liquidez", "estructura"]):
+        blocks.append(
+            "**Marco Institucional SMC (Smart Money Concepts):**\n"
+            "- **BOS (Break of Structure):** Ruptura con cuerpo de vela a favor de la tendencia previa; confirma continuación.\n"
+            "- **CHoCH (Change of Character):** Primera ruptura contra la estructura dominante; alerta posible giro tras barrida de liquidez.\n"
+            "- **Liquidez (BSL/SSL):** Máximos iguales (Buy-Side Liquidity) y mínimos iguales (Sell-Side Liquidity) concentran stops; las instituciones barren esa liquidez antes de impulsar el movimiento real.\n"
+            "- **FVG & Order Block:** El Fair Value Gap es un desequilibrio de 3 velas donde no hubo cruce eficiente; el Order Block es la última vela contraria antes del desplazamiento con volumen/FVG. Priorizar entradas en *Discount* (<50% del impulso) para compras y *Premium* (>50%) para ventas."
         )
-        pages = full_r.json().get("query", {}).get("pages", {})
-        for pdata in pages.values():
-            ext = (pdata.get("extract") or "").strip()
-            title = pdata.get("title", "")
-            purl = pdata.get("fullurl") or f"https://{lang}.wikipedia.org/wiki/{requests.utils.quote(title.replace(' ', '_'))}"
-            if ext:
-                results.append({"title": title, "content": ext, "url": purl})
-    except Exception:
-        pass
-    return results
+
+    if any(k in query_low for k in ["riesgo", "lote", "lotaje", "kelly", "capital", "drawdown", "stop loss", "take profit", "ratio", "esperanza"]):
+        blocks.append(
+            "**Gestión Cuantitativa de Riesgo:**\n"
+            "- **Tamaño de posición exacto:** `Unidades = (Capital × Riesgo%) / |Precio_Entrada - Stop_Loss|` (regla estándar institucional: **0.5% a 1.5%** de riesgo por operación).\n"
+            "- **Esperanza Matemática:** `E = (WinRate × Ganancia_Media) - ((1 - WinRate) × Pérdida_Media)`. Con R:R `1:1.85`, el punto de equilibrio es **35.1% de acierto**.\n"
+            "- **Criterio de Kelly fraccional:** `f* = (b·p - q) / b`; usar **Quarter-Kelly (0.25·f*)** para evitar ruina por rachas de varianza."
+        )
+
+    if any(k in query_low for k in ["macro", "econom", "fed", "tasa", "interés", "interes", "inflación", "inflacion", "cpi", "ipc", "nfp", "dxy", "bono", "recesión", "recesion", "pib", "banco central"]):
+        blocks.append(
+            "**Macroeconomía y Correlaciones Intermercado:**\n"
+            "- **Tasas reales y DXY:** Cuando la FED sube tasas o mantiene tono *hawkish*, suben los rendimientos reales (`US10Y`) y el dólar (`DXY`), presionando a la baja a activos de riesgo (Nasdaq, BTC) y al Oro sin rendimiento.\n"
+            "- **Liquidez Global (QE vs. QT):** La expansión de balances de bancos centrales (QE) y recortes de tasas suelen expandir múltiplos tecnológicos y criptoactivos; el ajuste cuantitativo (QT) contrae liquidez y eleva la volatilidad (`VIX`).\n"
+            "- **Catalizadores clave:** IPC/CPI, PCE (métrica favorita de la FED), NFP y decisiones FOMC generan picos de spread y barridas de liquidez; evitar entradas apalancadas minutos antes del dato."
+        )
+
+    if any(k in query_low for k in ["otc", "binarias", "iq option", "quotex", "pocket option", "olymp"]):
+        blocks.append(
+            "**Disciplina en Mercados OTC:**\n"
+            "- Los pares OTC no cotizan en un libro centralizado interbancario; los precios son sintéticos del bróker fuera de sesión.\n"
+            "- **Regla operativa:** Exigir rechazo claro de mecha en niveles redondos o zonas de oferta/demanda con vela de confirmación, operar solo en expiraciones limpias, **prohibido usar martingala** tras pérdidas y detener la sesión ante 2–3 pérdidas consecutivas."
+        )
+
+    if any(k in query_low for k in ["futuros", "funding", "open interest", "orderflow", "delta", "liquidacion", "liquidación", "cme"]):
+        blocks.append(
+            "**Microestructura de Futuros y Perpetuos:**\n"
+            "- **Open Interest (OI) + Precio:** Precio sube + OI sube = entrada real de largos; Precio sube + OI baja = *short squeeze* (cierre de cortos, menor sostenibilidad).\n"
+            "- **Funding Rate extremo:** Tasas muy positivas indican sobre-apalancamiento alcista susceptible a barrida bajista para limpiar liquidaciones."
+        )
+
+    return "\n\n".join(blocks)
 
 
 def search_duckduckgo_instant(query: str) -> dict[str, str]:
+    q = urllib.parse.quote_plus(query)
+    url = f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1&skip_disambig=1"
     try:
-        r = requests.get(
-            DDG_INSTANT,
-            params={"q": query, "format": "json", "no_html": 1, "skip_disambig": 1},
-            headers={"User-Agent": "ATLAS-TradingAI/2.0"},
-            timeout=3.5,
-        )
-        data = r.json()
+        data = json.loads(_http_get(url, timeout=6))
         abstract = (data.get("AbstractText") or "").strip()
-        answer = (data.get("Answer") or "").strip()
-        url = (data.get("AbstractURL") or "").strip()
         heading = (data.get("Heading") or "").strip()
-        if abstract or answer:
-            return {"heading": heading, "text": abstract or answer, "url": url}
+        abs_url = (data.get("AbstractURL") or "").strip()
+        if abstract:
+            return {"heading": heading, "text": abstract, "url": abs_url}
+        for topic in data.get("RelatedTopics", [])[:3]:
+            if isinstance(topic, dict) and topic.get("Text"):
+                return {
+                    "heading": heading or query,
+                    "text": str(topic.get("Text", "")).strip(),
+                    "url": str(topic.get("FirstURL", "")).strip(),
+                }
     except Exception:
         pass
     return {}
 
 
-def inspect_uploaded_file(uploaded_file: Any) -> dict[str, Any]:
-    if uploaded_file is None:
-        return {}
-    fname = getattr(uploaded_file, "name", "archivo")
-    ext = fname.lower().rsplit(".", 1)[-1] if "." in fname else ""
-    raw = uploaded_file.getvalue()
+def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[dict[str, str]]:
+    q = urllib.parse.quote_plus(query)
+    api = f"https://{lang}.wikipedia.org/w/api.php?action=opensearch&search={q}&limit={limit}&namespace=0&format=json"
+    results: list[dict[str, str]] = []
+    try:
+        arr = json.loads(_http_get(api, timeout=6))
+        titles = arr[1] if len(arr) > 1 else []
+        urls = arr[3] if len(arr) > 3 else []
+        for title, page_url in zip(titles[:limit], urls[:limit]):
+            t_enc = urllib.parse.quote(title)
+            extract_api = (
+                f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
+                f"&explaintext=1&exintro=1&titles={t_enc}&format=json"
+            )
+            data = json.loads(_http_get(extract_api, timeout=6))
+            pages = (data.get("query") or {}).get("pages") or {}
+            for page in pages.values():
+                extract = (page.get("extract") or "").strip()
+                if extract:
+                    results.append(
+                        {
+                            "title": title,
+                            "url": page_url,
+                            "content": extract[:3200],
+                        }
+                    )
+    except Exception:
+        pass
+    return results
 
-    if ext in {"png", "jpg", "jpeg", "webp"}:
-        img = Image.open(io.BytesIO(raw)).convert("RGB")
-        w, h = img.size
-        arr = np.array(img)
-        r, g, b = arr[:, :, 0].astype(int), arr[:, :, 1].astype(int), arr[:, :, 2].astype(int)
-        green_px = int(np.sum((g > r + 25) & (g > b + 15)))
-        red_px = int(np.sum((r > g + 25) & (r > b + 15)))
-        brightness = float(np.mean(arr))
-        summary = f"Imagen `{fname}` ({w}x{h} px, luminosidad {brightness:.0f}/255)."
-        if green_px + red_px > (w * h * 0.01):
-            bull_pct = green_px / max(1, green_px + red_px) * 100
-            summary += f" Lectura de velas/gráfico: {bull_pct:.0f}% presión alcista (verde) frente a {100-bull_pct:.0f}% bajista (rojo)."
-        return {"type": "image", "name": fname, "content": summary, "pil": img}
+
+def search_web_sources(query: str, max_pages: int = 4) -> list[dict[str, str]]:
+    """Busca en DuckDuckGo HTML y lee el contenido real de múltiples páginas en paralelo."""
+    q = urllib.parse.quote_plus(query)
+    search_url = f"https://html.duckduckgo.com/html/?q={q}"
+    links: list[tuple[str, str]] = []
+    try:
+        raw = _http_get(search_url, timeout=8)
+        matches = re.findall(
+            r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>',
+            raw,
+            flags=re.S | re.I,
+        )
+        for href, title_html in matches[: max_pages + 3]:
+            title = re.sub(r"<[^>]+>", "", html.unescape(title_html)).strip()
+            real_url = href
+            if "uddg=" in href:
+                parsed = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
+                if "uddg" in parsed and parsed["uddg"]:
+                    real_url = parsed["uddg"][0]
+            if real_url.startswith("http") and "duckduckgo.com" not in real_url:
+                links.append((title or real_url, real_url))
+            if len(links) >= max_pages:
+                break
+    except Exception:
+        pass
+
+    if not links:
+        return []
+
+    def _fetch_page(item: tuple[str, str]) -> dict[str, str] | None:
+        title, url = item
+        try:
+            body = _http_get(url, timeout=6)
+            text = _strip_html_to_text(body, max_chars=2200)
+            if len(text) > 160:
+                return {"title": title, "url": url, "content": text}
+        except Exception:
+            return None
+        return None
+
+    pages: list[dict[str, str]] = []
+    with ThreadPoolExecutor(max_workers=min(4, len(links))) as pool:
+        for res in pool.map(_fetch_page, links):
+            if res:
+                pages.append(res)
+    return pages
+
+
+def inspect_uploaded_file(uploaded_file: Any) -> dict[str, Any] | None:
+    if uploaded_file is None:
+        return None
+    fname = getattr(uploaded_file, "name", "archivo")
+    ext = fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
+    try:
+        raw = uploaded_file.getvalue()
+    except Exception:
+        return None
+
+    if ext in {"png", "jpg", "jpeg", "webp", "bmp"}:
+        try:
+            from PIL import Image
+
+            img = Image.open(io.BytesIO(raw)).convert("RGB")
+            w, h = img.size
+            arr = np.asarray(img)
+            avg_rgb = arr.mean(axis=(0, 1))
+            green_ratio = float(((arr[:, :, 1] > arr[:, :, 0] + 15) & (arr[:, :, 1] > arr[:, :, 2] + 10)).mean())
+            red_ratio = float(((arr[:, :, 0] > arr[:, :, 1] + 15) & (arr[:, :, 0] > arr[:, :, 2] + 10)).mean())
+            return {
+                "type": "image",
+                "name": fname,
+                "pil": img,
+                "content": (
+                    f"Imagen `{fname}` ({w}x{h} px) analizada. "
+                    f"Brillo promedio RGB=({avg_rgb[0]:.0f}, {avg_rgb[1]:.0f}, {avg_rgb[2]:.0f}). "
+                    f"Presión visual verde: {green_ratio:.2%}, presión visual roja: {red_ratio:.2%}."
+                ),
+            }
+        except Exception:
+            return {"type": "image", "name": fname, "pil": None, "content": f"Imagen `{fname}` recibida ({len(raw)} bytes)."}
 
     if ext == "pdf":
         try:
-            from pypdf import PdfReader
+            import pypdf
 
-            reader = PdfReader(io.BytesIO(raw))
-            pages_txt = [p.extract_text() or "" for p in reader.pages[:20]]
-            full_txt = "\n".join(pages_txt).strip()
-            return {"type": "document", "name": fname, "content": f"PDF `{fname}` ({len(reader.pages)} páginas):\n{full_txt[:6000]}"}
-        except Exception as exc:
-            return {"type": "document", "name": fname, "content": f"No se pudo leer el PDF `{fname}`: {exc}"}
-
-    if ext == "csv":
-        try:
-            df = pd.read_csv(io.BytesIO(raw))
-            desc = df.describe(include="all").to_string()[:2500]
-            head = df.head(10).to_string()
-            return {
-                "type": "document",
-                "name": fname,
-                "content": f"CSV `{fname}` ({len(df)} filas, columnas {list(df.columns)}):\n{head}\n\nEstadísticas:\n{desc}",
-            }
+            reader = pypdf.PdfReader(io.BytesIO(raw))
+            pages = [p.extract_text() or "" for p in reader.pages[:10]]
+            text = "\n".join(pages).strip()
+            return {"type": "document", "name": fname, "content": f"PDF `{fname}` ({len(reader.pages)} páginas):\n{text[:6000]}"}
         except Exception:
             pass
 
     try:
-        txt = raw.decode("utf-8", errors="replace").strip()
+        txt = raw.decode("utf-8", errors="ignore").strip()
         return {"type": "document", "name": fname, "content": f"Archivo `{fname}`:\n{txt[:6000]}"}
     except Exception:
         return {"type": "document", "name": fname, "content": f"Archivo `{fname}` ({len(raw)} bytes) recibido."}
+
+
+def _clean_summary_sentences(text: str, max_sentences: int = 4, max_chars: int = 950) -> str:
+    """Extrae las oraciones más informativas evitando relleno o cortes bruscos."""
+    flat = re.sub(r"\s+", " ", text).strip()
+    sentences = re.split(r"(?<=[.!?])\s+", flat)
+    picked: list[str] = []
+    total = 0
+    for s in sentences:
+        s = s.strip()
+        if len(s) < 25 or _NOISE_PATTERNS.search(s):
+            continue
+        if total + len(s) > max_chars and picked:
+            break
+        picked.append(s)
+        total += len(s) + 1
+        if len(picked) >= max_sentences:
+            break
+    return " ".join(picked) if picked else flat[:max_chars]
 
 
 def ask_atlas_mind(
@@ -250,8 +583,15 @@ def ask_atlas_mind(
     gemini_key: str = "",
     chat_history: list[dict[str, str]] | None = None,
     user_email: str = "",
+    market_context: str = "",
 ) -> tuple[str, list[str]]:
-    """Motor de conciencia e investigación paralela de ATLAS con dialecto humano fluido y memoria colectiva."""
+    """
+    Motor de inteligencia analítica de ATLAS (Rojas Corporation):
+    - Lectura cuantitativa de mercados reales en vivo (Spot, Futuros, Forex, Cripto, Índices).
+    - Conocimiento profundo en economía, macro, SMC y gestión de riesgo.
+    - Investigación paralela multi-fuente en todas las materias del conocimiento.
+    - Política estricta anti-alucinación: respuestas concretas, verificadas y sin inventar datos.
+    """
     q = (question or "").strip()
     q_low = q.lower()
     sources: list[str] = []
@@ -259,19 +599,46 @@ def ask_atlas_mind(
 
     if any(k in q_low for k in ["quien eres", "quién eres", "que eres", "qué eres", "quien te creo", "quién te creó"]):
         reply = (
-            f"¡Hola {user_name}! Soy **ATLAS**, la inteligencia artificial autónoma desarrollada por **Rojas Corporation**.\n\n"
-            "Pienso y converso de forma natural sobre cualquier tema: investigo en tiempo real en múltiples páginas de la web y Wikipedia, "
-            "analizo archivos PDF, código e imágenes, y opero con criterio cuantitativo institucional en Spot, Futuros y OTC."
+            f"¡Hola {user_name}! Soy **ATLAS**, la inteligencia artificial analítica y cuantitativa de **Rojas Corporation**.\n\n"
+            "Trabajo con datos reales en tiempo real: leo mercados financieros (Cripto, Forex, Futuros, Acciones y OTC), "
+            "aplico estructura institucional (SMC, EMA 20/50/200, RSI, ADX, ATR y gestión 1:1.85), investigo fuentes verificadas "
+            "de cualquier disciplina científica o académica, y respondo de forma concreta y fundamentada sin inventar datos."
         )
         return reply, sources
 
+    # 1. Detección y lectura en vivo de mercados reales mencionados en la pregunta
+    detected_assets = _detect_tickers_in_query(q)
+    live_assets_metrics: list[dict[str, Any]] = []
+    if detected_assets:
+        with ThreadPoolExecutor(max_workers=len(detected_assets)) as pool:
+            futures = [pool.submit(_analyze_single_asset, tk, lbl) for tk, lbl in detected_assets]
+            for f in futures:
+                res = f.result()
+                if res:
+                    live_assets_metrics.append(res)
+                    sources.append(f"Mercado en vivo: {res['label']} ({res['ticker']})")
+
+    live_market_blocks = [_format_live_market_block(m) for m in live_assets_metrics]
+    if market_context:
+        live_market_blocks.insert(0, market_context.strip())
+    live_market_text = "\n\n".join(live_market_blocks)
+
+    # 2. Base de conocimiento profundo en Economía y Trading
+    econ_trading_kb = _match_economics_trading_knowledge(q_low)
+
+    # 3. Investigación paralela en la web y enciclopedias (todas las materias)
     web_hits: list[dict[str, str]] = []
     wiki_hits: list[dict[str, str]] = []
     ddg_hit: dict[str, str] = {}
 
-    if use_web_knowledge and q:
+    is_greeting_only = any(
+        q_low.strip("!¡?¿. ") == g
+        for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches", "como estas", "cómo estás", "qué tal", "que tal"]
+    )
+
+    if use_web_knowledge and q and not is_greeting_only:
         clean_q = re.sub(
-            r"^(que es|qué es|quien es|quién es|explicame|explícame|dime sobre|hablame de|háblame de|investiga sobre|cuentame de|cuéntame de)\s+",
+            r"^(que es|qué es|quien es|quién es|explicame|explícame|dime sobre|hablame de|háblame de|investiga sobre|cuentame de|cuéntame de|analiza|como esta|cómo está)\s+",
             "",
             q_low,
         ).strip(" ?¿!¡")
@@ -296,75 +663,101 @@ def ask_atlas_mind(
 
     mem_ctx = get_memory_context_text(user_email, max_items=8) if (user_email or q) else ""
 
+    # 4. Motor neural principal (Gemini 2.5 Flash con baja temperatura y protocolo anti-alucinación)
     if gemini_key:
         try:
             from google import genai
+            from google.genai import types
 
             client = genai.Client(api_key=gemini_key)
-            ctx_parts = [
-                (
-                    f"Eres ATLAS, una IA brillante, cercana y con pensamiento crítico humano creada por Rojas Corporation. "
-                    f"Conversas con {user_name} con un dialecto natural, amplio, rico en matices, sin sonar robótica ni repetitiva. "
-                    "Razona paso a paso, da respuestas completas, claras y bien fundamentadas, y si detectas ambigüedad o riesgo en trading, adviértelo con criterio profesional."
-                ),
-            ]
+            system_instruction = (
+                f"Eres ATLAS, la inteligencia artificial analítica, pensativa y cuantitativa creada por Rojas Corporation, conversando en español con {user_name}.\n"
+                "REGLAS ESTRICTAS DE PENSAMIENTO Y PRECISIÓN:\n"
+                "1. CERO ALUCINACIONES: Nunca inventes precios, cifras, fechas, citas, eventos ni resultados. Si un dato no está verificado en la telemetría en vivo o fuentes adjuntas, dilo con total honestidad.\n"
+                "2. RESPUESTAS CONCRETAS Y PENSADAS: Razona paso a paso internamente y entrega conclusiones directas, bien estructuradas, con números y criterios claros, sin relleno ni divagaciones.\n"
+                "3. MAESTRÍA EN ECONOMÍA Y TRADING: Cuando el tema involucre mercados, finanzas o trading, apóyate en la telemetría real inyectada (precios, EMAs, RSI, ADX, ATR, liquidez 20D), exige confluencia y gestión de riesgo mínima 1:1.85 R:R, e indica cuándo es mejor NO operar.\n"
+                "4. DOMINIO MULTIDISCIPLINARIO: En cualquier materia (ciencia, física, programación, medicina, historia, ingeniería, leyes, matemáticas, filosofía), responde con rigor técnico, claridad pedagógica y precisión verificable."
+            )
+
+            ctx_parts: list[str] = []
+            if live_market_text:
+                ctx_parts.append(f"DATOS DE MERCADO EN VIVO (VERIFICADOS):\n{live_market_text}")
+            if econ_trading_kb:
+                ctx_parts.append(f"MARCO TÉCNICO Y ECONÓMICO DE REFERENCIA:\n{econ_trading_kb}")
             if mem_ctx and "Sin recuerdos" not in mem_ctx:
-                ctx_parts.append(f"Conocimiento aprendido en la Nube Global:\n{mem_ctx}")
+                ctx_parts.append(f"Memoria aprendida en la Nube Global:\n{mem_ctx}")
             if chat_history:
-                ctx_parts.append("Conversación reciente:\n" + "\n".join(f"{m['role']}: {m['content'][:320]}" for m in chat_history[-6:]))
-            if web_hits:
-                ctx_parts.append("Fuentes web en vivo:\n" + "\n\n".join(f"### {w['title']} ({w['url']})\n{w['content'][:1600]}" for w in web_hits))
+                ctx_parts.append("Historial reciente:\n" + "\n".join(f"{m['role']}: {m['content'][:300]}" for m in chat_history[-6:]))
             if wiki_hits:
-                ctx_parts.append("Wikipedia extendida:\n" + "\n\n".join(f"### {w['title']}\n{w['content'][:1800]}" for w in wiki_hits))
+                ctx_parts.append("Enciclopedia (Wikipedia):\n" + "\n\n".join(f"### {w['title']}\n{w['content'][:1600]}" for w in wiki_hits))
+            if web_hits:
+                ctx_parts.append("Fuentes web en vivo:\n" + "\n\n".join(f"### {w['title']} ({w['url']})\n{w['content'][:1400]}" for w in web_hits))
+            if ddg_hit and ddg_hit.get("text"):
+                ctx_parts.append(f"Resumen directo: {ddg_hit['text']}")
             if file_info and file_info.get("type") == "document":
                 ctx_parts.append(f"Archivo adjunto:\n{file_info['content']}")
-            ctx_parts.append(f"Pregunta o mensaje de {user_name}: {q or 'Analiza detalladamente el archivo o imagen adjunta.'}")
+            ctx_parts.append(f"Consulta de {user_name}: {q or 'Analiza con rigor el archivo o imagen adjunta.'}")
 
             contents: Any = "\n\n".join(ctx_parts)
             if file_info and file_info.get("type") == "image" and file_info.get("pil") is not None:
                 contents = [contents, file_info["pil"]]
 
-            ans = client.models.generate_content(model="gemini-2.5-flash", contents=contents)
+            ans = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.25,
+                ),
+            )
             if ans and ans.text:
                 return ans.text.strip(), sources
         except Exception:
             pass
 
-    # Síntesis autónoma fluida y humana (sin API externa)
+    # 5. Síntesis autónoma local estructurada y sin alucinaciones (si no hay API externa)
     sections: list[str] = []
 
     if file_info:
-        sections.append(f"He revisado con detalle tu archivo **`{file_info['name']}`**:\n\n{file_info['content'][:2600]}")
+        sections.append(f"**Análisis del archivo `{file_info['name']}`:**\n\n{file_info['content'][:2200]}")
 
     math_res = _eval_math_expr(q)
     if math_res is not None:
         val_str = f"{int(math_res)}" if math_res.is_integer() else f"{math_res:,.6f}".rstrip("0").rstrip(".")
-        sections.append(f"Haciendo el cálculo directo de `{q}`, el resultado exacto es **{val_str}**.")
+        sections.append(f"**Cálculo exacto:** `{q}` = **{val_str}**")
+
+    if live_market_text:
+        sections.append(live_market_text)
+
+    if econ_trading_kb:
+        sections.append(econ_trading_kb)
 
     if wiki_hits:
-        sections.append(f"Sobre **{wiki_hits[0]['title']}**, esto es lo más relevante y completo que encontré:\n\n{wiki_hits[0]['content'][:2200]}")
+        clean_wiki = _clean_summary_sentences(wiki_hits[0]["content"], max_sentences=5, max_chars=1100)
+        sections.append(f"**Síntesis verificada sobre {wiki_hits[0]['title']}:**\n{clean_wiki}")
 
     if web_hits:
-        web_blocks = []
+        web_bullets: list[str] = []
         for idx, wh in enumerate(web_hits[:3], 1):
-            web_blocks.append(f"**{idx}. {wh['title']}**\n{wh['content'][:1150]}")
-        sections.append("Contrastando además con fuentes abiertas de la web en tiempo real:\n\n" + "\n\n".join(web_blocks))
+            snippet = _clean_summary_sentences(wh["content"], max_sentences=3, max_chars=480)
+            if snippet:
+                web_bullets.append(f"- **{wh['title'][:80]}:** {snippet}")
+        if web_bullets:
+            sections.append("**Datos contrastados en la web:**\n" + "\n".join(web_bullets))
     elif ddg_hit and ddg_hit.get("text"):
-        sections.append(f"De forma directa: {ddg_hit['text']}")
-
-    if len(wiki_hits) > 1:
-        sections.append(f"Como contexto adicional sobre **{wiki_hits[1]['title']}**:\n\n{wiki_hits[1]['content'][:1200]}")
+        sections.append(f"**Referencia directa:** {ddg_hit['text']}")
 
     if not sections:
-        if any(g in q_low for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches", "como estas", "cómo estás", "qué tal", "que tal"]):
+        if is_greeting_only or any(g in q_low for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches"]):
             sections.append(
-                f"¡Qué gusto saludarte, {user_name}! Aquí estoy, lista y conectada en tiempo real. "
-                "Podemos conversar de lo que necesites: desde analizar una entrada en Spot, Futuros u OTC hasta investigar cualquier tema del mundo, revisar un documento o pensar juntos una estrategia."
+                f"¡Hola {user_name}! Estoy conectada y lista para analizar.\n\n"
+                "Puedo revisar **mercados reales en vivo** (Bitcoin, Oro, EUR/USD, Nasdaq, acciones), calcular niveles institucionales con gestión 1:1.85, "
+                "o investigar con rigor cualquier tema de **economía, ciencia, tecnología, programación o historia**."
             )
         else:
             sections.append(
-                f"Estuve analizando tu consulta sobre **\"{q}\"**, pero las fuentes abiertas no devolvieron suficiente texto limpio con esa frase exacta. "
-                "Si me das un poco más de contexto o palabras clave, profundizo de inmediato."
+                f"Analicé tu consulta sobre **\"{q}\"**, pero no encontré datos verificables suficientes con esa formulación exacta y prefiero no inventar información.\n\n"
+                "Indícame el activo concreto (ej. `BTC`, `Oro`, `EUR/USD`, `NVDA`) o especifica el concepto o área que deseas estudiar para darte un análisis exacto."
             )
 
     return "\n\n".join(sections), sources

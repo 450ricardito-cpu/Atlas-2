@@ -436,11 +436,54 @@ def register_user(name: str, email: str, password: str, surname: str = "", phone
         return False, "Ese correo ya está registrado. Inicia sesión en la otra pestaña."
 
 
-def authenticate_user(email: str, password: str) -> dict | None:
+SAVED_LOGIN_PATH = Path(__file__).parent / "data" / "saved_login.json"
+
+
+def _load_saved_login() -> dict:
+    try:
+        if SAVED_LOGIN_PATH.exists():
+            data = json.loads(SAVED_LOGIN_PATH.read_text(encoding="utf-8"))
+            pw_b64 = data.get("pw_b64", "")
+            pw = base64.b64decode(pw_b64.encode("ascii")).decode("utf-8") if pw_b64 else ""
+            return {"email": data.get("email", ""), "password": pw, "remember": bool(data.get("remember", True))}
+    except Exception:
+        pass
+    return {"email": "", "password": "", "remember": True}
+
+
+def _save_login_creds(email_or_user: str, password: str, remember: bool) -> None:
+    try:
+        SAVED_LOGIN_PATH.parent.mkdir(parents=True, exist_ok=True)
+        if remember and email_or_user.strip() and password:
+            pw_b64 = base64.b64encode(password.encode("utf-8")).decode("ascii")
+            SAVED_LOGIN_PATH.write_text(
+                json.dumps({"email": email_or_user.strip(), "pw_b64": pw_b64, "remember": True}),
+                encoding="utf-8",
+            )
+        elif SAVED_LOGIN_PATH.exists():
+            SAVED_LOGIN_PATH.unlink()
+    except Exception:
+        pass
+
+
+def user_exists(email_or_name: str) -> bool:
+    ident = email_or_name.strip().lower()
+    if not ident:
+        return False
     with sqlite3.connect(DB_PATH) as conn:
         row = conn.execute(
-            "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE email = ? AND password_hash = ?",
-            (email.strip().lower(), _hash_pw(password)),
+            "SELECT 1 FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?",
+            (ident, ident),
+        ).fetchone()
+    return row is not None
+
+
+def authenticate_user(email: str, password: str) -> dict | None:
+    ident = email.strip().lower()
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE (LOWER(email) = ? OR LOWER(name) = ?) AND password_hash = ?",
+            (ident, ident, _hash_pw(password)),
         ).fetchone()
     if row:
         return {
@@ -974,34 +1017,24 @@ if st.session_state["user"] is None:
             .stApp p, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stApp div { color: #F9FAFB; }
             .block-container { padding-top: 1.0rem; padding-bottom: 3rem; max-width: 1100px !important; }
             [data-testid="stAppViewContainer"] {
-                background:
-                    radial-gradient(90% 55% at 15% 15%, rgba(14, 116, 144, 0.28) 0%, transparent 60%),
-                    radial-gradient(85% 50% at 85% 85%, rgba(6, 182, 212, 0.22) 0%, transparent 62%),
-                    radial-gradient(60% 40% at 50% 50%, rgba(15, 23, 42, 0.75) 0%, #05070B 100%) !important;
-                background-color: #05070B !important;
+                background: radial-gradient(circle at 20% 20%, rgba(16,232,138,0.10) 0%, transparent 45%),
+                            radial-gradient(circle at 80% 10%, rgba(56,189,248,0.08) 0%, transparent 40%),
+                            #0D0E14 !important;
             }
-            div[data-testid="stForm"],
-            div[data-testid="stVerticalBlock"]:has(> div > div > .glass-card-anchor) {
-                background: rgba(11, 15, 24, 0.72) !important;
-                backdrop-filter: blur(22px) !important;
-                -webkit-backdrop-filter: blur(22px) !important;
-                border: 1px solid rgba(56, 189, 248, 0.24) !important;
-                border-radius: 24px !important;
-                padding: 1.85rem 1.85rem 1.55rem 1.85rem !important;
-                box-shadow: 0 28px 75px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+            .block-container { padding-top: 1.0rem; padding-bottom: 3rem; max-width: 1100px !important; }
+            div[data-testid="stForm"] {
+                background: rgba(18, 19, 28, 0.88) !important;
+                border: 1px solid rgba(255, 255, 255, 0.12) !important;
+                border-radius: 20px !important;
+                padding: 1.4rem 1.45rem 1.3rem 1.45rem !important;
+                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
             }
             div[data-baseweb="input"] > div,
             div[data-baseweb="select"] > div {
-                background: rgba(7, 10, 17, 0.80) !important;
-                border: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #12131C !important;
+                border: 1px solid #2D3142 !important;
                 border-radius: 12px !important;
                 color: #F9FAFB !important;
-                transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
-            }
-            div[data-baseweb="input"] > div:focus-within,
-            div[data-baseweb="select"] > div:focus-within {
-                border-color: #22D3EE !important;
-                box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.22) !important;
             }
             div[data-baseweb="input"] input {
                 color: #F9FAFB !important;
@@ -1023,21 +1056,11 @@ if st.session_state["user"] is None:
                 color: #F9FAFB !important;
                 font-weight: 700 !important;
             }
-            .stButton > button[kind="primary"],
-            div[data-testid="stFormSubmitButton"] > button {
-                background: linear-gradient(90deg, #0EA5E9 0%, #22D3EE 100%) !important;
-                border: none !important;
-                border-radius: 12px !important;
-                color: #04121C !important; font-weight: 800 !important;
-                box-shadow: 0 8px 26px rgba(34, 211, 238, 0.35) !important;
+            .stButton > button[kind="primary"] {
+                background: #10E88A !important; border-color: #10E88A !important;
+                color: #062819 !important; font-weight: 800 !important;
             }
-            .stButton > button[kind="primary"] *,
-            div[data-testid="stFormSubmitButton"] > button * { color: #04121C !important; }
-            .glass-title {
-                font-size: 1.85rem; font-weight: 800; color: #FFFFFF; letter-spacing: -0.5px; margin-bottom: 0.2rem;
-            }
-            .glass-title span { color: #22D3EE; }
-            .glass-sub { font-size: 0.86rem; color: #94A3B8; margin-bottom: 1.15rem; }
+            .stButton > button[kind="primary"] * { color: #062819 !important; }
             .hero-badge {
                 display:inline-flex;align-items:center;gap:8px;
                 background:rgba(16,232,138,0.12);border:1px solid rgba(16,232,138,0.35);
@@ -1117,17 +1140,62 @@ if st.session_state["user"] is None:
             unsafe_allow_html=True,
         )
 
-        # --- DOCK SUPERIOR DE NAVEGACIÓN ---
-        nav_c = st.columns([1.2, 0.95, 1.0, 1.15, 1.15])
+        # --- DOCK SUPERIOR MINIMALISTA INTEGRADO (ESTILO ELOQWNT DEL VIDEO) ---
+        st.markdown(
+            """
+            <style>
+            .st-key-top_nav_inicio button,
+            .st-key-top_nav_reg button {
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                color: #94A3B8 !important;
+                font-weight: 500 !important;
+                font-size: 0.9rem !important;
+                padding: 0.35rem 0.5rem !important;
+                transition: color 0.18s ease !important;
+            }
+            .st-key-top_nav_inicio button:hover,
+            .st-key-top_nav_reg button:hover {
+                background: transparent !important;
+                color: #FFFFFF !important;
+            }
+            .st-key-top_nav_inicio button[kind="primary"] *,
+            .st-key-top_nav_reg button[kind="primary"] * {
+                color: #FFFFFF !important;
+                font-weight: 700 !important;
+            }
+            .st-key-top_nav_login button {
+                background: rgba(255, 255, 255, 0.06) !important;
+                border: 1px solid rgba(255, 255, 255, 0.18) !important;
+                border-radius: 999px !important;
+                color: #FFFFFF !important;
+                font-weight: 600 !important;
+                font-size: 0.88rem !important;
+                padding: 0.38rem 0.95rem !important;
+                transition: all 0.2s ease !important;
+            }
+            .st-key-top_nav_login button:hover {
+                background: rgba(255, 255, 255, 0.14) !important;
+                border-color: #10E88A !important;
+            }
+            .st-key-top_nav_login button * {
+                color: #FFFFFF !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+        nav_c = st.columns([1.8, 0.85, 1.05, 1.95, 1.15])
         with nav_c[0]:
             st.markdown(
-                '<div style="display:flex;align-items:center;gap:8px;padding-top:4px;">'
-                '<svg viewBox="0 0 120 120" width="32" height="32" xmlns="http://www.w3.org/2000/svg" style="border-radius:8px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>'
-                '<span style="font-weight:900;font-size:1.05rem;letter-spacing:1px;color:#FFFFFF;">ATLAS</span></div>',
+                '<div style="display:flex;align-items:center;gap:9px;padding-top:4px;">'
+                '<svg viewBox="0 0 120 120" width="28" height="28" xmlns="http://www.w3.org/2000/svg" style="border-radius:7px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>'
+                '<span style="font-weight:800;font-size:1.0rem;letter-spacing:0.5px;color:#FFFFFF;">ATLAS</span></div>',
                 unsafe_allow_html=True,
             )
         cur_lt = st.session_state.get("landing_tab", "inicio")
-        if cur_lt == "habla":
+        if cur_lt in {"habla", "capturas"}:
             cur_lt = "inicio"
             st.session_state["landing_tab"] = "inicio"
         with nav_c[1]:
@@ -1135,67 +1203,131 @@ if st.session_state["user"] is None:
                 st.session_state["landing_tab"] = "inicio"
                 st.rerun()
         with nav_c[2]:
-            if st.button("Capturas", key="top_nav_caps", use_container_width=True, type="primary" if cur_lt == "capturas" else "secondary"):
-                st.session_state["landing_tab"] = "capturas"
-                st.rerun()
-        with nav_c[3]:
-            if st.button("Iniciar Sesión", key="top_nav_login", use_container_width=True, type="primary" if cur_lt == "login" else "secondary"):
-                st.session_state["landing_tab"] = "login"
-                st.rerun()
-        with nav_c[4]:
             if st.button("Crear Cuenta", key="top_nav_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
                 st.session_state["landing_tab"] = "register"
                 st.rerun()
+        with nav_c[4]:
+            if st.button("• Iniciar Sesión", key="top_nav_login", use_container_width=True, type="secondary"):
+                st.session_state["landing_tab"] = "login"
+                st.rerun()
 
-        # --- VISTA 1: PORTADA HERO (ESTILO CAPTURA 1) + BUSCADOR CENTRAL DE ATLAS ---
+        # --- VISTA 1: PORTADA EDITORIAL (ESTILO ELOQWNT DEL VIDEO) + CÁPSULA ATLAS ---
         if cur_lt == "inicio":
             st.markdown(
                 """
-<div style="text-align:center;margin-top:1.4rem;">
-<span class="hero-badge">● ATLAS 2.0 • Rojas Corporation</span>
-<div class="hero-title">Inteligencia Autónoma,<br>Impulsada por ATLAS</div>
-<div class="hero-sub">Un solo cerebro para investigar en toda la web, analizar imágenes o archivos, conversar en voz natural y operar mercados en tiempo real.</div>
-</div>
-""",
+                <style>
+                [data-testid="stAppViewContainer"] {
+                    background:
+                        radial-gradient(90% 60% at 75% 22%, rgba(14, 116, 144, 0.24) 0%, rgba(16, 232, 138, 0.08) 38%, transparent 72%),
+                        linear-gradient(180deg, #070A0F 0%, #0A0D14 55%, #07080C 100%) !important;
+                    background-color: #070A0F !important;
+                }
+                .eq-eyebrow {
+                    font-size: 0.72rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+                    color: #10E88A; margin-bottom: 0.9rem;
+                }
+                .eq-hero-title {
+                    font-size: clamp(2.5rem, 5.2vw, 4.25rem); font-weight: 800; line-height: 1.03;
+                    letter-spacing: -2px; color: #FFFFFF; margin: 0 0 1.1rem 0;
+                }
+                .eq-hero-sub {
+                    font-size: 1.05rem; color: #94A3B8; line-height: 1.6; max-width: 560px; margin-bottom: 1.5rem;
+                }
+                .eq-div {
+                    height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0.14), rgba(16,232,138,0.18), transparent);
+                    margin: 2.8rem 0 2.3rem 0;
+                }
+                .eq-big-stmt {
+                    font-size: clamp(2.0rem, 4.2vw, 3.3rem); font-weight: 800; line-height: 1.05;
+                    letter-spacing: -1.4px; text-transform: uppercase; color: #FFFFFF; margin-bottom: 1.8rem;
+                }
+                .eq-big-stmt span { color: #10E88A; }
+                .eq-split { display: grid; grid-template-columns: 0.85fr 1.35fr; gap: 2.2rem; align-items: start; }
+                .eq-bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.2rem; }
+                .eq-bento-c {
+                    background: rgba(16, 20, 29, 0.86); border: 1px solid rgba(255,255,255,0.10);
+                    border-radius: 20px; padding: 1.45rem; min-height: 185px;
+                    display: flex; flex-direction: column; justify-content: space-between;
+                    transition: transform 0.22s ease, border-color 0.22s ease;
+                }
+                .eq-bento-c:hover { transform: translateY(-4px); border-color: #10E88A; }
+                .eq-bento-c.tall {
+                    grid-row: span 2;
+                    background: linear-gradient(160deg, rgba(16,232,138,0.14) 0%, rgba(14,18,26,0.94) 68%);
+                    border-color: rgba(16,232,138,0.32);
+                }
+                .eq-work-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1.2rem; }
+                .eq-work-c {
+                    background: rgba(16, 20, 29, 0.88); border: 1px solid rgba(255,255,255,0.10);
+                    border-radius: 20px; padding: 1.45rem; display: flex; justify-content: space-between; align-items: flex-end;
+                }
+                .eq-work-val { font-size: 2.0rem; font-weight: 800; color: #10E88A; line-height: 1; }
+                .eq-two-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1.2rem; }
+                .eq-two-c {
+                    background: rgba(16, 20, 29, 0.88); border: 1px solid rgba(255,255,255,0.10);
+                    border-radius: 20px; padding: 1.55rem;
+                }
+                .eq-footer {
+                    margin-top: 3.2rem; padding: 2.2rem 0 1rem 0; border-top: 1px solid rgba(255,255,255,0.10);
+                    display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 1.5rem;
+                    font-size: 0.84rem; color: #94A3B8;
+                }
+                .prompt-capsule-anchor + div[data-testid="stVerticalBlock"],
+                div[data-testid="stVerticalBlock"]:has(> div > div > .prompt-capsule-anchor) {
+                    background: rgba(16, 20, 29, 0.90) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+                    border-radius: 24px !important;
+                    padding: 0.9rem 1.15rem 0.85rem 1.15rem !important;
+                    max-width: 780px !important;
+                    margin: 1.5rem 0 0 0 !important;
+                    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55) !important;
+                }
+                .prompt-capsule-input div[data-baseweb="input"] > div {
+                    background: transparent !important; border: none !important; box-shadow: none !important; padding-left: 0 !important;
+                }
+                .prompt-chip {
+                    display:inline-flex;align-items:center;gap:6px;
+                    background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
+                    border-radius:999px;padding:0.32rem 0.75rem;font-size:0.78rem;font-weight:700;color:#E5E7EB !important;margin-top:4px;
+                }
+                @media (max-width: 768px) {
+                    .eq-split, .eq-bento, .eq-work-grid, .eq-two-grid, .eq-footer { grid-template-columns: 1fr; }
+                    .eq-bento-c.tall { grid-row: span 1; }
+                }
+                </style>
+                """,
                 unsafe_allow_html=True,
             )
 
             st.markdown(
                 """
-<style>
-.prompt-capsule-anchor + div[data-testid="stVerticalBlock"],
-div[data-testid="stVerticalBlock"]:has(> div > div > .prompt-capsule-anchor) {
-    background: rgba(20, 23, 34, 0.94) !important;
-    border: 1px solid rgba(255, 255, 255, 0.16) !important;
-    border-radius: 26px !important;
-    padding: 0.9rem 1.15rem 0.85rem 1.15rem !important;
-    max-width: 780px !important;
-    margin: 0 auto !important;
-    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55) !important;
-}
-.prompt-capsule-input div[data-baseweb="input"] > div {
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    padding-left: 0 !important;
-}
-.prompt-chip {
-    display:inline-flex;align-items:center;gap:6px;
-    background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
-    border-radius:999px;padding:0.32rem 0.75rem;font-size:0.78rem;font-weight:700;color:#E5E7EB !important;
-    margin-top:4px;
-}
-</style>
-""",
+                <div style="padding-top:2.0rem;">
+                  <div class="eq-eyebrow">ROJAS CORPORATION · INTELIGENCIA AUTÓNOMA</div>
+                  <div class="eq-hero-title">Diseñamos cómo<br>operas el mercado.</div>
+                  <div class="eq-hero-sub">
+                    Análisis cuantitativo institucional, escáner visual OTC, investigación web en tiempo real y voz neural en español en una sola plataforma.
+                  </div>
+                </div>
+                """,
                 unsafe_allow_html=True,
             )
+
+            cta1, cta2, _ = st.columns([0.95, 0.95, 2.1])
+            with cta1:
+                if st.button("Entrar a ATLAS →", key="eq_cta_login", type="primary", use_container_width=True):
+                    st.session_state["landing_tab"] = "login"
+                    st.rerun()
+            with cta2:
+                if st.button("Ver capturas →", key="eq_cta_caps", use_container_width=True):
+                    st.session_state["landing_tab"] = "capturas"
+                    st.rerun()
 
             with st.container():
                 st.markdown('<div class="prompt-capsule-anchor"></div>', unsafe_allow_html=True)
                 st.markdown('<div class="prompt-capsule-input">', unsafe_allow_html=True)
                 hero_q = st.text_input(
                     "Pregúntale a ATLAS",
-                    placeholder="Pregúntale lo que quieras a ATLAS o adjunta un archivo...",
+                    placeholder="Pregúntale lo que quieras a ATLAS o adjunta un gráfico...",
                     key="hero_atlas_q",
                     label_visibility="collapsed",
                 )
@@ -1254,13 +1386,97 @@ div[data-testid="stVerticalBlock"]:has(> div > div > .prompt-capsule-anchor) {
 
             st.markdown(
                 """
-<div class="metrics-strip">
-<div class="m-box"><div class="m-num">24/7</div><div class="m-lbl">Disponible en la nube</div></div>
-<div class="m-box"><div class="m-num">1,500+</div><div class="m-lbl">Mercados Spot, Futuros y OTC</div></div>
-<div class="m-box"><div class="m-num">Multi-Web</div><div class="m-lbl">Investigación en tiempo real</div></div>
-<div class="m-box"><div class="m-num">Voz IA</div><div class="m-lbl">Onda sonora en español</div></div>
-</div>
-""",
+                <div class="eq-div"></div>
+                <div class="eq-big-stmt">PRECISIÓN EN CADA<br><span>DECISIÓN DEL MERCADO</span></div>
+                <div class="eq-split">
+                  <div class="eq-eyebrow" style="margin-top:0.35rem;">POR QUÉ IMPORTA</div>
+                  <div style="font-size:1.05rem;color:#CBD5E1;line-height:1.65;">
+                    Los mercados cambian en segundos. ATLAS combina estructura institucional (SMC, BOS, EMA 20/50/200, ADX),
+                    gestión estricta de riesgo 1:1.85 y memoria colectiva global para filtrar entradas de baja calidad antes de operar.
+                  </div>
+                </div>
+
+                <div class="eq-div"></div>
+                <div class="eq-eyebrow">EN CADA PUNTO DE OPERACIÓN</div>
+                <div class="eq-bento">
+                  <div class="eq-bento-c tall">
+                    <div>
+                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">ESCÁNER VISUAL</div>
+                      <div style="font-size:1.25rem;font-weight:800;color:#FFF;margin-bottom:0.5rem;">Visión OTC &amp; Pantalla en Vivo</div>
+                      <div style="font-size:0.88rem;color:#94A3B8;line-height:1.5;">
+                        Lectura automática de velas, mechas, soportes y paridad por OCR desde capturas o pantalla compartida.
+                      </div>
+                    </div>
+                    <div style="font-size:0.82rem;font-weight:700;color:#10E88A;">Multi-Bróker →</div>
+                  </div>
+                  <div class="eq-bento-c">
+                    <div>
+                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">SPOT &amp; CRIPTO</div>
+                      <div style="font-size:1.15rem;font-weight:800;color:#FFF;">1,500+ Pares</div>
+                      <div style="font-size:0.85rem;color:#94A3B8;margin-top:0.3rem;">Datos en vivo con CCXT, Forex mundial, acciones y ETFs.</div>
+                    </div>
+                  </div>
+                  <div class="eq-bento-c">
+                    <div>
+                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">FUTUROS</div>
+                      <div style="font-size:1.15rem;font-weight:800;color:#FFF;">Índices &amp; Materias</div>
+                      <div style="font-size:0.85rem;color:#94A3B8;margin-top:0.3rem;">Nasdaq, S&amp;P 500, Oro, Petróleo y contratos CME.</div>
+                    </div>
+                  </div>
+                  <div class="eq-bento-c">
+                    <div>
+                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">MEMORIA GLOBAL</div>
+                      <div style="font-size:1.15rem;font-weight:800;color:#FFF;">Aprendizaje Compartido</div>
+                      <div style="font-size:0.85rem;color:#94A3B8;margin-top:0.3rem;">Reglas y resultados sincronizados en la nube para toda la comunidad.</div>
+                    </div>
+                  </div>
+                  <div class="eq-bento-c">
+                    <div>
+                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">VOZ NEURAL</div>
+                      <div style="font-size:1.15rem;font-weight:800;color:#FFF;">Orbe Interactivo</div>
+                      <div style="font-size:0.85rem;color:#94A3B8;margin-top:0.3rem;">Respuestas habladas en español con subtítulos sincronizados.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="eq-div"></div>
+                <div class="eq-eyebrow">MÉTRICAS DEL MOTOR</div>
+                <div class="eq-work-grid">
+                  <div class="eq-work-c">
+                    <div><div style="font-weight:800;font-size:1.1rem;color:#FFF;">Mercados Conectados</div><div style="font-size:0.84rem;color:#94A3B8;margin-top:4px;">Spot, Futuros y OTC en tiempo real</div></div>
+                    <div class="eq-work-val">1,500+</div>
+                  </div>
+                  <div class="eq-work-c">
+                    <div><div style="font-weight:800;font-size:1.1rem;color:#FFF;">Filtro Anti-Error</div><div style="font-size:0.84rem;color:#94A3B8;margin-top:4px;">Ratio mínimo de beneficio / riesgo</div></div>
+                    <div class="eq-work-val">1:1.85</div>
+                  </div>
+                </div>
+
+                <div class="eq-div"></div>
+                <div class="eq-eyebrow">DOS FORMAS DE EMPEZAR</div>
+                <div class="eq-two-grid">
+                  <div class="eq-two-c">
+                    <div style="font-size:0.75rem;color:#10E88A;font-weight:700;margin-bottom:6px;">CONSULTA INMEDIATA</div>
+                    <div style="font-size:1.25rem;font-weight:800;color:#FFF;margin-bottom:6px;">Asistente Público ATLAS</div>
+                    <div style="font-size:0.88rem;color:#94A3B8;line-height:1.5;">Pregunta arriba en la cápsula sobre cualquier activo, noticia o sube una imagen al instante.</div>
+                  </div>
+                  <div class="eq-two-c" style="border-color:rgba(16,232,138,0.32);">
+                    <div style="font-size:0.75rem;color:#10E88A;font-weight:700;margin-bottom:6px;">PLATAFORMA COMPLETA</div>
+                    <div style="font-size:1.25rem;font-weight:800;color:#FFF;margin-bottom:6px;">Cuenta Trader ATLAS</div>
+                    <div style="font-size:0.88rem;color:#94A3B8;line-height:1.5;">Accede al radar multi-mercado, escáner OTC en vivo, calculadora de riesgo y memoria en la nube.</div>
+                  </div>
+                </div>
+
+                <div class="eq-footer">
+                  <div>
+                    <div style="font-weight:900;font-size:1.15rem;color:#FFF;margin-bottom:6px;">ATLAS</div>
+                    <div>Plataforma de inteligencia cuantitativa desarrollada por Rojas Corporation.</div>
+                  </div>
+                  <div><b style="color:#FFF;">PLATAFORMA</b><br><br>Spot &amp; Cripto<br>Futuros CME<br>Escáner OTC</div>
+                  <div><b style="color:#FFF;">ECOSISTEMA</b><br><br>ATLAS Trading<br>Rojas Data Center<br>ATLAS Mobile</div>
+                  <div><b style="color:#FFF;">SOPORTE</b><br><br>Voz Neural ES<br>Memoria Global<br>2026 © Rojas Corp</div>
+                </div>
+                """,
                 unsafe_allow_html=True,
             )
 
@@ -1327,145 +1543,261 @@ div[data-testid="stVerticalBlock"]:has(> div > div > .prompt-capsule-anchor) {
                 if st.session_state.get("voice_auto", True):
                     speak_atlas(ans_txt, autoplay=True, force=True)
 
-        # --- VISTA 3: GLASSY LOGIN / CREAR CUENTA (ESTILO REEL GLASSY FORM V3) ---
+        # --- VISTA 3: GLASSY LOGIN V2 (EXACTO AL VIDEO CON .st-key-*) ---
         elif cur_lt in {"login", "register"}:
+            st.markdown(
+                """
+                <style>
+                [data-testid="stAppViewContainer"] {
+                    background-color: #08090D !important;
+                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800' viewBox='0 0 800 800'%3E%3Crect width='800' height='800' fill='%2308090d'/%3E%3Cpolygon points='0,0 420,160 150,360' fill='%23101218' stroke='%2320242e' stroke-width='1.2'/%3E%3Cpolygon points='420,160 800,0 640,340' fill='%230c0e13' stroke='%2320242e' stroke-width='1.2'/%3E%3Cpolygon points='150,360 420,160 640,340 410,560' fill='%2313161f' stroke='%23252a36' stroke-width='1.2'/%3E%3Cpolygon points='0,0 150,360 0,680' fill='%230a0b0f' stroke='%231b1f29' stroke-width='1.2'/%3E%3Cpolygon points='800,0 800,540 640,340' fill='%23151822' stroke='%23282e3b' stroke-width='1.2'/%3E%3Cpolygon points='0,680 150,360 410,560 220,800 0,800' fill='%230d0f15' stroke='%231e222c' stroke-width='1.2'/%3E%3Cpolygon points='410,560 640,340 800,540 800,800 220,800' fill='%2311141c' stroke='%23242936' stroke-width='1.2'/%3E%3C/svg%3E") !important;
+                    background-size: cover !important;
+                }
+                @keyframes gv2PanelFromRight {
+                    0% { opacity: 0.35; transform: translateX(95%); }
+                    100% { opacity: 1; transform: translateX(0%); }
+                }
+                @keyframes gv2PanelFromLeft {
+                    0% { opacity: 0.35; transform: translateX(-95%); }
+                    100% { opacity: 1; transform: translateX(0%); }
+                }
+                @keyframes gv2FormFadeL {
+                    0% { opacity: 0; transform: translateX(-28px); }
+                    100% { opacity: 1; transform: translateX(0); }
+                }
+                @keyframes gv2FormFadeR {
+                    0% { opacity: 0; transform: translateX(28px); }
+                    100% { opacity: 1; transform: translateX(0); }
+                }
+                .st-key-gv2_card {
+                    max-width: 820px !important;
+                    margin: 2.0rem auto 0 auto !important;
+                    background: rgba(18, 20, 26, 0.72) !important;
+                    backdrop-filter: blur(24px) !important;
+                    -webkit-backdrop-filter: blur(24px) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+                    border-radius: 24px !important;
+                    padding: 0 !important;
+                    box-shadow: 0 32px 85px rgba(0, 0, 0, 0.82) !important;
+                    overflow: hidden !important;
+                }
+                .st-key-gv2_card [data-testid="stHorizontalBlock"] {
+                    gap: 0 !important;
+                }
+                .st-key-gv2_form_L {
+                    padding: 2.6rem 2.4rem !important;
+                    min-height: 455px !important;
+                    display: flex !important; flex-direction: column !important; justify-content: center !important;
+                    animation: gv2FormFadeL 0.6s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+                }
+                .st-key-gv2_form_R {
+                    padding: 2.3rem 2.4rem !important;
+                    min-height: 455px !important;
+                    display: flex !important; flex-direction: column !important; justify-content: center !important;
+                    animation: gv2FormFadeR 0.6s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+                }
+                .st-key-gv2_panel_L {
+                    background: linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%) !important;
+                    padding: 3.0rem 2.4rem !important;
+                    min-height: 455px !important;
+                    display: flex !important; flex-direction: column !important; justify-content: center !important;
+                    border-right: 1px solid rgba(255,255,255,0.08) !important;
+                    animation: gv2PanelFromRight 0.62s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+                }
+                .st-key-gv2_panel_R {
+                    background: linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%) !important;
+                    padding: 3.0rem 2.4rem !important;
+                    min-height: 455px !important;
+                    display: flex !important; flex-direction: column !important; justify-content: center !important;
+                    border-left: 1px solid rgba(255,255,255,0.08) !important;
+                    animation: gv2PanelFromLeft 0.62s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+                }
+                /* Inputs minimalistas con SOLO línea inferior */
+                .st-key-gv2_card div[data-baseweb="input"],
+                .st-key-gv2_card div[data-baseweb="input"] > div,
+                .st-key-gv2_card div[data-baseweb="base-input"] {
+                    background: transparent !important;
+                    background-color: transparent !important;
+                    border: none !important;
+                    border-radius: 0 !important;
+                    box-shadow: none !important;
+                    padding-left: 0 !important;
+                }
+                .st-key-gv2_card div[data-baseweb="input"] > div {
+                    border-bottom: 1.5px solid rgba(255, 255, 255, 0.28) !important;
+                    transition: border-color 0.25s ease !important;
+                }
+                .st-key-gv2_card div[data-baseweb="input"] > div:focus-within {
+                    border-bottom: 2px solid #FFFFFF !important;
+                }
+                /* Botones píldora principales */
+                .st-key-gv2_card .stButton > button {
+                    background: rgba(255, 255, 255, 0.08) !important;
+                    border: 1.5px solid rgba(255, 255, 255, 0.34) !important;
+                    border-radius: 999px !important;
+                    color: #FFFFFF !important;
+                    font-weight: 700 !important;
+                    transition: all 0.22s ease !important;
+                }
+                .st-key-gv2_card .stButton > button:hover {
+                    background: rgba(255, 255, 255, 0.18) !important;
+                    border-color: #FFFFFF !important;
+                    box-shadow: 0 0 22px rgba(255, 255, 255, 0.24) !important;
+                }
+                .st-key-gv2_card .stButton > button * { color: #FFFFFF !important; }
+                /* Botón enlace inferior sin caja */
+                .st-key-gv2_btm_reg button,
+                .st-key-gv2_btm_login button {
+                    background: transparent !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                    color: #CBD5E1 !important;
+                    font-size: 0.84rem !important;
+                    font-weight: 500 !important;
+                    padding-top: 0.2rem !important;
+                }
+                .st-key-gv2_btm_reg button:hover,
+                .st-key-gv2_btm_login button:hover {
+                    background: transparent !important;
+                    color: #FFFFFF !important;
+                    text-decoration: underline !important;
+                    box-shadow: none !important;
+                }
+                .gv2-title { font-size: 2.3rem; font-weight: 900; line-height: 1.05; color: #FFFFFF; letter-spacing: -0.5px; margin-bottom: 0.7rem; }
+                .gv2-sub { font-size: 0.9rem; color: #CBD5E1; line-height: 1.5; margin-bottom: 1.5rem; max-width: 280px; }
+                .gv2-ftitle { font-size: 1.75rem; font-weight: 800; color: #FFFFFF; text-align: center; margin-bottom: 1.25rem; }
+                </style>
+                """,
+                unsafe_allow_html=True,
+            )
+
             online_cnt, total_cnt = touch_and_count_online(st.session_state["_sid"])
-            _, center_col, _ = st.columns([0.55, 1.45, 0.55])
-            with center_col:
-                with st.container():
-                    st.markdown('<span class="glass-card-anchor"></span>', unsafe_allow_html=True)
-                    if cur_lt == "register":
-                        st.markdown(
-                            '<div class="glass-title">Crear <span>Cuenta</span></div>'
-                            '<div class="glass-sub">Únete hoy para operar en tu espacio seguro de ATLAS Trading.</div>',
-                            unsafe_allow_html=True,
-                        )
-                        n1, n2 = st.columns(2)
-                        with n1:
-                            name = st.text_input("Nombre completo", key="reg_name", placeholder="Ricardo")
-                        with n2:
-                            surname = st.text_input("Apellido", key="reg_surname", placeholder="Rojas")
+            with st.container(key="gv2_card"):
+                col_l, col_r = st.columns(2, gap="small")
 
-                        email = st.text_input("Correo electrónico", key="reg_email", placeholder="nombre@correo.com")
-                        p1, p2 = st.columns(2)
-                        with p1:
-                            password = st.text_input("Contraseña", type="password", key="reg_pw", placeholder="••••••••")
-                        with p2:
-                            password2 = st.text_input("Confirmar contraseña", type="password", key="reg_pw2", placeholder="••••••••")
+                if cur_lt == "register":
+                    with col_l:
+                        with st.container(key="gv2_panel_L"):
+                            st.markdown(
+                                '<div class="gv2-title">¡BIENVENIDO<br>DE VUELTA!</div>'
+                                '<div class="gv2-sub">¿Ya eres miembro? Inicia sesión con tus credenciales para entrar a ATLAS.</div>',
+                                unsafe_allow_html=True,
+                            )
+                            if st.button("Iniciar Sesión →", key="gv2_to_login"):
+                                st.session_state["landing_tab"] = "login"
+                                st.rerun()
 
-                        ph_c1, ph_c2, ph_c3 = st.columns([0.34, 0.38, 0.28])
-                        with ph_c1:
-                            dial = st.selectbox("País", ["🇻🇪 +58", "🇺🇸 +1", "🇨🇴 +57", "🇲🇽 +52", "🇪🇸 +34", "🇦🇷 +54", "🇨🇱 +56", "🇵🇪 +51"], key="reg_dial")
-                        with ph_c2:
-                            phone_num = st.text_input("Teléfono", key="reg_phone", placeholder="412 555 0199")
-                        with ph_c3:
-                            currency = st.selectbox("Moneda", ["USD", "USDT", "EUR", "VES", "COP", "MXN"], key="reg_curr")
+                    with col_r:
+                        with st.container(key="gv2_form_R"):
+                            st.markdown('<div class="gv2-ftitle">Crear Cuenta</div>', unsafe_allow_html=True)
+                            name = st.text_input("Nombre", key="reg_name", placeholder="👤 Nombre completo", label_visibility="collapsed")
+                            email = st.text_input("Correo", key="reg_email", placeholder="✉️ Correo electrónico", label_visibility="collapsed")
+                            password = st.text_input("Contraseña", type="password", key="reg_pw", placeholder="🔒 Crea tu contraseña (mín. 8)", label_visibility="collapsed")
+                            terms_ok = st.checkbox("Acepto Términos y Declaración de Riesgo", value=True, key="reg_terms")
 
-                        terms_ok = st.checkbox("Acepto los Términos y Declaración de Riesgo", value=True, key="reg_terms")
-
-                        if st.button("Crear Cuenta →", key="btn_reg_submit", type="primary", use_container_width=True):
-                            if not terms_ok:
-                                _show_auth_alert("Debes aceptar los Términos y Declaración de Riesgo para continuar.", "error")
-                            elif password != password2:
-                                _show_auth_alert("Las contraseñas no coinciden.", "error")
-                            elif len(name.strip()) < 2 or "@" not in email or len(password) < 8:
-                                _show_auth_alert("Revisa tu correo, nombre y una contraseña de al menos 8 caracteres.", "error")
-                            else:
-                                full_phone = f"{dial.split()[-1]} {phone_num.strip()}".strip()
-                                ok, msg = register_user(name, email, password, surname=surname, phone=full_phone, currency=currency)
-                                if ok:
-                                    st.session_state["user"] = {
-                                        "name": f"{name.strip()} {surname.strip()}".strip(),
-                                        "email": email.strip().lower(),
-                                        "avatar": "🦊",
-                                        "avatar_b64": "",
-                                        "theme": "crema",
-                                        "voice_auto": True,
-                                        "created_at": datetime.now().strftime("%Y-%m-%d"),
-                                    }
-                                    st.session_state["atlas_theme"] = "crema"
-                                    st.session_state["voice_auto"] = True
-                                    st.session_state["welcome_spoken"] = False
-                                    st.rerun()
+                            if st.button("Registrarse", key="btn_reg_submit", use_container_width=True):
+                                if not terms_ok:
+                                    _show_auth_alert("Debes aceptar los Términos y Declaración de Riesgo.", "error")
+                                elif len(name.strip()) < 2 or "@" not in email or len(password) < 8:
+                                    _show_auth_alert("Revisa tu nombre, correo y contraseña (mínimo 8 caracteres).", "error")
                                 else:
-                                    _show_auth_alert(msg, "error")
-
-                        if st.button("¿Ya tienes cuenta? Iniciar sesión", key="go_to_login_btm", use_container_width=True):
-                            st.session_state["landing_tab"] = "login"
-                            st.rerun()
-
-                    else:
-                        st.markdown(
-                            '<div class="glass-title">Bienvenido a <span>ATLAS</span></div>'
-                            '<div class="glass-sub">Ingresa tus credenciales para acceder a tu cuenta segura.</div>',
-                            unsafe_allow_html=True,
-                        )
-                        email_in = st.text_input("Correo electrónico", key="login_email", placeholder="nombre@correo.com")
-                        pw_in = st.text_input("Contraseña", type="password", key="login_pw", placeholder="••••••••")
-                        opt1, opt2 = st.columns([0.55, 0.45])
-                        with opt1:
-                            st.checkbox("Recordarme", value=True, key="login_rem")
-                        with opt2:
-                            st.markdown('<div style="text-align:right;font-size:0.78rem;color:#22D3EE;padding-top:8px;">Rojas Corporation</div>', unsafe_allow_html=True)
-
-                        if st.button("Iniciar Sesión →", key="btn_login_submit", type="primary", use_container_width=True):
-                            if not email_in.strip() or not pw_in:
-                                _show_auth_alert("Escribe tu correo y tu contraseña para continuar.", "error")
-                            else:
-                                user = authenticate_user(email_in, pw_in)
-                                if user:
-                                    st.session_state["user"] = user
-                                    st.session_state["atlas_theme"] = user.get("theme", "crema")
-                                    st.session_state["voice_auto"] = user.get("voice_auto", True)
-                                    st.session_state["welcome_spoken"] = False
-                                    st.rerun()
-                                else:
-                                    _show_auth_alert("Correo o contraseña incorrectos. Verifica tus datos o usa '¿Olvidaste tu contraseña?'.", "error")
-
-                        with st.expander("🔑 ¿Olvidaste tu contraseña?"):
-                            rst_email = st.text_input("Tu correo registrado", key="rst_email", placeholder="tu@correo.com")
-                            if st.button("Enviar código de recuperación", key="btn_send_rst", use_container_width=True):
-                                if "@" not in rst_email:
-                                    _show_auth_alert("Ingresa un correo válido.", "error")
-                                else:
-                                    ok_code, res_code = create_password_reset_code(rst_email)
-                                    if not ok_code:
-                                        _show_auth_alert(res_code, "error")
+                                    parts = name.strip().split(" ", 1)
+                                    fn = parts[0]
+                                    sn = parts[1] if len(parts) > 1 else ""
+                                    ok, msg = register_user(fn, email, password, surname=sn)
+                                    if ok:
+                                        _save_login_creds(email.strip().lower(), password, True)
+                                        st.session_state["user"] = {
+                                            "name": name.strip(),
+                                            "email": email.strip().lower(),
+                                            "avatar": "🦊",
+                                            "avatar_b64": "",
+                                            "theme": "crema",
+                                            "voice_auto": True,
+                                            "created_at": datetime.now().strftime("%Y-%m-%d"),
+                                        }
+                                        st.session_state["atlas_theme"] = "crema"
+                                        st.session_state["voice_auto"] = True
+                                        st.session_state["welcome_spoken"] = False
+                                        st.rerun()
                                     else:
-                                        sent_ok, sent_msg = send_reset_email(rst_email.strip().lower(), res_code)
-                                        _show_auth_alert(sent_msg, "success" if sent_ok else "info")
-                            rst_code = st.text_input("Código de 6 dígitos recibido", key="rst_code", placeholder="123456")
-                            rst_new_pw = st.text_input("Nueva contraseña", type="password", key="rst_new_pw", placeholder="Mínimo 8 caracteres")
-                            if st.button("Cambiar contraseña", key="btn_apply_rst", type="primary", use_container_width=True):
-                                if len(rst_new_pw) < 8:
-                                    _show_auth_alert("La nueva contraseña debe tener al menos 8 caracteres.", "error")
+                                        _show_auth_alert(msg, "error")
+
+                            if st.button("¿Ya tienes cuenta? Inicia sesión", key="gv2_btm_login", use_container_width=True):
+                                st.session_state["landing_tab"] = "login"
+                                st.rerun()
+
+                else:
+                    with col_l:
+                        with st.container(key="gv2_form_L"):
+                            st.markdown('<div class="gv2-ftitle">Iniciar Sesión</div>', unsafe_allow_html=True)
+                            saved_creds = _load_saved_login()
+                            if "login_email" not in st.session_state and saved_creds.get("email"):
+                                st.session_state["login_email"] = saved_creds["email"]
+                            if "login_pw" not in st.session_state and saved_creds.get("password"):
+                                st.session_state["login_pw"] = saved_creds["password"]
+
+                            email_in = st.text_input("Usuario o correo", key="login_email", placeholder="👤 Usuario o correo", label_visibility="collapsed")
+                            pw_in = st.text_input("Contraseña", type="password", key="login_pw", placeholder="🔒 Contraseña", label_visibility="collapsed")
+                            remember_me = st.checkbox("Recordar correo y contraseña", value=bool(saved_creds.get("remember", True)), key="login_remember")
+
+                            if st.button("Entrar", key="btn_login_submit", use_container_width=True):
+                                if not email_in.strip() or not pw_in:
+                                    _show_auth_alert("Escribe tu correo o usuario y tu contraseña.", "error")
                                 else:
-                                    ok_r, msg_r = reset_password_with_code(rst_email, rst_code, rst_new_pw)
-                                    _show_auth_alert(msg_r, "success" if ok_r else "error")
+                                    user = authenticate_user(email_in, pw_in)
+                                    if user:
+                                        _save_login_creds(email_in, pw_in, remember_me)
+                                        st.session_state["user"] = user
+                                        st.session_state["atlas_theme"] = user.get("theme", "crema")
+                                        st.session_state["voice_auto"] = user.get("voice_auto", True)
+                                        st.session_state["welcome_spoken"] = False
+                                        st.rerun()
+                                    elif not user_exists(email_in):
+                                        _show_auth_alert("No hay una cuenta registrada con ese correo o usuario. Crea tu cuenta al lado en 'Crear Cuenta'.", "error")
+                                    else:
+                                        _show_auth_alert("Contraseña incorrecta. Inténtalo de nuevo o usa '¿Olvidaste tu contraseña?'.", "error")
 
-                        if st.button("¿No tienes cuenta? Crear cuenta", key="go_to_reg_btm", use_container_width=True):
-                            st.session_state["landing_tab"] = "register"
-                            st.rerun()
+                            if st.button("¿No tienes cuenta? Crear cuenta", key="gv2_btm_reg", use_container_width=True):
+                                st.session_state["landing_tab"] = "register"
+                                st.rerun()
 
-                    st.markdown('<div style="text-align:center;color:#64748B;font-size:0.72rem;letter-spacing:1.2px;font-weight:700;margin:0.9rem 0 0.45rem 0;">O CONTINÚA CON</div>', unsafe_allow_html=True)
-                    base_url = _get_secret("APP_BASE_URL")
-                    g_id = _get_secret("GOOGLE_CLIENT_ID")
-                    f_id = _get_secret("FACEBOOK_APP_ID")
-                    x_id = _get_secret("X_CLIENT_ID")
-                    svg_google = '<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.3-1 2.4-2.1 3.1l3.3 2.6c1.9-1.8 2.5-4.4 2.5-8z"/><path fill="#FBBC05" d="M6.1 14.3c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L2.8 7.1C2.1 8.6 1.7 10.2 1.7 12s.4 3.4 1.1 4.9l3.3-2.6z"/><path fill="#34A853" d="M12 21.5c2.6 0 4.8-.9 6.4-2.3l-3.3-2.6c-.9.6-2 .9-3.1.9-2.4 0-4.4-1.6-5.1-3.8l-3.3 2.6c1.6 3.1 4.8 5.2 8.4 5.2z"/></svg>'
-                    svg_fb = '<svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1877F2"/><path fill="#FFFFFF" d="M13.4 19v-6.4h2.1l.3-2.5h-2.4V8.5c0-.7.2-1.2 1.2-1.2h1.3V5.1c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.1-3.2 3.3v1.8H8.7v2.5h2.1V19h2.6z"/></svg>'
-                    svg_x = '<svg width="17" height="17" viewBox="0 0 24 24"><path fill="#FFFFFF" d="M18.2 2H21l-6.6 7.5L22 22h-6l-4.7-6.2L5.9 22H3.1l7-8L2 2h6.1l4.2 5.6L18.2 2zm-1.1 18h1.7L7.1 3.9H5.3L17.1 20z"/></svg>'
-                    g_href = ("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"client_id": g_id, "redirect_uri": base_url, "response_type": "code", "scope": "openid email profile", "state": "google"})) if (g_id and base_url) else "?oauth_missing=Google"
-                    f_href = ("https://www.facebook.com/v19.0/dialog/oauth?" + urlencode({"client_id": f_id, "redirect_uri": base_url, "scope": "email,public_profile", "state": "facebook"})) if (f_id and base_url) else "?oauth_missing=Facebook"
-                    x_href = ("https://twitter.com/i/oauth2/authorize?" + urlencode({"response_type": "code", "client_id": x_id, "redirect_uri": base_url, "scope": "tweet.read users.read", "state": "x", "code_challenge": "atlas_pkce_verifier", "code_challenge_method": "plain"})) if (x_id and base_url) else "?oauth_missing=X"
-                    st.markdown(
-                        f'<div class="social-grid"><a class="social-link-btn" href="{g_href}" target="_self">{svg_google}<span>Google</span></a><a class="social-link-btn" href="{f_href}" target="_self">{svg_fb}<span>Facebook</span></a><a class="social-link-btn" href="{x_href}" target="_self">{svg_x}<span>X</span></a></div>'
-                        f'<div style="text-align:center;color:#64748B;font-size:0.75rem;margin-top:0.9rem;">🟢 {online_cnt} conectados · {total_cnt} registrados</div>',
-                        unsafe_allow_html=True,
-                    )
-                    missing_prov = st.query_params.get("oauth_missing")
-                    if missing_prov:
-                        _show_auth_alert(f"Para iniciar con {missing_prov} directo, agrega sus credenciales OAuth y APP_BASE_URL en Streamlit Secrets.", "info")
+                            with st.expander("¿Olvidaste tu contraseña?"):
+                                rst_email = st.text_input("Tu correo registrado", key="rst_email", placeholder="tu@correo.com")
+                                if st.button("Enviar código", key="btn_send_rst", use_container_width=True):
+                                    if "@" not in rst_email:
+                                        _show_auth_alert("Ingresa un correo válido.", "error")
+                                    else:
+                                        ok_code, res_code = create_password_reset_code(rst_email)
+                                        if not ok_code:
+                                            _show_auth_alert(res_code, "error")
+                                        else:
+                                            sent_ok, sent_msg = send_reset_email(rst_email.strip().lower(), res_code)
+                                            _show_auth_alert(sent_msg, "success" if sent_ok else "info")
+                                rst_code = st.text_input("Código de 6 dígitos", key="rst_code", placeholder="123456")
+                                rst_new_pw = st.text_input("Nueva contraseña", type="password", key="rst_new_pw", placeholder="Mínimo 8 caracteres")
+                                if st.button("Cambiar contraseña", key="btn_apply_rst", use_container_width=True):
+                                    if len(rst_new_pw) < 8:
+                                        _show_auth_alert("Mínimo 8 caracteres.", "error")
+                                    else:
+                                        ok_r, msg_r = reset_password_with_code(rst_email, rst_code, rst_new_pw)
+                                        _show_auth_alert(msg_r, "success" if ok_r else "error")
+
+                    with col_r:
+                        with st.container(key="gv2_panel_R"):
+                            st.markdown(
+                                '<div class="gv2-title">¡HOLA,<br>AMIGO!</div>'
+                                '<div class="gv2-sub">Ingresa tus datos personales y comienza tu camino operando con ATLAS.</div>',
+                                unsafe_allow_html=True,
+                            )
+                            if st.button("Crear Cuenta →", key="gv2_to_reg"):
+                                st.session_state["landing_tab"] = "register"
+                                st.rerun()
+
+            st.markdown(
+                f'<div style="text-align:center;color:#64748B;font-size:0.78rem;margin-top:0.85rem;">🟢 {online_cnt} conectados · {total_cnt} registrados</div>',
+                unsafe_allow_html=True,
+            )
 
         # --- GALERÍA DE CAPTURAS REALES (VISIBLE EN INICIO Y EN CAPTURAS) ---
         if cur_lt in {"inicio", "capturas"}:
@@ -1716,35 +2048,111 @@ a_logo_64 = '<svg viewBox="0 0 120 120" width="64" height="64" xmlns="http://www
 
 a_logo_44 = '<svg viewBox="0 0 120 120" width="46" height="46" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto 0.6rem auto;border-radius:12px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/><text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="5.2" font-weight="600" letter-spacing="1.8" fill="#F4F1EA">ROJAS CORPORATION</text></svg>'
 
-# --- BARRA LATERAL NEGRA ULTRA FINA ---
+# --- BARRA LATERAL FLOTANTE NEON GLASS (ESTILO SIDEBAR V2) ---
+st.markdown(
+    """
+    <style>
+    section[data-testid="stSidebar"] {
+        background: rgba(16, 18, 25, 0.84) !important;
+        backdrop-filter: blur(22px) !important;
+        -webkit-backdrop-filter: blur(22px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        border-radius: 22px !important;
+        margin: 10px 0 10px 10px !important;
+        height: calc(100vh - 20px) !important;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+    }
+    section[data-testid="stSidebar"] > div {
+        background: transparent !important;
+        padding-top: 1.0rem !important;
+    }
+    section[data-testid="stSidebar"] div[data-baseweb="input"] > div {
+        background: rgba(8, 9, 13, 0.78) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        border-radius: 12px !important;
+        color: #E2E8F0 !important;
+    }
+    section[data-testid="stSidebar"] .stButton > button {
+        justify-content: flex-start !important;
+        text-align: left !important;
+        background: transparent !important;
+        border: none !important;
+        border-left: 3px solid transparent !important;
+        border-radius: 10px !important;
+        color: #94A3B8 !important;
+        font-weight: 600 !important;
+        padding: 0.55rem 0.85rem !important;
+        transition: all 0.22s ease !important;
+    }
+    section[data-testid="stSidebar"] .stButton > button:hover {
+        background: linear-gradient(90deg, rgba(139, 92, 246, 0.16) 0%, transparent 100%) !important;
+        color: #FFFFFF !important;
+        transform: translateX(2px);
+    }
+    section[data-testid="stSidebar"] .stButton > button[kind="primary"] {
+        background: linear-gradient(90deg, rgba(139, 92, 246, 0.32) 0%, rgba(139, 92, 246, 0.05) 78%, transparent 100%) !important;
+        border-left: 3.5px solid #A855F7 !important;
+        box-shadow: -4px 0 18px rgba(168, 85, 247, 0.45) !important;
+        color: #FFFFFF !important;
+        font-weight: 800 !important;
+    }
+    section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {
+        color: #FFFFFF !important;
+    }
+    .sb2-head {
+        display: flex; align-items: center; gap: 10px; padding: 0 4px 12px 4px;
+    }
+    .sb2-logo {
+        width: 34px; height: 34px; border-radius: 50%; background: #FFFFFF; color: #090A0E;
+        display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px;
+        box-shadow: 0 0 14px rgba(168, 85, 247, 0.45); flex-shrink: 0;
+    }
+    .sb2-lbl {
+        font-size: 0.70rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+        color: #64748B; margin: 10px 0 6px 6px;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 with st.sidebar:
     st.markdown(a_logo_44, unsafe_allow_html=True)
+    sb_q = st.text_input("Buscar", placeholder="🔍 Buscar...", key="sb_search_q", label_visibility="collapsed").strip().lower()
+    st.markdown('<div class="sb2-lbl">MENÚ</div>', unsafe_allow_html=True)
 
-    for tab_id, tab_lbl in [("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros"), ("OTC", "📷 OTC"), ("Nube", "☁️ Nube")]:
+    sb_items = [
+        ("Spot", "⚡ Spot", "dashboard"),
+        ("Futuros", "📈 Futuros", "dashboard"),
+        ("OTC", "📷 OTC", "dashboard"),
+        ("Nube", "☁️ Nube", "dashboard"),
+    ]
+    for tab_id, tab_lbl, _ in sb_items:
+        if sb_q and sb_q not in tab_lbl.lower():
+            continue
         is_active = active_tab == tab_id and st.session_state["active_view"] == "dashboard"
         if st.button(tab_lbl, key=f"sb_{tab_id}", use_container_width=True, type="primary" if is_active else "secondary"):
             st.session_state["market_tab"] = tab_id
             st.session_state["active_view"] = "dashboard"
             st.rerun()
 
-    st.markdown("<div style='height:95px;'></div>", unsafe_allow_html=True)
-    st.divider()
+    st.markdown("<div style='height:48px;'></div>", unsafe_allow_html=True)
+    st.markdown('<div class="sb2-lbl">CUENTA</div>', unsafe_allow_html=True)
 
-    if st.button("⚙️ Config", key="sb_cfg", use_container_width=True):
+    is_cfg = st.session_state["active_view"] == "settings"
+    if st.button("⚙️ Configuración", key="sb_cfg", use_container_width=True, type="primary" if is_cfg else "secondary"):
         st.session_state["active_view"] = "settings"
         st.rerun()
-    if st.button("🚪 Salir", key="sb_exit", use_container_width=True):
+
+    is_prof = st.session_state["active_view"] == "profile"
+    if st.button("👤 Mi Perfil", key="sb_prof", use_container_width=True, type="primary" if is_prof else "secondary"):
+        st.session_state["active_view"] = "profile"
+        st.rerun()
+
+    if st.button("🚪 Salir", key="sb_exit", use_container_width=True, type="secondary"):
         st.session_state["user"] = None
         st.rerun()
 
-    if user.get("avatar_b64"):
-        sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;"><img src="data:image/png;base64,{user["avatar_b64"]}" /></div>'
-    else:
-        sb_av = f'<div class="avatar-circle" style="margin:0.5rem auto;">{user.get("avatar", "🦊")}</div>'
-    st.markdown(sb_av, unsafe_allow_html=True)
-    if st.button("👤 Perfil", key="sb_prof", use_container_width=True):
-        st.session_state["active_view"] = "profile"
-        st.rerun()
+
 
 
 # --- CABECERA PRINCIPAL CON EL MONOGRAMA A JUNTO A LA BIENVENIDA ---
@@ -2843,56 +3251,30 @@ else:
                     gemini_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
                     user_q = st.text_input("Pregunta", placeholder="¿Por qué ganó esta estrategia?", key=f"q_{active_tab}")
                     if st.button("Enviar a ATLAS", key=f"ask_{active_tab}", use_container_width=True) and user_q:
-                        if not gemini_key:
-                            if any(w in user_q.lower() for w in ["estrategia", "precio", "compra", "venta", "rsi", "macd", "mercado", "por qué", "por que", "señal"]):
-                                local_ans = (
-                                    f"**Diagnóstico ATLAS para {ticker}:**\n\n"
-                                    f"- **Estrategia líder:** `{winner['strategy']}` con **{winner['return_pct']:.2f}%** de retorno, Sharpe **{winner['sharpe']:.2f}** y Win Rate de **{winner['win_rate_pct']:.1f}%**.\n"
-                                    f"- **Régimen actual:** {regime['regime_label']} ({regime['confidence']:.0%} de confianza).\n"
-                                    f"- **Indicadores:** RSI(14) en **{rsi_now:.1f}**, EMA 20 en **${ema20_now:,.2f}** vs EMA 50 en **${ema50_now:,.2f}**.\n"
-                                    f"- **Recomendación actual:** {sig_txt}."
-                                )
-                                st.markdown(local_ans)
-                                if st.session_state.get("voice_auto"):
-                                    speak_atlas(spoken_summary, autoplay=True, force=True)
-                            else:
-                                ans_m, srcs_m = ask_atlas_mind(
-                                    question=user_q,
-                                    user_name=first_name,
-                                    use_web_knowledge=st.session_state.get("web_knowledge", True),
-                                    user_email=user["email"],
-                                )
-                                if srcs_m:
-                                    ans_m += "\n\n**Fuentes:** " + " · ".join(srcs_m)
-                                add_memory(user["email"], f"Chat {active_tab}", user_q[:100], ans_m[:350], outcome="Aprendido", is_global=True)
-                                st.markdown(ans_m)
-                                if st.session_state.get("voice_auto"):
-                                    speak_atlas(ans_m[:550], autoplay=True, force=True)
-                        else:
-                            try:
-                                from google import genai
-
-                                client = genai.Client(api_key=gemini_key)
-                                mem_ctx = get_memory_context_text(user["email"], max_items=10)
-                                ctx = (
-                                    f"Eres Atlas, una IA de trading cuantitativo. Responde en español al usuario {first_name}.\n"
-                                    f"Memoria y reglas aprendidas en Nube:\n{mem_ctx}\n\n"
-                                    f"Activo: {ticker} | Precio: {last_price:.4f} | Régimen: {regime['regime_label']} "
-                                    f"(confianza {regime['confidence']:.0%}) | Volatilidad: {regime['recent_volatility_annualized']:.1%}.\n"
-                                    f"Estrategia ganadora: {winner['strategy']} | Retorno OOS: {winner['return_pct']:.2f}% | "
-                                    f"Sharpe: {winner['sharpe']:.2f} | Señal actual: {sig_voice}.\n"
-                                    f"Pregunta del usuario: {user_q}"
-                                )
-                                with st.spinner("ATLAS está pensando..."):
-                                    ans = client.models.generate_content(model="gemini-2.5-flash", contents=ctx)
-                                add_memory(user["email"], f"Chat {active_tab}", user_q[:100], ans.text[:350], outcome="Aprendido", is_global=True)
-                                st.markdown(ans.text)
-                                if st.session_state.get("voice_auto"):
-                                    speak_atlas(ans.text[:600], autoplay=True)
-                            except ImportError:
-                                st.error("Ejecuta `pip install google-genai` en tu terminal.")
-                            except Exception as exc:
-                                st.error(f"Error al consultar a ATLAS: {exc}")
+                        active_mkt_ctx = (
+                            f"Escáner Activo ({active_tab}) -> Activo: {ticker} | Precio: {last_price:.4f} | "
+                            f"Régimen: {regime['regime_label']} (confianza {regime['confidence']:.0%}) | "
+                            f"Volatilidad anualizada: {regime['recent_volatility_annualized']:.1%} | "
+                            f"RSI(14): {rsi_now:.1f} | EMA20: {ema20_now:.4f} | EMA50: {ema50_now:.4f} | "
+                            f"Estrategia líder: {winner['strategy']} (Retorno OOS: {winner['return_pct']:.2f}%, "
+                            f"Sharpe: {winner['sharpe']:.2f}, WinRate: {winner['win_rate_pct']:.1f}%) | "
+                            f"Señal actual: {sig_txt}."
+                        )
+                        with st.spinner("ATLAS está analizando el mercado y pensando..."):
+                            ans_m, srcs_m = ask_atlas_mind(
+                                question=user_q,
+                                user_name=first_name,
+                                use_web_knowledge=st.session_state.get("web_knowledge", True),
+                                gemini_key=gemini_key or "",
+                                user_email=user["email"],
+                                market_context=active_mkt_ctx,
+                            )
+                        if srcs_m:
+                            ans_m += "\n\n**Fuentes:** " + " · ".join(srcs_m)
+                        add_memory(user["email"], f"Chat {active_tab}", user_q[:100], ans_m[:350], outcome="Aprendido", is_global=True)
+                        st.markdown(ans_m)
+                        if st.session_state.get("voice_auto"):
+                            speak_atlas(ans_m[:600], autoplay=True, force=True)
 
         except Exception as exc:
             st.error(f"No se pudo escanear {ticker}: {exc}")
