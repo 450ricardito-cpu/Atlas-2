@@ -973,19 +973,35 @@ if st.session_state["user"] is None:
             }
             .stApp p, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stApp div { color: #F9FAFB; }
             .block-container { padding-top: 1.0rem; padding-bottom: 3rem; max-width: 1100px !important; }
-            div[data-testid="stForm"] {
-                background: rgba(18, 19, 28, 0.88) !important;
-                border: 1px solid rgba(255, 255, 255, 0.12) !important;
-                border-radius: 20px !important;
-                padding: 1.4rem 1.45rem 1.3rem 1.45rem !important;
-                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+            [data-testid="stAppViewContainer"] {
+                background:
+                    radial-gradient(90% 55% at 15% 15%, rgba(14, 116, 144, 0.28) 0%, transparent 60%),
+                    radial-gradient(85% 50% at 85% 85%, rgba(6, 182, 212, 0.22) 0%, transparent 62%),
+                    radial-gradient(60% 40% at 50% 50%, rgba(15, 23, 42, 0.75) 0%, #05070B 100%) !important;
+                background-color: #05070B !important;
+            }
+            div[data-testid="stForm"],
+            div[data-testid="stVerticalBlock"]:has(> div > div > .glass-card-anchor) {
+                background: rgba(11, 15, 24, 0.72) !important;
+                backdrop-filter: blur(22px) !important;
+                -webkit-backdrop-filter: blur(22px) !important;
+                border: 1px solid rgba(56, 189, 248, 0.24) !important;
+                border-radius: 24px !important;
+                padding: 1.85rem 1.85rem 1.55rem 1.85rem !important;
+                box-shadow: 0 28px 75px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
             }
             div[data-baseweb="input"] > div,
             div[data-baseweb="select"] > div {
-                background: #12131C !important;
-                border: 1px solid #2D3142 !important;
+                background: rgba(7, 10, 17, 0.80) !important;
+                border: 1px solid rgba(255, 255, 255, 0.12) !important;
                 border-radius: 12px !important;
                 color: #F9FAFB !important;
+                transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+            }
+            div[data-baseweb="input"] > div:focus-within,
+            div[data-baseweb="select"] > div:focus-within {
+                border-color: #22D3EE !important;
+                box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.22) !important;
             }
             div[data-baseweb="input"] input {
                 color: #F9FAFB !important;
@@ -1007,11 +1023,21 @@ if st.session_state["user"] is None:
                 color: #F9FAFB !important;
                 font-weight: 700 !important;
             }
-            .stButton > button[kind="primary"] {
-                background: #10E88A !important; border-color: #10E88A !important;
-                color: #062819 !important; font-weight: 800 !important;
+            .stButton > button[kind="primary"],
+            div[data-testid="stFormSubmitButton"] > button {
+                background: linear-gradient(90deg, #0EA5E9 0%, #22D3EE 100%) !important;
+                border: none !important;
+                border-radius: 12px !important;
+                color: #04121C !important; font-weight: 800 !important;
+                box-shadow: 0 8px 26px rgba(34, 211, 238, 0.35) !important;
             }
-            .stButton > button[kind="primary"] * { color: #062819 !important; }
+            .stButton > button[kind="primary"] *,
+            div[data-testid="stFormSubmitButton"] > button * { color: #04121C !important; }
+            .glass-title {
+                font-size: 1.85rem; font-weight: 800; color: #FFFFFF; letter-spacing: -0.5px; margin-bottom: 0.2rem;
+            }
+            .glass-title span { color: #22D3EE; }
+            .glass-sub { font-size: 0.86rem; color: #94A3B8; margin-bottom: 1.15rem; }
             .hero-badge {
                 display:inline-flex;align-items:center;gap:8px;
                 background:rgba(16,232,138,0.12);border:1px solid rgba(16,232,138,0.35);
@@ -1301,163 +1327,145 @@ div[data-testid="stVerticalBlock"]:has(> div > div > .prompt-capsule-anchor) {
                 if st.session_state.get("voice_auto", True):
                     speak_atlas(ans_txt, autoplay=True, force=True)
 
-        # --- VISTA 3: INICIAR SESIÓN / CREAR CUENTA ---
+        # --- VISTA 3: GLASSY LOGIN / CREAR CUENTA (ESTILO REEL GLASSY FORM V3) ---
         elif cur_lt in {"login", "register"}:
-            col_brand, col_auth = st.columns([1.05, 1.05], gap="large")
-            with col_brand:
-                online_cnt, total_cnt = touch_and_count_online(st.session_state["_sid"])
-                atlas_circuit_svg = '<svg viewBox="0 0 360 120" width="430" xmlns="http://www.w3.org/2000/svg" style="display:block;max-width:100%;margin-bottom:0.8rem;"><circle cx="48" cy="24" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="52.5,24 115,24 126,15 162,15" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="174,15 244,15 256,24 307.5,24" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="312" cy="24" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="105,10 154,10 160,15" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><polyline points="186,10 248,10 242,15" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><text x="180" y="79" text-anchor="middle" font-family="Inter, Arial Black, sans-serif" font-weight="900" font-size="60" letter-spacing="3" fill="#F9FAFB">ATLAS</text><circle cx="48" cy="96" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="52.5,96 115,96 126,105 198,105" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="210,105 244,105 256,96 307.5,96" fill="none" stroke="#F4F1EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="312" cy="96" r="4.5" fill="none" stroke="#F4F1EA" stroke-width="2.4"/><polyline points="108,110 165,110 172,105" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/><polyline points="202,110 236,110 230,105" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/></svg>'
-                st.markdown(
-                    f"""
-<div class="brand-hero-pad" style="padding:3.2rem 1rem 1.5rem 0.2rem;">
-{atlas_circuit_svg}
-<div class="brand-hero-title" style="font-size:2.15rem;font-weight:800;color:#FFFFFF;line-height:1.15;margin-top:0.4rem;">Tu IA para el trading</div>
-<div style="font-size:0.95rem;color:#9CA3AF;margin-top:0.75rem;max-width:420px;line-height:1.55;">
-Velas japonesas en tiempo real, escáner OTC multi-bróker, memoria adaptativa en la nube y voz neural en español.
-</div>
-<div style="margin-top:1.1rem;display:flex;flex-direction:column;align-items:flex-start;gap:8px;">
-<div style="display:inline-flex;align-items:center;gap:8px;background:rgba(16,232,138,0.12);border:1px solid rgba(16,232,138,0.35);border-radius:999px;padding:0.35rem 0.85rem;font-size:0.8rem;font-weight:700;color:#10E88A;">
-● Creada por Rojas Corporation
-</div>
-<div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);border-radius:999px;padding:0.35rem 0.85rem;font-size:0.8rem;font-weight:700;color:#E5E7EB;">
-🟢 {online_cnt} usuarios conectados ahora · {total_cnt} registrados
-</div>
-</div>
-</div>
-""",
-                    unsafe_allow_html=True,
-                )
+            online_cnt, total_cnt = touch_and_count_online(st.session_state["_sid"])
+            _, center_col, _ = st.columns([0.55, 1.45, 0.55])
+            with center_col:
+                with st.container():
+                    st.markdown('<span class="glass-card-anchor"></span>', unsafe_allow_html=True)
+                    if cur_lt == "register":
+                        st.markdown(
+                            '<div class="glass-title">Crear <span>Cuenta</span></div>'
+                            '<div class="glass-sub">Únete hoy para operar en tu espacio seguro de ATLAS Trading.</div>',
+                            unsafe_allow_html=True,
+                        )
+                        n1, n2 = st.columns(2)
+                        with n1:
+                            name = st.text_input("Nombre completo", key="reg_name", placeholder="Ricardo")
+                        with n2:
+                            surname = st.text_input("Apellido", key="reg_surname", placeholder="Rojas")
 
-            with col_auth:
-                st.markdown('<div style="text-align:center;font-size:1.45rem;font-weight:900;color:#FFFFFF;margin:0.3rem 0 0.6rem 0;">¡Bienvenido a ATLAS!</div>', unsafe_allow_html=True)
-                sw1, sw2 = st.columns(2)
-                with sw1:
-                    if st.button("INICIAR SESIÓN", key="auth_sw_login", use_container_width=True, type="primary" if cur_lt == "login" else "secondary"):
-                        st.session_state["landing_tab"] = "login"
-                        st.rerun()
-                with sw2:
-                    if st.button("CREAR CUENTA", key="auth_sw_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
-                        st.session_state["landing_tab"] = "register"
-                        st.rerun()
+                        email = st.text_input("Correo electrónico", key="reg_email", placeholder="nombre@correo.com")
+                        p1, p2 = st.columns(2)
+                        with p1:
+                            password = st.text_input("Contraseña", type="password", key="reg_pw", placeholder="••••••••")
+                        with p2:
+                            password2 = st.text_input("Confirmar contraseña", type="password", key="reg_pw2", placeholder="••••••••")
 
-                if cur_lt == "register":
-                    r1, r1b = st.columns([0.9, 0.1])
-                    with r1:
-                        email = st.text_input("Correo (Login)", key="reg_email", placeholder="tu@gmail.com")
-                    with r1b:
-                        if email:
-                            ok_e = "@" in email and "." in email.split("@")[-1]
-                            st.markdown(f'<div class="{"val-pill-ok" if ok_e else "val-pill-bad"}">{"✓" if ok_e else "✕"}</div>', unsafe_allow_html=True)
+                        ph_c1, ph_c2, ph_c3 = st.columns([0.34, 0.38, 0.28])
+                        with ph_c1:
+                            dial = st.selectbox("País", ["🇻🇪 +58", "🇺🇸 +1", "🇨🇴 +57", "🇲🇽 +52", "🇪🇸 +34", "🇦🇷 +54", "🇨🇱 +56", "🇵🇪 +51"], key="reg_dial")
+                        with ph_c2:
+                            phone_num = st.text_input("Teléfono", key="reg_phone", placeholder="412 555 0199")
+                        with ph_c3:
+                            currency = st.selectbox("Moneda", ["USD", "USDT", "EUR", "VES", "COP", "MXN"], key="reg_curr")
 
-                    r2, r2b = st.columns([0.9, 0.1])
-                    with r2:
-                        password = st.text_input("Contraseña (mínimo 8 caracteres)", type="password", key="reg_pw", placeholder="••••••••")
-                    with r2b:
-                        if password:
-                            ok_p = len(password) >= 8
-                            st.markdown(f'<div class="{"val-pill-ok" if ok_p else "val-pill-bad"}">{"✓" if ok_p else "✕"}</div>', unsafe_allow_html=True)
+                        terms_ok = st.checkbox("Acepto los Términos y Declaración de Riesgo", value=True, key="reg_terms")
 
-                    r3, r3b = st.columns([0.9, 0.1])
-                    with r3:
-                        name = st.text_input("Nombre", key="reg_name", placeholder="Ricardo")
-                    with r3b:
-                        if name:
-                            ok_n = len(name.strip()) >= 2 and name.strip().replace(" ", "").isalpha()
-                            st.markdown(f'<div class="{"val-pill-ok" if ok_n else "val-pill-bad"}">{"✓" if ok_n else "✕"}</div>', unsafe_allow_html=True)
-
-                    surname = st.text_input("Apellido", key="reg_surname", placeholder="Rojas")
-                    ph_c1, ph_c2 = st.columns([0.36, 0.64])
-                    with ph_c1:
-                        dial = st.selectbox("País", ["🇻🇪 +58", "🇺🇸 +1", "🇨🇴 +57", "🇲🇽 +52", "🇪🇸 +34", "🇦🇷 +54", "🇨🇱 +56", "🇵🇪 +51"], key="reg_dial")
-                    with ph_c2:
-                        phone_num = st.text_input("Teléfono", key="reg_phone", placeholder="412 555 0199")
-                    currency = st.selectbox("Moneda de la cuenta", ["USD", "USDT", "EUR", "VES", "COP", "MXN"], key="reg_curr")
-                    terms_ok = st.checkbox("He leído y acepto los Términos y Declaración de Riesgo", value=True, key="reg_terms")
-
-                    if st.button("Crear cuenta", key="btn_reg_submit", type="primary", use_container_width=True):
-                        if not terms_ok:
-                            _show_auth_alert("Debes aceptar los Términos y Declaración de Riesgo para continuar.", "error")
-                        elif len(name.strip()) < 2 or "@" not in email or len(password) < 8:
-                            _show_auth_alert("Revisa tu correo, nombre y una contraseña de al menos 8 caracteres.", "error")
-                        else:
-                            full_phone = f"{dial.split()[-1]} {phone_num.strip()}".strip()
-                            ok, msg = register_user(name, email, password, surname=surname, phone=full_phone, currency=currency)
-                            if ok:
-                                st.session_state["user"] = {
-                                    "name": f"{name.strip()} {surname.strip()}".strip(),
-                                    "email": email.strip().lower(),
-                                    "avatar": "🦊",
-                                    "avatar_b64": "",
-                                    "theme": "crema",
-                                    "voice_auto": True,
-                                    "created_at": datetime.now().strftime("%Y-%m-%d"),
-                                }
-                                st.session_state["atlas_theme"] = "crema"
-                                st.session_state["voice_auto"] = True
-                                st.session_state["welcome_spoken"] = False
-                                st.rerun()
+                        if st.button("Crear Cuenta →", key="btn_reg_submit", type="primary", use_container_width=True):
+                            if not terms_ok:
+                                _show_auth_alert("Debes aceptar los Términos y Declaración de Riesgo para continuar.", "error")
+                            elif password != password2:
+                                _show_auth_alert("Las contraseñas no coinciden.", "error")
+                            elif len(name.strip()) < 2 or "@" not in email or len(password) < 8:
+                                _show_auth_alert("Revisa tu correo, nombre y una contraseña de al menos 8 caracteres.", "error")
                             else:
-                                _show_auth_alert(msg, "error")
-
-                else:
-                    with st.form("login_form"):
-                        email_in = st.text_input("Correo (Login)", key="login_email", placeholder="tu@correo.com")
-                        pw_in = st.text_input("Contraseña", type="password", key="login_pw", placeholder="Tu contraseña")
-                        submit_login = st.form_submit_button("Entrar a ATLAS", type="primary", use_container_width=True)
-
-                    if submit_login:
-                        if not email_in.strip() or not pw_in:
-                            _show_auth_alert("Escribe tu correo y tu contraseña para continuar.", "error")
-                        else:
-                            user = authenticate_user(email_in, pw_in)
-                            if user:
-                                st.session_state["user"] = user
-                                st.session_state["atlas_theme"] = user.get("theme", "crema")
-                                st.session_state["voice_auto"] = user.get("voice_auto", True)
-                                st.session_state["welcome_spoken"] = False
-                                st.rerun()
-                            else:
-                                _show_auth_alert("Correo o contraseña incorrectos. Verifica tus datos o usa '¿Olvidaste tu contraseña?'.", "error")
-
-                    with st.expander("🔑 ¿Olvidaste tu contraseña?"):
-                        rst_email = st.text_input("Tu correo registrado", key="rst_email", placeholder="tu@correo.com")
-                        if st.button("Enviar código de recuperación al correo", key="btn_send_rst", use_container_width=True):
-                            if "@" not in rst_email:
-                                _show_auth_alert("Ingresa un correo válido.", "error")
-                            else:
-                                ok_code, res_code = create_password_reset_code(rst_email)
-                                if not ok_code:
-                                    _show_auth_alert(res_code, "error")
+                                full_phone = f"{dial.split()[-1]} {phone_num.strip()}".strip()
+                                ok, msg = register_user(name, email, password, surname=surname, phone=full_phone, currency=currency)
+                                if ok:
+                                    st.session_state["user"] = {
+                                        "name": f"{name.strip()} {surname.strip()}".strip(),
+                                        "email": email.strip().lower(),
+                                        "avatar": "🦊",
+                                        "avatar_b64": "",
+                                        "theme": "crema",
+                                        "voice_auto": True,
+                                        "created_at": datetime.now().strftime("%Y-%m-%d"),
+                                    }
+                                    st.session_state["atlas_theme"] = "crema"
+                                    st.session_state["voice_auto"] = True
+                                    st.session_state["welcome_spoken"] = False
+                                    st.rerun()
                                 else:
-                                    sent_ok, sent_msg = send_reset_email(rst_email.strip().lower(), res_code)
-                                    _show_auth_alert(sent_msg, "success" if sent_ok else "info")
-                        rst_code = st.text_input("Código de 6 dígitos recibido", key="rst_code", placeholder="123456")
-                        rst_new_pw = st.text_input("Nueva contraseña", type="password", key="rst_new_pw", placeholder="Mínimo 8 caracteres")
-                        if st.button("Cambiar contraseña", key="btn_apply_rst", type="primary", use_container_width=True):
-                            if len(rst_new_pw) < 8:
-                                _show_auth_alert("La nueva contraseña debe tener al menos 8 caracteres.", "error")
-                            else:
-                                ok_r, msg_r = reset_password_with_code(rst_email, rst_code, rst_new_pw)
-                                _show_auth_alert(msg_r, "success" if ok_r else "error")
+                                    _show_auth_alert(msg, "error")
 
-                st.markdown('<div style="text-align:center;color:#9CA3AF;font-size:0.82rem;font-weight:600;margin:0.95rem 0 0.35rem 0;">— o continúa con —</div>', unsafe_allow_html=True)
-                base_url = _get_secret("APP_BASE_URL")
-                g_id = _get_secret("GOOGLE_CLIENT_ID")
-                f_id = _get_secret("FACEBOOK_APP_ID")
-                x_id = _get_secret("X_CLIENT_ID")
-                svg_google = '<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.3-1 2.4-2.1 3.1l3.3 2.6c1.9-1.8 2.5-4.4 2.5-8z"/><path fill="#FBBC05" d="M6.1 14.3c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L2.8 7.1C2.1 8.6 1.7 10.2 1.7 12s.4 3.4 1.1 4.9l3.3-2.6z"/><path fill="#34A853" d="M12 21.5c2.6 0 4.8-.9 6.4-2.3l-3.3-2.6c-.9.6-2 .9-3.1.9-2.4 0-4.4-1.6-5.1-3.8l-3.3 2.6c1.6 3.1 4.8 5.2 8.4 5.2z"/></svg>'
-                svg_fb = '<svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1877F2"/><path fill="#FFFFFF" d="M13.4 19v-6.4h2.1l.3-2.5h-2.4V8.5c0-.7.2-1.2 1.2-1.2h1.3V5.1c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.1-3.2 3.3v1.8H8.7v2.5h2.1V19h2.6z"/></svg>'
-                svg_x = '<svg width="17" height="17" viewBox="0 0 24 24"><path fill="#FFFFFF" d="M18.2 2H21l-6.6 7.5L22 22h-6l-4.7-6.2L5.9 22H3.1l7-8L2 2h6.1l4.2 5.6L18.2 2zm-1.1 18h1.7L7.1 3.9H5.3L17.1 20z"/></svg>'
-                g_href = ("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"client_id": g_id, "redirect_uri": base_url, "response_type": "code", "scope": "openid email profile", "state": "google"})) if (g_id and base_url) else "?oauth_missing=Google"
-                f_href = ("https://www.facebook.com/v19.0/dialog/oauth?" + urlencode({"client_id": f_id, "redirect_uri": base_url, "scope": "email,public_profile", "state": "facebook"})) if (f_id and base_url) else "?oauth_missing=Facebook"
-                x_href = ("https://twitter.com/i/oauth2/authorize?" + urlencode({"response_type": "code", "client_id": x_id, "redirect_uri": base_url, "scope": "tweet.read users.read", "state": "x", "code_challenge": "atlas_pkce_verifier", "code_challenge_method": "plain"})) if (x_id and base_url) else "?oauth_missing=X"
-                st.markdown(
-                    f'<div class="social-grid"><a class="social-link-btn" href="{g_href}" target="_self">{svg_google}<span>Google</span></a><a class="social-link-btn" href="{f_href}" target="_self">{svg_fb}<span>Facebook</span></a><a class="social-link-btn" href="{x_href}" target="_self">{svg_x}<span>X</span></a></div>',
-                    unsafe_allow_html=True,
-                )
-                missing_prov = st.query_params.get("oauth_missing")
-                if missing_prov:
-                    _show_auth_alert(f"Para iniciar con {missing_prov} directo, agrega sus credenciales OAuth y APP_BASE_URL en Streamlit Secrets.", "info")
+                        if st.button("¿Ya tienes cuenta? Iniciar sesión", key="go_to_login_btm", use_container_width=True):
+                            st.session_state["landing_tab"] = "login"
+                            st.rerun()
+
+                    else:
+                        st.markdown(
+                            '<div class="glass-title">Bienvenido a <span>ATLAS</span></div>'
+                            '<div class="glass-sub">Ingresa tus credenciales para acceder a tu cuenta segura.</div>',
+                            unsafe_allow_html=True,
+                        )
+                        email_in = st.text_input("Correo electrónico", key="login_email", placeholder="nombre@correo.com")
+                        pw_in = st.text_input("Contraseña", type="password", key="login_pw", placeholder="••••••••")
+                        opt1, opt2 = st.columns([0.55, 0.45])
+                        with opt1:
+                            st.checkbox("Recordarme", value=True, key="login_rem")
+                        with opt2:
+                            st.markdown('<div style="text-align:right;font-size:0.78rem;color:#22D3EE;padding-top:8px;">Rojas Corporation</div>', unsafe_allow_html=True)
+
+                        if st.button("Iniciar Sesión →", key="btn_login_submit", type="primary", use_container_width=True):
+                            if not email_in.strip() or not pw_in:
+                                _show_auth_alert("Escribe tu correo y tu contraseña para continuar.", "error")
+                            else:
+                                user = authenticate_user(email_in, pw_in)
+                                if user:
+                                    st.session_state["user"] = user
+                                    st.session_state["atlas_theme"] = user.get("theme", "crema")
+                                    st.session_state["voice_auto"] = user.get("voice_auto", True)
+                                    st.session_state["welcome_spoken"] = False
+                                    st.rerun()
+                                else:
+                                    _show_auth_alert("Correo o contraseña incorrectos. Verifica tus datos o usa '¿Olvidaste tu contraseña?'.", "error")
+
+                        with st.expander("🔑 ¿Olvidaste tu contraseña?"):
+                            rst_email = st.text_input("Tu correo registrado", key="rst_email", placeholder="tu@correo.com")
+                            if st.button("Enviar código de recuperación", key="btn_send_rst", use_container_width=True):
+                                if "@" not in rst_email:
+                                    _show_auth_alert("Ingresa un correo válido.", "error")
+                                else:
+                                    ok_code, res_code = create_password_reset_code(rst_email)
+                                    if not ok_code:
+                                        _show_auth_alert(res_code, "error")
+                                    else:
+                                        sent_ok, sent_msg = send_reset_email(rst_email.strip().lower(), res_code)
+                                        _show_auth_alert(sent_msg, "success" if sent_ok else "info")
+                            rst_code = st.text_input("Código de 6 dígitos recibido", key="rst_code", placeholder="123456")
+                            rst_new_pw = st.text_input("Nueva contraseña", type="password", key="rst_new_pw", placeholder="Mínimo 8 caracteres")
+                            if st.button("Cambiar contraseña", key="btn_apply_rst", type="primary", use_container_width=True):
+                                if len(rst_new_pw) < 8:
+                                    _show_auth_alert("La nueva contraseña debe tener al menos 8 caracteres.", "error")
+                                else:
+                                    ok_r, msg_r = reset_password_with_code(rst_email, rst_code, rst_new_pw)
+                                    _show_auth_alert(msg_r, "success" if ok_r else "error")
+
+                        if st.button("¿No tienes cuenta? Crear cuenta", key="go_to_reg_btm", use_container_width=True):
+                            st.session_state["landing_tab"] = "register"
+                            st.rerun()
+
+                    st.markdown('<div style="text-align:center;color:#64748B;font-size:0.72rem;letter-spacing:1.2px;font-weight:700;margin:0.9rem 0 0.45rem 0;">O CONTINÚA CON</div>', unsafe_allow_html=True)
+                    base_url = _get_secret("APP_BASE_URL")
+                    g_id = _get_secret("GOOGLE_CLIENT_ID")
+                    f_id = _get_secret("FACEBOOK_APP_ID")
+                    x_id = _get_secret("X_CLIENT_ID")
+                    svg_google = '<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.3-1 2.4-2.1 3.1l3.3 2.6c1.9-1.8 2.5-4.4 2.5-8z"/><path fill="#FBBC05" d="M6.1 14.3c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L2.8 7.1C2.1 8.6 1.7 10.2 1.7 12s.4 3.4 1.1 4.9l3.3-2.6z"/><path fill="#34A853" d="M12 21.5c2.6 0 4.8-.9 6.4-2.3l-3.3-2.6c-.9.6-2 .9-3.1.9-2.4 0-4.4-1.6-5.1-3.8l-3.3 2.6c1.6 3.1 4.8 5.2 8.4 5.2z"/></svg>'
+                    svg_fb = '<svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1877F2"/><path fill="#FFFFFF" d="M13.4 19v-6.4h2.1l.3-2.5h-2.4V8.5c0-.7.2-1.2 1.2-1.2h1.3V5.1c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.1-3.2 3.3v1.8H8.7v2.5h2.1V19h2.6z"/></svg>'
+                    svg_x = '<svg width="17" height="17" viewBox="0 0 24 24"><path fill="#FFFFFF" d="M18.2 2H21l-6.6 7.5L22 22h-6l-4.7-6.2L5.9 22H3.1l7-8L2 2h6.1l4.2 5.6L18.2 2zm-1.1 18h1.7L7.1 3.9H5.3L17.1 20z"/></svg>'
+                    g_href = ("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"client_id": g_id, "redirect_uri": base_url, "response_type": "code", "scope": "openid email profile", "state": "google"})) if (g_id and base_url) else "?oauth_missing=Google"
+                    f_href = ("https://www.facebook.com/v19.0/dialog/oauth?" + urlencode({"client_id": f_id, "redirect_uri": base_url, "scope": "email,public_profile", "state": "facebook"})) if (f_id and base_url) else "?oauth_missing=Facebook"
+                    x_href = ("https://twitter.com/i/oauth2/authorize?" + urlencode({"response_type": "code", "client_id": x_id, "redirect_uri": base_url, "scope": "tweet.read users.read", "state": "x", "code_challenge": "atlas_pkce_verifier", "code_challenge_method": "plain"})) if (x_id and base_url) else "?oauth_missing=X"
+                    st.markdown(
+                        f'<div class="social-grid"><a class="social-link-btn" href="{g_href}" target="_self">{svg_google}<span>Google</span></a><a class="social-link-btn" href="{f_href}" target="_self">{svg_fb}<span>Facebook</span></a><a class="social-link-btn" href="{x_href}" target="_self">{svg_x}<span>X</span></a></div>'
+                        f'<div style="text-align:center;color:#64748B;font-size:0.75rem;margin-top:0.9rem;">🟢 {online_cnt} conectados · {total_cnt} registrados</div>',
+                        unsafe_allow_html=True,
+                    )
+                    missing_prov = st.query_params.get("oauth_missing")
+                    if missing_prov:
+                        _show_auth_alert(f"Para iniciar con {missing_prov} directo, agrega sus credenciales OAuth y APP_BASE_URL en Streamlit Secrets.", "info")
 
         # --- GALERÍA DE CAPTURAS REALES (VISIBLE EN INICIO Y EN CAPTURAS) ---
         if cur_lt in {"inicio", "capturas"}:
