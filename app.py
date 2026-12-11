@@ -689,10 +689,17 @@ def _clean_speech_text(raw: str) -> str:
     return " ".join(t.split())
 
 
-def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool = True):
+def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool = True, show_orb: bool = True):
     """Visualizador orbital 3D de partículas idéntico al estilo Obsidian LARP: esfera 3D de puntos, órbitas con satélites luminosos, picos radiales reactivos a la voz y subtítulo centrado."""
     import json as _json
     b64 = base64.b64encode(audio_bytes).decode("ascii")
+    if not show_orb:
+        auto_attr = "autoplay" if autoplay else ""
+        components.html(
+            f'<audio id="atlas_hero_audio" {auto_attr} controls style="width:100%;height:34px;margin-top:6px;border-radius:10px;opacity:0.88;"><source src="data:audio/mp3;base64,{b64}" type="audio/mpeg"></audio>',
+            height=48,
+        )
+        return
     uid = f"orb_{abs(hash(b64[:48] + spoken_text[:24]))}"
     auto_attr = "autoplay" if autoplay else ""
     safe_words = _json.dumps(spoken_text.split() if spoken_text else ["ATLAS", "hablando..."])
@@ -986,7 +993,7 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
     components.html(html_orb, height=312)
 
 
-def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
+def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb: bool = True):
     """Genera audio natural y fluido en español y lo muestra con el orbe luminoso + subtítulos en vivo."""
     if autoplay and not force:
         if st.session_state.get("_audio_emitted_this_run", False):
@@ -1852,11 +1859,35 @@ if st.session_state["user"] is None:
                         o:0.15+Math.random()*0.4, tw:Math.random()*6.28
                       }));
                       let ph = 0;
+                      function isAtlasSpeaking(){
+                        try {
+                          const docs = [document, window.parent.document];
+                          for (const d of docs) {
+                            const iframes = d.querySelectorAll("iframe");
+                            for (const f of iframes) {
+                              try {
+                                const auds = f.contentDocument.querySelectorAll("audio");
+                                for (const a of auds) {
+                                  if (!a.paused && !a.ended && a.currentTime > 0) return true;
+                                }
+                              } catch(e) {}
+                            }
+                            const auds = d.querySelectorAll("audio");
+                            for (const a of auds) {
+                              if (!a.paused && !a.ended && a.currentTime > 0) return true;
+                            }
+                          }
+                        } catch(e) {}
+                        return false;
+                      }
+                      let talkAmp = 0;
                       function loop(){
                         requestAnimationFrame(loop);
                         const w=cv.width, h=cv.height, cx=w/2, cy=h/2;
                         ctx.clearRect(0,0,w,h);
-                        ph += 0.020;
+                        const speaking = isAtlasSpeaking();
+                        talkAmp += ((speaking ? 1.0 : 0.0) - talkAmp) * 0.14;
+                        ph += 0.020 + talkAmp * 0.045;
                         for(const s of stars){
                           const tw = 0.65 + 0.35*Math.sin(ph*1.5+s.tw);
                           ctx.fillStyle=`rgba(226,232,240,${(s.o*tw).toFixed(2)})`;
@@ -1888,22 +1919,22 @@ if st.session_state["user"] is None:
                           ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.arc(sx,sy,sat.sz,0,Math.PI*2); ctx.fill();
                         }
 
-                        const bars=84, eqR=110;
+                        const bars=84, eqR=110 + talkAmp*4*Math.sin(ph*4.5);
                         for(let i=0;i<bars;i++){
                           const ang=(i/bars)*Math.PI*2 - Math.PI/2;
-                          const bv=0.18 + 0.36*Math.abs(Math.sin(ph*2.3+i*0.35));
-                          const spk=5 + bv*22;
+                          const bv=0.18 + (0.36 + talkAmp*0.58)*Math.abs(Math.sin(ph*(2.3+talkAmp*2.8)+i*0.35));
+                          const spk=5 + bv*(22 + talkAmp*26);
                           const x1=cx+Math.cos(ang)*eqR, y1=cy+Math.sin(ang)*eqR;
                           const x2=cx+Math.cos(ang)*(eqR+spk), y2=cy+Math.sin(ang)*(eqR+spk);
-                          ctx.strokeStyle=`rgba(255,255,255,${(0.28+bv*0.52).toFixed(2)})`;
-                          ctx.lineWidth=1.7; ctx.lineCap="round";
+                          ctx.strokeStyle=talkAmp > 0.15 ? `rgba(56,189,248,${(0.40+bv*0.58).toFixed(2)})` : `rgba(255,255,255,${(0.28+bv*0.52).toFixed(2)})`;
+                          ctx.lineWidth=1.7 + talkAmp*1.1; ctx.lineCap="round";
                           ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
                           if(bv>0.32){
-                            ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.arc(x2,y2,1.8,0,Math.PI*2); ctx.fill();
+                            ctx.fillStyle=talkAmp > 0.15 ? "#10E88A" : "#FFFFFF"; ctx.beginPath(); ctx.arc(x2,y2,1.8+talkAmp*0.8,0,Math.PI*2); ctx.fill();
                           }
                         }
 
-                        const sr=76, ry=ph*0.75, rx=Math.sin(ph*0.4)*0.32;
+                        const sr=76 + talkAmp*5*Math.sin(ph*3.8), ry=ph*0.75, rx=Math.sin(ph*0.4)*0.32;
                         const cy2=Math.cos(ry), sy2=Math.sin(ry), cx2=Math.cos(rx), sx2=Math.sin(rx);
                         for(const p of pts){
                           const x1=p.x*cy2 - p.z*sy2, z1=p.x*sy2 + p.z*cy2;
@@ -2012,15 +2043,7 @@ if st.session_state["user"] is None:
 
                 st.markdown("</div>", unsafe_allow_html=True)
 
-                cta1, cta2, _ = st.columns([1.05, 1.05, 0.7])
-                with cta1:
-                    if st.button("Entrar a ATLAS →", key="eq_cta_login", type="primary", use_container_width=True):
-                        st.session_state["landing_tab"] = "login"
-                        st.rerun()
-                with cta2:
-                    if st.button("Ver capturas →", key="eq_cta_caps", use_container_width=True):
-                        st.session_state["landing_tab"] = "inicio"
-                        st.rerun()
+
 
             pending_hero_q = st.session_state.pop("_pending_hero_q", None)
             pending_has_file = st.session_state.pop("_pending_hero_has_file", False)
@@ -2065,14 +2088,14 @@ if st.session_state["user"] is None:
                 st.markdown(last_assistant)
 
                 if speak_now_txt and st.session_state.get("voice_auto", True):
-                    speak_atlas(speak_now_txt, autoplay=True, force=True)
+                    speak_atlas(speak_now_txt, autoplay=True, force=True, show_orb=False)
                 elif announced_vg and st.session_state.get("voice_auto", True):
                     msg_vg = (
                         "Voz de hombre activada. ATLAS aquí, listo para ayudarte."
                         if announced_vg == "Hombre"
                         else "Voz de mujer activada. ATLAS aquí, lista para ayudarte."
                     )
-                    speak_atlas(msg_vg, autoplay=True, force=True)
+                    speak_atlas(msg_vg, autoplay=True, force=True, show_orb=False)
                 elif not st.session_state.get("_atlas_greeted", False):
                     st.session_state["_atlas_greeted"] = True
                     if st.session_state.get("voice_auto", True):
@@ -2080,6 +2103,7 @@ if st.session_state["user"] is None:
                             "¡ATLAS aquí! Ya estoy lista para conversar contigo sobre mecánica, física, educación, libros del mundo o mercados en dólares. ¿En qué te ayudo?",
                             autoplay=True,
                             force=True,
+                            show_orb=False,
                         )
 
                 if len(st.session_state.get("public_chat_history", [])) > 2:
@@ -2559,47 +2583,6 @@ if st.session_state["user"] is None:
             )
 
         # --- GALERÍA DE CAPTURAS REALES (VISIBLE EN INICIO Y EN CAPTURAS) ---
-        if cur_lt in {"inicio", "capturas"}:
-            @st.cache_data(ttl=3600, show_spinner=False)
-            def _load_landing_cards() -> str:
-                assets_dir = Path(__file__).parent / "assets"
-                real_shots = [
-                    (assets_dir / "real_spot.jpg", "⚡ Mercado Spot y Velas Japonesas", "Análisis en vivo de criptos, forex y acciones con indicadores y medidor de confianza."),
-                    (assets_dir / "real_futuros.jpg", "📈 Futuros Institucionales", "Detección de régimen de mercado, soporte/techo y torneo de estrategias."),
-                    (assets_dir / "real_otc.jpg", "🎯 Escáner OTC Multi-Bróker", "Temporalidades de 1min a 1hr con confluencia técnica y diagnóstico por voz."),
-                    (assets_dir / "real_scripts.jpg", "📜 Scripts Lua y Pine Script", "Estrategias medidas con efectividad real listas para copiar en IQ Option y TradingView."),
-                ]
-                out = []
-                for idx_s, (img_p, tit_s, desc_s) in enumerate(real_shots):
-                    if img_p.exists():
-                        b64_img = base64.b64encode(img_p.read_bytes()).decode("utf-8")
-                        delay = f"{idx_s * 0.45:.2f}s"
-                        out.append(
-                            f'<div class="shot-card" style="animation-delay:{delay};">'
-                            f'<img src="data:image/jpeg;base64,{b64_img}" alt="{tit_s}"/>'
-                            f'<div class="shot-title">{tit_s}</div>'
-                            f'<div class="shot-desc">{desc_s}</div>'
-                            f'</div>'
-                        )
-                return "".join(out)
-            cards_html = [_load_landing_cards()]
-            st.markdown(
-                f"""
-<div style="margin-top:2.8rem;padding-top:1.8rem;border-top:1px solid rgba(255,255,255,0.12);">
-<div style="text-align:center;font-size:1.45rem;font-weight:900;color:#FFFFFF;">✨ Así luce ATLAS por dentro</div>
-<div style="text-align:center;font-size:0.86rem;color:#9CA3AF;margin-top:0.2rem;">Capturas reales de la plataforma</div>
-<div class="shots-grid">{''.join(cards_html)}</div>
-<div class="about-dark">
-<div style="font-size:1.05rem;font-weight:800;color:#10E88A;">🌐 ¿Qué es ATLAS y quién la creó?</div>
-<div style="font-size:0.86rem;color:#D1D5DB;margin-top:0.35rem;line-height:1.55;">
-<strong>ATLAS</strong> es una inteligencia artificial autónoma creada por <strong>Rojas Corporation</strong> (2026). Combina investigación web profunda multi-fuente en tiempo real, análisis de documentos e imágenes, voz neural en español y escáner cuantitativo para Spot, Futuros y OTC.
-</div>
-</div>
-</div>
-""",
-                unsafe_allow_html=True,
-            )
-
         st.markdown(
             '<div style="text-align:center;color:#6B7280;font-size:0.84rem;font-weight:500;margin-top:2.4rem;">Copyright © Rojas Corporation 2026</div>',
             unsafe_allow_html=True,
