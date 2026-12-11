@@ -271,6 +271,7 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
             "pair": pair_label,
             "has_trade": False,
             "signal": "ESPERAR",
+            "confidence": 20,
             "markdown": (
                 f"### 🔎 Escáner Visual OTC Detallado\n"
                 f"- **🪙 Moneda / Activo:** `{pair_label}`\n"
@@ -483,8 +484,10 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
     else:
         has_trade = False
         signal = "ESPERAR"
-        conf = max(0, min(74, max(call_score, put_score)))
-        verdict_line = f"⛔ **NO OPERAR — ESPERAR CONFIRMACIÓN** · Confluencia actual **{conf}%** (mínimo 75%)"
+        # Si no hay entrada clara, mantener porcentaje honesto y bajo (<= 46%)
+        raw_best = max(call_score, put_score)
+        conf = max(18, min(46, int(raw_best * 0.58)))
+        verdict_line = f"⛔ **NO OPERAR — ESPERAR CONFIRMACIÓN** · Confluencia real **{conf}%** (mínimo 75%)"
         reason_wait = exhaustion_warn or trap_warn or (
             "Mercado en rango sucio / dojis cruzados sin ventaja estadística."
             if doji_chop
@@ -527,6 +530,7 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
         "pair": pair_label,
         "has_trade": has_trade,
         "signal": signal,
+        "confidence": int(conf),
         "markdown": markdown,
         "spoken": spoken_core,
     }
@@ -586,7 +590,10 @@ def analyze_otc_image(
         conf_val = min(96, max(10, int(m_conf.group(1)))) if m_conf else 68
         op_out = _extract("OPERACION", "NO HAY OPERACIÓN (ESPERAR)")
         if "HAY OPERACIÓN" in op_out.upper() and "NO HAY OPERACIÓN" not in op_out.upper() and conf_val < 75:
+            conf_val = max(18, min(46, int(conf_val * 0.6)))
             op_out = f"NO HAY OPERACIÓN (ESPERAR — Confluencia {conf_val}% < 75%)"
+        elif "NO HAY OPERACIÓN" in op_out.upper() or "ESPERAR" in op_out.upper():
+            conf_val = max(18, min(46, conf_val if conf_val <= 46 else int(conf_val * 0.55)))
         entry_out = _extract("ENTRADA", raw[:260])
         detail_out = _extract("DETALLE", raw)
         spoken_out = _extract("VOZ", f"En {pair_out}: {op_out}. {entry_out[:180]}")
@@ -607,6 +614,7 @@ def analyze_otc_image(
             "pair": pair_out,
             "has_trade": has_trade,
             "signal": signal,
+            "confidence": int(conf_val),
             "markdown": markdown,
             "spoken": spoken_out,
         }
