@@ -22,7 +22,19 @@ import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image
 
-from core.atlas_brain import _fmt_p, institutional_trade_brain
+try:
+    from core.atlas_brain import _fmt_p, institutional_trade_brain
+except ImportError:
+    from core.atlas_brain import institutional_trade_brain
+
+    def _fmt_p(val: float) -> str:
+        if val >= 1000:
+            return f"${val:,.2f}"
+        if val >= 1:
+            return f"${val:,.4f}".rstrip("0").rstrip(".")
+        if val >= 0.001:
+            return f"${val:.5f}".rstrip("0").rstrip(".")
+        return f"${val:.8f}".rstrip("0").rstrip(".")
 from core.atlas_mind import ask_atlas_mind
 from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
 from core.memory import add_memory, get_global_memories, get_global_stats, get_memories, get_memory_context_text, init_memory_db, update_memory_outcome
