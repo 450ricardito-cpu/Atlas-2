@@ -566,61 +566,50 @@ def _reconstruct_openalex_abstract(inv: dict[str, list[int]] | None) -> str:
     return " ".join(w for _, w in pos_words)[:1400]
 
 
-def _search_openlibrary_books(query: str, max_results: int = 4) -> list[dict[str, str]]:
-    """Busca en Open Library (30+ millones de libros del mundo)."""
+_FICTION_BOOK_RE = re.compile(
+    r"\b(fiction|ficci[óo]n|novel|novela|cuento|cuentos|story|stories|romance|fantasy|fantas[íi]a|poetry|poes[íi]a|juvenile|comics|manga)\b",
+    re.I,
+)
+
+
+def _search_openlibrary_books(query: str, max_results: int = 5) -> list[dict[str, str]]:
+    """Busca libros técnicos, enciclopédicos y educativos en Open Library (excluye novelas y cuentos)."""
     q = urllib.parse.quote_plus(query)
-    url = f"https://openlibrary.org/search.json?q={q}&limit={max_results}"
+    url = f"https://openlibrary.org/search.json?q={q}&limit={max_results + 4}"
     items: list[dict[str, str]] = []
     try:
         data = json.loads(_http_get(url, timeout=6))
         for doc in data.get("docs") or []:
             title = (doc.get("title") or "").strip()
+            subjects_list = doc.get("subject") or []
+            subjects = ", ".join(subjects_list[:6])
+            if _FICTION_BOOK_RE.search(subjects) or _FICTION_BOOK_RE.search(title):
+                continue
             authors = ", ".join((doc.get("author_name") or [])[:2])
             first_sent = doc.get("first_sentence")
             if isinstance(first_sent, list):
                 first_sent = " ".join(str(x) for x in first_sent)
-            subjects = ", ".join((doc.get("subject") or [])[:6])
             key = (doc.get("key") or "").strip()
             link = f"https://openlibrary.org{key}" if key else "https://openlibrary.org"
             parts = []
             if first_sent:
                 parts.append(str(first_sent).strip())
             if subjects:
-                parts.append(f"Temas tratados en el libro: {subjects}.")
+                parts.append(f"Temas del libro: {subjects}.")
             if authors:
                 parts.append(f"Autor: {authors}.")
             content = " ".join(parts).strip()
             if title and len(content) > 25:
-                items.append({"title": f"{title} (Open Library)", "url": link, "content": content[:1400]})
-    except Exception:
-        pass
-    return items
-
-
-def _search_gutenberg_books(query: str, max_results: int = 3) -> list[dict[str, str]]:
-    """Busca en Project Gutenberg / Gutendex (70,000+ libros clásicos y científicos)."""
-    q = urllib.parse.quote_plus(query)
-    url = f"https://gutendex.com/books/?search={q}"
-    items: list[dict[str, str]] = []
-    try:
-        data = json.loads(_http_get(url, timeout=6))
-        for b in (data.get("results") or [])[:max_results]:
-            title = (b.get("title") or "").strip()
-            authors = ", ".join((a.get("name") or "") for a in (b.get("authors") or [])[:2])
-            summaries = " ".join(b.get("summaries") or []).strip()
-            subjects = ", ".join((b.get("subjects") or [])[:5])
-            bid = b.get("id")
-            link = f"https://www.gutenberg.org/ebooks/{bid}" if bid else "https://www.gutenberg.org"
-            content = summaries or (f"Libro clásico de {authors}. Temas: {subjects}." if subjects else "")
-            if title and len(content) > 30:
-                items.append({"title": f"{title} (Gutenberg)", "url": link, "content": content[:1400]})
+                items.append({"title": f"{title} (Libro Técnico / Enciclopedia)", "url": link, "content": content[:1400]})
+            if len(items) >= max_results:
+                break
     except Exception:
         pass
     return items
 
 
 def _search_openalex_books(query: str, max_results: int = 4) -> list[dict[str, str]]:
-    """Busca en OpenAlex (250M+ libros, textos académicos y publicaciones científicas del mundo)."""
+    """Busca en OpenAlex (textos académicos, libros de ingeniería, física, mecánica y educación)."""
     q = urllib.parse.quote_plus(query)
     url = f"https://api.openalex.org/works?search={q}&per-page={max_results}"
     items: list[dict[str, str]] = []
@@ -638,14 +627,13 @@ def _search_openalex_books(query: str, max_results: int = 4) -> list[dict[str, s
 
 
 def search_world_books(query: str, max_per_source: int = 4) -> list[dict[str, str]]:
-    """Consulta en paralelo las bibliotecas de libros más grandes del mundo (Google Books, Open Library, Gutenberg y OpenAlex)."""
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    """Consulta libros de texto, manuales, enciclopedias y publicaciones académicas (Google Books + Open Library + OpenAlex, sin cuentos)."""
+    with ThreadPoolExecutor(max_workers=4) as pool:
         f_gb_es = pool.submit(_search_google_books, query, max_per_source, "es")
         f_gb_all = pool.submit(_search_google_books, query, 3, "")
         f_ol = pool.submit(_search_openlibrary_books, query, max_per_source)
-        f_gut = pool.submit(_search_gutenberg_books, query, 2)
-        f_oa = pool.submit(_search_openalex_books, query, 3)
-        res = f_gb_es.result() + f_gb_all.result() + f_ol.result() + f_gut.result() + f_oa.result()
+        f_oa = pool.submit(_search_openalex_books, query, 4)
+        res = f_gb_es.result() + f_gb_all.result() + f_ol.result() + f_oa.result()
     seen: set[str] = set()
     unique: list[dict[str, str]] = []
     for item in res:
@@ -717,6 +705,9 @@ def _search_google_books(query: str, max_results: int = 4, lang_restrict: str = 
             info = vol.get("volumeInfo") or {}
             s_info = vol.get("searchInfo") or {}
             title = (info.get("title") or "").strip()
+            cats = " ".join(info.get("categories") or [])
+            if _FICTION_BOOK_RE.search(cats):
+                continue
             authors = ", ".join((info.get("authors") or [])[:2])
             desc = (info.get("description") or s_info.get("textSnippet") or "").strip()
             desc = re.sub(r"<[^>]+>", "", html.unescape(desc)).strip()

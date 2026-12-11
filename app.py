@@ -642,7 +642,7 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
 
 
 ELEVENLABS_VOICE_FEMALE = "ByzPpv6d6pT90CCpgb7k"
-ELEVENLABS_VOICE_MALE = "x5jKBpAQmZ4pPWHh3xl6"
+ELEVENLABS_VOICE_MALE = "5IVIDaJ9euE4sYMwKwGA"
 ELEVENLABS_VOICE_ID = ELEVENLABS_VOICE_FEMALE
 
 
@@ -1636,6 +1636,12 @@ if st.session_state["user"] is None:
                 .st-key-hero_send_btn button * {
                     color: #070A0F !important;
                 }
+                .st-key-gemini_prompt_box [data-testid="stCheckbox"] label p {
+                    color: #E2E8F0 !important;
+                    font-size: 0.80rem !important;
+                    font-weight: 600 !important;
+                    white-space: nowrap !important;
+                }
                 .prompt-chip {
                     display:inline-flex;align-items:center;gap:6px;
                     background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);
@@ -1797,10 +1803,15 @@ if st.session_state["user"] is None:
                         unsafe_allow_html=True,
                     )
                 with b_vox:
-                    cur_vg = st.session_state.get("voice_gender", "Mujer")
-                    vox_lbl = "👩 Mujer" if cur_vg == "Mujer" else "👨 Hombre"
-                    if st.button(vox_lbl, key="hero_vox_gender_btn", help="Cambiar entre voz de mujer y voz de hombre", use_container_width=True):
-                        new_vg = "Hombre" if cur_vg == "Mujer" else "Mujer"
+                    prev_vg = st.session_state.get("voice_gender", "Mujer")
+                    is_male_sw = st.toggle(
+                        "👨 Hombre" if prev_vg == "Hombre" else "👩 Mujer",
+                        value=(prev_vg == "Hombre"),
+                        key="hero_vox_switch",
+                        help="Switch de voz: Apagado = Mujer · Encendido = Hombre",
+                    )
+                    new_vg = "Hombre" if is_male_sw else "Mujer"
+                    if new_vg != prev_vg:
                         st.session_state["voice_gender"] = new_vg
                         st.session_state["_announce_voice_change"] = new_vg
                         st.rerun()
