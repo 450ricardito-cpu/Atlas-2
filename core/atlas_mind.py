@@ -518,7 +518,67 @@ def _match_universal_knowledge(query_low: str) -> str:
             "La inteligencia artificial moderna se basa en redes neuronales entrenadas con enormes volúmenes de texto, imágenes y datos para reconocer patrones, razonar sobre contexto y generar respuestas útiles. "
             "Combinada con búsqueda en vivo en fuentes como Wikipedia y datos de mercado, permite responder con precisión y sin inventar cifras."
         )
+
+    # Fluidos, Presión y Óptica (Física)
+    if any(k in query_low for k in ["presión", "presion", "arquímedes", "arquimedes", "pascal", "bernoulli", "fluido", "óptica", "optica", "refracción", "refraccion", "sonido", "onda"]):
+        blocks.append(
+            "En física de fluidos y ondas: la presión es fuerza dividida entre área (P = F / A). El principio de Pascal explica cómo funcionan los frenos y prensas hidráulicas al transmitir presión por igual en un fluido; "
+            "el principio de Arquímedes explica la flotación (el empuje equivale al peso del fluido desalojado); y Bernoulli relaciona mayor velocidad de un fluido con menor presión (base de la sustentación en alas de avión). "
+            "Las ondas transmiten energía sin transportar materia: el sonido es una onda mecánica que necesita un medio (aire/agua), mientras la luz es electromagnética y viaja incluso en el vacío."
+        )
+    # Anatomía, Salud y Psicología
+    if any(k in query_low for k in ["corazón", "corazon", "cerebro", "neurona", "sangre", "pulmón", "pulmon", "psicología", "psicologia", "memoria humana", "dopamina", "ansiedad", "sistema nervioso"]):
+        blocks.append(
+            "En biología humana y neurociencia: el sistema nervioso coordina el cuerpo mediante miles de millones de neuronas que se comunican por impulsos eléctricos y neurotransmisores como la dopamina y la serotonina. "
+            "El corazón bombea sangre oxigenada desde los pulmones hacia todo el organismo en dos circuitos (pulmonar y sistémico). "
+            "En psicología cognitiva, la memoria pasa de corto plazo (hipocampo) a largo plazo mediante consolidación durante el sueño y repetición activa."
+        )
+    # Historia, Filosofía y Geografía
+    if any(k in query_low for k in ["revolución industrial", "revolucion industrial", "segunda guerra", "primera guerra", "renacimiento", "filosofía", "filosofia", "sócrates", "socrates", "aristóteles", "aristoteles", "historia", "democracia"]):
+        blocks.append(
+            "En historia y pensamiento humano: la Revolución Industrial (siglo XVIII) transformó la economía agraria en producción mecanizada con la máquina de vapor, el ferrocarril y la electricidad. "
+            "En filosofía clásica, Sócrates impulsó el método de hacer preguntas críticas (mayéutica), Platón exploró la teoría de las ideas y Aristóteles sistematizó la lógica y la observación empírica, sentando las bases de la ciencia moderna."
+        )
+    # Ciberseguridad, Redes y Nube
+    if any(k in query_low for k in ["ciberseguridad", "encriptación", "encriptacion", "cifrado", "red ", "tcp", "ip ", "servidor", "nube", "cloud", "linux", "docker"]):
+        blocks.append(
+            "En informática y redes: los dispositivos se comunican mediante direcciones IP y protocolos como TCP/IP y HTTPS (que cifra los datos en tránsito con TLS para evitar espionaje). "
+            "La computación en la nube permite ejecutar aplicaciones y almacenar bases de datos en servidores remotos escalables sin depender de un solo equipo físico."
+        )
     return "\n\n".join(blocks)
+
+
+
+_NEWS_INTENT_RE = re.compile(
+    r"\b(noticias?|actualidad|hoy|ayer|última\s+hora|ultima\s+hora|reciente|qué\s+pasó|que\s+paso|tendencia\s+hoy|evento\s+de\s+hoy)\b",
+    re.I,
+)
+
+
+def _search_wiktionary(term: str, lang: str = "es") -> dict[str, str]:
+    """Obtiene definición directa de diccionario/enciclopedia desde Wiktionary."""
+    clean = re.sub(r"[^a-záéíóúüñ0-9\s-]", "", term.lower()).strip()
+    if not clean or len(clean.split()) > 3:
+        return {}
+    url = f"https://{lang}.wiktionary.org/api/rest_v1/page/definition/{urllib.parse.quote(clean)}"
+    try:
+        data = json.loads(_http_get(url, timeout=5))
+        entries = data.get(lang) or data.get("es") or []
+        defs: list[str] = []
+        for entry in entries[:2]:
+            for d in (entry.get("definitions") or [])[:2]:
+                raw_def = re.sub(r"<[^>]+>", "", html.unescape(d.get("definition") or "")).strip()
+                if len(raw_def) > 15:
+                    defs.append(raw_def)
+        if defs:
+            return {
+                "title": f"Definición de {clean} (Wikcionario)",
+                "url": f"https://{lang}.wiktionary.org/wiki/{urllib.parse.quote(clean)}",
+                "content": " ".join(defs[:2]),
+            }
+    except Exception:
+        pass
+    return {}
 
 
 def search_duckduckgo_instant(query: str) -> dict[str, str]:
@@ -724,19 +784,19 @@ def _search_google_news_rss(query: str, max_results: int = 3) -> list[dict[str, 
     return items
 
 
-def search_web_sources(query: str, max_pages: int = 6) -> list[dict[str, str]]:
-    """Motor multi-fuente conectado a Google (Google Web + Google Books + Google News) + Bing + DuckDuckGo."""
+def search_web_sources(query: str, max_pages: int = 6, include_news: bool = False) -> list[dict[str, str]]:
+    """Motor multi-fuente conectado a Google (Google Web + Google Books) + Bing + DuckDuckGo (sin noticias salvo que se pidan)."""
     with ThreadPoolExecutor(max_workers=5) as pool:
         f_gweb = pool.submit(_search_google_web, query, 5)
-        f_gbooks = pool.submit(_search_google_books, query, 2)
+        f_gbooks = pool.submit(_search_google_books, query, 3)
         f_bing = pool.submit(_search_bing_web, query, 4)
         f_ddg = pool.submit(_search_ddg_web, query, 4)
-        f_news = pool.submit(_search_google_news_rss, query, 3)
+        f_news = pool.submit(_search_google_news_rss, query, 3) if include_news else None
         gweb_hits = f_gweb.result()
         gbooks_hits = f_gbooks.result()
         bing_hits = f_bing.result()
         ddg_hits = f_ddg.result()
-        news_hits = f_news.result()
+        news_hits = f_news.result() if f_news else []
 
     candidates: list[tuple[str, str, str]] = []
     seen_urls: set[str] = set()
@@ -1101,15 +1161,21 @@ def ask_atlas_mind(
             effective_q.lower(),
         ).strip(" ?¿!¡")
         search_term = clean_q or effective_q
+        wants_news = bool(_NEWS_INTENT_RE.search(effective_q))
         pro_queries = _build_pro_subqueries(effective_q, search_term)
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            f_web_list = [pool.submit(search_web_sources, pq, 4) for pq in pro_queries[:2]]
+        wikt_hit: dict[str, str] = {}
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            f_web_list = [pool.submit(search_web_sources, pq, 5, wants_news) for pq in pro_queries[:2]]
             f_wiki = pool.submit(search_wikipedia_deep, search_term, "es", 3)
             f_ddg = pool.submit(search_duckduckgo_instant, search_term)
+            f_wikt = pool.submit(_search_wiktionary, search_term, "es")
             for fw in f_web_list:
                 web_hits.extend(fw.result())
             wiki_hits = f_wiki.result()
             ddg_hit = f_ddg.result()
+            wikt_hit = f_wikt.result()
+        if wikt_hit:
+            web_hits.insert(0, wikt_hit)
 
         if not wiki_hits:
             wiki_hits = search_wikipedia_deep(search_term, lang="en", limit=2)
@@ -1142,7 +1208,7 @@ def ask_atlas_mind(
                 "1. ESTILO HABLADO, FLUIDO Y DIRECTO: Responde de forma natural, clara y directa, como un experto conversando de tú a tú. Ve al grano desde la primera frase, sin saludos repetitivos ni listas robóticas innecesarias.\n"
                 "2. PRECIOS SIEMPRE EN DÓLARES: Cuando menciones precios de criptomonedas, acciones o activos, expresa siempre los montos en dólares (ej. '95,432 dólares' o '$95,432 USD'), nunca en pesos.\n"
                 "3. CERO ALUCINACIONES: Nunca inventes precios en vivo, fechas ni cifras que no estén verificadas. Si falta un dato en tiempo real, dilo con naturalidad.\n"
-                "4. DOMINIO UNIVERSAL: Respondes con el mismo nivel de maestría sobre mecánica automotriz e industrial, física, matemáticas, educación y pedagogía, medicina general, historia, programación, leyes, cocina, ciencia o trading y economía."
+                "4. DEFINICIÓN CLARA PRIMERO (SIN NOTICIAS SALVO QUE SE PIDAN): Cuando el usuario pregunte qué es algo o cómo funciona, empieza con una definición precisa, inteligente y profunda, explica su mecanismo con ejemplos claros y NUNCA metas titulares de noticias si no te pidieron noticias."
             )
 
             ctx_parts: list[str] = []
@@ -1227,18 +1293,25 @@ def ask_atlas_mind(
     if universal_kb:
         sections.append(universal_kb)
 
+    # Priorizar definición clara primero (Wikipedia intro / Wikcionario / DDG) y luego profundización RAG
+    def_parts: list[str] = []
+    if wiki_hits:
+        intro_wiki = _clean_summary_sentences(wiki_hits[0]["content"], max_sentences=3, max_chars=650)
+        if intro_wiki:
+            def_parts.append(intro_wiki)
+    elif ddg_hit and ddg_hit.get("text"):
+        def_parts.append(ddg_hit["text"])
+
     if rag_chunks:
-        rag_paras: list[str] = []
         for rc in rag_chunks[:4]:
             txt = rc["text"].strip()
-            if txt and txt[:45].lower() not in " ".join(rag_paras).lower():
-                rag_paras.append(txt)
-        if rag_paras:
-            sections.append("\n\n".join(rag_paras[:3]))
-    elif wiki_hits:
-        clean_wiki = _clean_summary_sentences(wiki_hits[0]["content"], max_sentences=4, max_chars=820)
-        if clean_wiki:
-            sections.append(clean_wiki)
+            if txt and txt[:45].lower() not in " ".join(def_parts + sections).lower():
+                def_parts.append(txt)
+            if len(def_parts) >= 3:
+                break
+
+    if def_parts:
+        sections.append("\n\n".join(def_parts[:3]))
     elif ddg_hit and ddg_hit.get("text") and not wiki_hits:
         sections.append(ddg_hit["text"])
 
