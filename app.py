@@ -1590,33 +1590,73 @@ if st.session_state["user"] is None:
                     display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 1.5rem;
                     font-size: 0.84rem; color: #94A3B8;
                 }
-                .ag-greeting {
-                    display:flex;align-items:center;gap:12px;margin:0.4rem 0 0.9rem 0.2rem;
-                    font-family:'Inter',-apple-system,sans-serif;
+                @keyframes agAuroraPulse {
+                    0%, 100% { opacity: 0.68; transform: translateY(0px) scale(1); }
+                    50% { opacity: 1.0; transform: translateY(-4px) scale(1.03); }
                 }
-                .ag-greeting-logo {
-                    width:28px;height:28px;border-radius:9px;
-                    background:linear-gradient(135deg,#38BDF8 0%,#6366F1 55%,#D9FF00 100%);
-                    display:inline-flex;align-items:center;justify-content:center;
-                    font-weight:900;font-size:15px;color:#050507;
-                    box-shadow:0 0 20px rgba(56,189,248,0.45);
+                @keyframes agTextReveal {
+                    0% { opacity: 0; filter: blur(8px); transform: translateY(6px); }
+                    100% { opacity: 1; filter: blur(0px); transform: translateY(0px); }
+                }
+                @keyframes agCometFly {
+                    0% { transform: translate(-20%, 15px) scale(0.8); opacity: 0; }
+                    20% { opacity: 0.95; }
+                    80% { opacity: 0.85; }
+                    100% { transform: translate(115%, -18px) scale(1.1); opacity: 0; }
+                }
+                .ag-stage {
+                    position: relative;
+                    padding: 1.15rem 1.05rem 1.35rem 1.05rem;
+                    border-radius: 26px;
+                    background: radial-gradient(120% 85% at 35% 110%, rgba(37, 99, 235, 0.48) 0%, rgba(14, 165, 233, 0.16) 38%, rgba(5, 7, 13, 0.96) 76%);
+                    overflow: hidden;
+                    border: 1px solid rgba(56, 189, 248, 0.16);
+                }
+                .ag-stage::before {
+                    content: "";
+                    position: absolute;
+                    left: -10%; right: -10%; bottom: -45px; height: 130px;
+                    background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.62) 0%, rgba(37, 99, 235, 0.22) 48%, transparent 75%);
+                    filter: blur(22px);
+                    pointer-events: none;
+                    animation: agAuroraPulse 4.6s ease-in-out infinite;
+                }
+                .ag-comet {
+                    position: absolute;
+                    top: 32%; left: 0; width: 120px; height: 2px;
+                    background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.95), #FFFFFF);
+                    box-shadow: 0 0 14px rgba(56, 189, 248, 0.95), 0 0 28px rgba(59, 130, 246, 0.7);
+                    border-radius: 999px;
+                    pointer-events: none;
+                    animation: agCometFly 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+                    z-index: 2;
+                }
+                .ag-greeting {
+                    position: relative; z-index: 3;
+                    display:flex;align-items:center;justify-content:center;gap:12px;
+                    margin:0.15rem 0 1.05rem 0;
+                    animation: agTextReveal 0.85s ease-out both;
+                }
+                .ag-greeting-mark {
+                    width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;
+                    filter: drop-shadow(0 0 12px rgba(56,189,248,0.65));
                 }
                 .ag-greeting-txt {
-                    font-size:clamp(1.65rem,2.6vw,2.25rem);font-weight:500;
-                    letter-spacing:-0.03em;color:#F8FAFC;line-height:1.1;
-                }
-                .ag-model-pill {
-                    display:inline-flex;align-items:center;gap:5px;
-                    font-size:0.78rem;font-weight:600;color:#94A3B8;
-                    background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);
-                    border-radius:999px;padding:0.26rem 0.72rem;white-space:nowrap;
+                    font-family: 'Georgia', 'Times New Roman', serif;
+                    font-size:clamp(1.75rem, 2.7vw, 2.35rem);
+                    font-weight:400;
+                    letter-spacing:-0.02em;
+                    color:#F8FAFC;
+                    line-height:1.1;
+                    text-shadow: 0 0 26px rgba(56, 189, 248, 0.28);
                 }
                 .ag-side-reply {
-                    background:linear-gradient(160deg,rgba(15,19,29,0.94),rgba(9,11,17,0.96));
-                    border:1px solid rgba(56,189,248,0.22);
+                    background:linear-gradient(160deg,rgba(13,17,28,0.95),rgba(7,9,15,0.97));
+                    border:1px solid rgba(56,189,248,0.26);
                     border-radius:20px;padding:1rem 1.15rem;margin-top:0.55rem;
-                    box-shadow:0 18px 46px rgba(0,0,0,0.55), 0 0 28px rgba(37,99,235,0.10);
-                    color:#E2E8F0;font-size:0.90rem;line-height:1.52;
+                    box-shadow:0 18px 46px rgba(0,0,0,0.55), 0 0 28px rgba(37,99,235,0.12);
+                    color:#E2E8F0;font-size:0.90rem;line-height:1.55;
+                    animation: agTextReveal 0.65s ease-out both;
                 }
                 .ag-side-reply-hdr {
                     display:flex;justify-content:space-between;align-items:center;
@@ -1624,20 +1664,21 @@ if st.session_state["user"] is None:
                     color:#38BDF8;text-transform:uppercase;margin-bottom:0.45rem;
                 }
                 .st-key-gemini_prompt_box {
-                    background: linear-gradient(180deg, #10131C 0%, #0B0D13 100%) !important;
-                    backdrop-filter: blur(24px) !important;
-                    -webkit-backdrop-filter: blur(24px) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-                    border-radius: 22px !important;
-                    padding: 0.95rem 1.15rem 0.78rem 1.15rem !important;
+                    position: relative; z-index: 3;
+                    background: linear-gradient(180deg, rgba(16, 20, 30, 0.94) 0%, rgba(10, 12, 19, 0.96) 100%) !important;
+                    backdrop-filter: blur(26px) !important;
+                    -webkit-backdrop-filter: blur(26px) !important;
+                    border: 1px solid rgba(96, 165, 250, 0.24) !important;
+                    border-radius: 18px !important;
+                    padding: 0.95rem 1.1rem 0.72rem 1.1rem !important;
                     width: 100% !important;
                     margin: 0 !important;
-                    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72), 0 18px 50px rgba(37, 99, 235, 0.16) !important;
-                    transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
+                    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 38px rgba(37, 99, 235, 0.22) !important;
+                    transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
                 }
                 .st-key-gemini_prompt_box:focus-within {
-                    border-color: rgba(56, 189, 248, 0.62) !important;
-                    box-shadow: 0 28px 76px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.28), 0 18px 55px rgba(37, 99, 235, 0.24) !important;
+                    border-color: rgba(96, 165, 250, 0.72) !important;
+                    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.35), 0 0 46px rgba(37, 99, 235, 0.36) !important;
                 }
                 .st-key-gemini_prompt_box div[data-baseweb="input"],
                 .st-key-gemini_prompt_box div[data-baseweb="input"] > div,
@@ -1752,10 +1793,24 @@ if st.session_state["user"] is None:
             with hero_l:
                 st.markdown(
                     f"""
-                    <div class="ag-greeting">
-                      <span class="ag-greeting-logo">A</span>
-                      <span class="ag-greeting-txt">{greet_lbl}, ATLAS aquí</span>
-                    </div>
+                    <div class="ag-stage">
+                      <div class="ag-comet"></div>
+                      <div class="ag-greeting">
+                        <span class="ag-greeting-mark">
+                          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                            <defs>
+                              <linearGradient id="agLg" x1="0%" y1="100%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#3B82F6"/>
+                                <stop offset="45%" stop-color="#38BDF8"/>
+                                <stop offset="75%" stop-color="#F59E0B"/>
+                                <stop offset="100%" stop-color="#EF4444"/>
+                              </linearGradient>
+                            </defs>
+                            <path d="M4 19C7.5 19 9.5 5 12 5C14.5 5 16.5 19 20 19" stroke="url(#agLg)" stroke-width="3.2" stroke-linecap="round"/>
+                          </svg>
+                        </span>
+                        <span class="ag-greeting-txt">{greet_lbl},</span>
+                      </div>
                     """,
                     unsafe_allow_html=True,
                 )
@@ -1763,12 +1818,12 @@ if st.session_state["user"] is None:
                 with st.container(key="gemini_prompt_box"):
                     hero_q = st.text_input(
                         "Pregúntale a ATLAS",
-                        placeholder="Pregúntale lo que sea a ATLAS (trading, física, libros del mundo, código)...",
+                        placeholder="¿Por qué ATLAS es tan preciso hoy? Pregúntale lo que sea...",
                         key="hero_atlas_q",
                         label_visibility="collapsed",
                         on_change=_queue_hero_submit,
                     )
-                    b1, b2, b_vox, b3, b4, b_mod, b5 = st.columns([0.08, 0.22, 0.24, 0.08, 0.08, 0.19, 0.11], vertical_alignment="center")
+                    b1, b2, b_vox, b3, b4, b_mod, b5 = st.columns([0.08, 0.19, 0.24, 0.08, 0.08, 0.22, 0.11], vertical_alignment="center")
                     with b1:
                         with st.popover("＋", help="Adjuntar imagen o archivo"):
                             hero_file = st.file_uploader(
@@ -1779,7 +1834,7 @@ if st.session_state["user"] is None:
                     with b2:
                         if hero_file is not None:
                             st.markdown(
-                                f'<span class="prompt-chip">📎 {hero_file.name[:14]}</span>',
+                                f'<span class="prompt-chip">📎 {hero_file.name[:13]}</span>',
                                 unsafe_allow_html=True,
                             )
                     with b_vox:
@@ -1805,7 +1860,17 @@ if st.session_state["user"] is None:
                             _save_public_chat([])
                             st.rerun()
                     with b_mod:
-                        st.markdown('<span class="ag-model-pill">ATLAS Pro ▾</span>', unsafe_allow_html=True)
+                        cur_mode = st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon")
+                        with st.popover(f"{cur_mode} ▾", use_container_width=True):
+                            for m_opt, m_desc in [
+                                ("ATLAS 4 Carbon", "Máxima potencia cuantitativa"),
+                                ("ATLAS 4 Neon", "Rápido para agentes y mercado"),
+                                ("ATLAS 4 Hydrogen", "Equilibrado para libros y web"),
+                                ("ATLAS 3.8 Flash", "Respuestas instantáneas"),
+                            ]:
+                                if st.button(f"{'✓ ' if cur_mode == m_opt else ''}{m_opt} · {m_desc}", key=f"mode_sel_{m_opt}", use_container_width=True):
+                                    st.session_state["atlas_ai_mode"] = m_opt
+                                    st.rerun()
                     with b5:
                         hero_send = st.button("↑", key="hero_send_btn", type="primary", use_container_width=True)
 
@@ -1816,23 +1881,29 @@ if st.session_state["user"] is None:
                     st.rerun()
 
                 with st.container(key="ag_pills_row"):
-                    p1, p2, p3, p4 = st.columns(4, gap="small")
+                    p1, p2, p3, p4, p5 = st.columns(5, gap="small")
                     with p1:
-                        if st.button("＋ Spot / Futuros", key="ag_p_spot", use_container_width=True):
-                            st.session_state["_pending_hero_q"] = "Analiza Bitcoin y el mercado cripto hoy con zonas clave y gestión de riesgo"
+                        if st.button("</>", key="ag_p_code", help="Scripts Pine & Lua", use_container_width=True):
+                            st.session_state["_pending_hero_q"] = "Muéstrame la lógica del script Smart Money Barrida de Liquidez para IQ Option"
                             st.rerun()
                     with p2:
-                        if st.button("＋ Escáner OTC", key="ag_p_otc", use_container_width=True):
-                            st.session_state["_pending_hero_q"] = "Explícame cómo detectar una barrida de liquidez en OTC para entrar a 1 o 2 minutos"
+                        if st.button("✦ Spot", key="ag_p_spot", use_container_width=True):
+                            st.session_state["_pending_hero_q"] = "Analiza Bitcoin y el mercado cripto hoy con zonas clave y gestión de riesgo"
                             st.rerun()
                     with p3:
-                        if st.button("✎ Analizar", key="ag_p_write", use_container_width=True):
-                            st.session_state["_pending_hero_q"] = "Dame un plan profesional de gestión de riesgo para operar con interés compuesto"
+                        if st.button("✦ OTC", key="ag_p_otc", use_container_width=True):
+                            st.session_state["_pending_hero_q"] = "Explícame cómo detectar una barrida de liquidez en OTC para entrar a 1 o 2 minutos"
                             st.rerun()
                     with p4:
-                        if st.button("🌐 Libros / Web", key="ag_p_web", use_container_width=True):
+                        if st.button("✎ Plan", key="ag_p_write", use_container_width=True):
+                            st.session_state["_pending_hero_q"] = "Dame un plan profesional de gestión de riesgo para operar con interés compuesto"
+                            st.rerun()
+                    with p5:
+                        if st.button("🌐 Web", key="ag_p_web", use_container_width=True):
                             st.session_state["_pending_hero_q"] = "Busca en libros y fuentes reales qué es el efecto Doppler y cómo se calcula"
                             st.rerun()
+
+                st.markdown("</div>", unsafe_allow_html=True)
 
                 st.markdown(
                     """
@@ -3689,76 +3760,140 @@ elif active_tab == "OTC":
             <div style="background:linear-gradient(155deg,#0B0F1A,#111827);border:1px solid rgba(56,189,248,0.40);border-radius:18px;padding:14px;color:#F8FAFC;font-family:Inter,sans-serif;">
               <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
                 <button id="bk_start" onclick="startBrokerIntegration()" style="background:linear-gradient(135deg,#10E88A,#059669);color:#042F1E;border:none;border-radius:10px;padding:9px 16px;font-weight:800;cursor:pointer;">🤖 Conectar y Colocar ATLAS en Bróker</button>
-                <button id="bk_pip" onclick="openFloatingHud()" disabled style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;opacity:0.5;">🪟 Abrir Ventana Flotante sobre Bróker</button>
-                <button id="bk_stop" onclick="stopBrokerIntegration()" disabled style="background:#1E293B;color:#F87171;border:1px solid rgba(248,113,113,0.4);border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;opacity:0.5;">⏹️ Detener</button>
+                <button id="bk_pip" onclick="openFloatingHud()" style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;">🫧 Mostrar Burbuja Flotante de ATLAS</button>
+                <button id="bk_stop" onclick="stopBrokerIntegration()" style="background:#1E293B;color:#F87171;border:1px solid rgba(248,113,113,0.4);border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;">⏹️ Cerrar ATLAS del Bróker</button>
               </div>
-              <div id="bk_status" style="font-size:12.5px;color:#93C5FD;margin-bottom:8px;">Pulsa "Conectar y Colocar ATLAS en Bróker" y selecciona la pestaña de tu bróker. No tendrás que volver aquí para capturar.</div>
-              <div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:10px;align-items:center;">
+              <div id="bk_status" style="font-size:12.5px;color:#93C5FD;margin-bottom:8px;">Pulsa "Conectar y Colocar ATLAS en Bróker" y elige la pestaña de tu bróker. ATLAS abrirá su burbuja flotante y seguirá analizando hasta que tú la cierres.</div>
+              <div style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:10px;align-items:center;">
                 <video id="bk_vid" autoplay playsinline muted style="width:100%;max-height:220px;background:#020617;border-radius:10px;object-fit:contain;display:none;"></video>
-                <canvas id="bk_hud_cv" width="420" height="220" style="width:100%;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:#070B14;"></canvas>
+                <canvas id="bk_hud_cv" width="420" height="240" style="width:100%;border-radius:14px;border:1px solid rgba(56,189,248,0.28);background:#05070E;"></canvas>
               </div>
-              <video id="bk_pip_vid" autoplay playsinline muted style="position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;"></video>
               <canvas id="bk_cap_cv" style="display:none;"></canvas>
             </div>
             <script>
+            const P = window.parent;
             const INTERVAL_MS = {int(interval_sec) * 1000};
-            let bkStream = null, bkTimer = null, bkCountdown = {int(interval_sec)}, bkTick = null;
             const bkVid = document.getElementById("bk_vid");
             const bkCap = document.getElementById("bk_cap_cv");
             const bkHud = document.getElementById("bk_hud_cv");
-            const bkPipVid = document.getElementById("bk_pip_vid");
             const bkSt = document.getElementById("bk_status");
-            const btnStart = document.getElementById("bk_start");
-            const btnPip = document.getElementById("bk_pip");
-            const btnStop = document.getElementById("bk_stop");
 
-            function drawHud(secLeft) {{
-              const ctx = bkHud.getContext("2d");
-              const w = bkHud.width, h = bkHud.height;
-              ctx.fillStyle = "#070B14";
+            if (!P.__atlasBroker) {{
+              P.__atlasBroker = {{
+                running: false,
+                stream: null,
+                timer: null,
+                nextCapAt: 0,
+                pipVideo: null,
+                pipCanvas: null,
+                hud: {{ pair: "{hud_pair}", signal: "{hud_sig}", conf: {hud_conf} }},
+                pts: (() => {{
+                  const arr = [], ga = Math.PI * (3 - Math.sqrt(5));
+                  for (let i = 0; i < 140; i++) {{
+                    const y = 1 - (i / 139) * 2, r = Math.sqrt(Math.max(0, 1 - y * y)), th = ga * i;
+                    arr.push({{ x: Math.cos(th) * r, y: y, z: Math.sin(th) * r }});
+                  }}
+                  return arr;
+                }})()
+              }};
+            }}
+            const B = P.__atlasBroker;
+            B.hud = {{ pair: "{hud_pair}", signal: "{hud_sig}", conf: {hud_conf} }};
+
+            function renderSphereBubble(ctx, w, h, ph) {{
+              ctx.fillStyle = "#05070E";
               ctx.fillRect(0, 0, w, h);
-              ctx.strokeStyle = "rgba(56,189,248,0.45)";
-              ctx.lineWidth = 2;
-              ctx.strokeRect(4, 4, w-8, h-8);
 
+              const sig = (B.hud.signal || "ESPERAR").toUpperCase();
+              const sigColor = sig === "COMPRA" ? "#10E88A" : (sig === "VENTA" ? "#F87171" : "#38BDF8");
+              const cx = 92, cy = h / 2;
+              const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 86);
+              g.addColorStop(0, sig === "COMPRA" ? "rgba(16,232,138,0.28)" : (sig === "VENTA" ? "rgba(248,113,113,0.28)" : "rgba(56,189,248,0.26)"));
+              g.addColorStop(1, "rgba(5,7,14,0)");
+              ctx.fillStyle = g;
+              ctx.beginPath(); ctx.arc(cx, cy, 86, 0, Math.PI * 2); ctx.fill();
+
+              const bars = 44, eqR = 54;
+              for (let i = 0; i < bars; i++) {{
+                const ang = (i / bars) * Math.PI * 2 - Math.PI / 2;
+                const bv = 0.2 + 0.35 * Math.abs(Math.sin(ph * 2.2 + i * 0.4));
+                const spk = 4 + bv * 11;
+                ctx.strokeStyle = sigColor;
+                ctx.globalAlpha = 0.35 + bv * 0.55;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(ang) * eqR, cy + Math.sin(ang) * eqR);
+                ctx.lineTo(cx + Math.cos(ang) * (eqR + spk), cy + Math.sin(ang) * (eqR + spk));
+                ctx.stroke();
+              }}
+              ctx.globalAlpha = 1;
+
+              const sr = 38, ry = ph * 0.8, rx = Math.sin(ph * 0.45) * 0.3;
+              const cy2 = Math.cos(ry), sy2 = Math.sin(ry), cx2 = Math.cos(rx), sx2 = Math.sin(rx);
+              for (const pt of B.pts) {{
+                const x1 = pt.x * cy2 - pt.z * sy2, z1 = pt.x * sy2 + pt.z * cy2;
+                const y2 = pt.y * cx2 - z1 * sx2, z2 = pt.y * sx2 + z1 * cx2;
+                const d = (z2 + 1.2) / 2.2;
+                ctx.fillStyle = `rgba(248,250,252,${{(0.20 + d * 0.78).toFixed(2)}})`;
+                ctx.beginPath(); ctx.arc(cx + x1 * sr, cy + y2 * sr, 0.9 + d * 1.2, 0, Math.PI * 2); ctx.fill();
+              }}
+
+              const rx0 = 178;
               ctx.fillStyle = "#38BDF8";
-              ctx.font = "bold 14px Inter, sans-serif";
-              ctx.fillText("ATLAS EN BRÓKER · TIEMPO REAL", 18, 30);
-
-              ctx.fillStyle = "#94A3B8";
-              ctx.font = "13px Inter, sans-serif";
-              ctx.fillText("Par: {hud_pair}", 18, 60);
-
-              const sig = "{hud_sig}";
-              const conf = {hud_conf};
-              ctx.fillStyle = sig === "COMPRA" ? "#10E88A" : (sig === "VENTA" ? "#F87171" : "#FBBF24");
-              ctx.font = "bold 28px Inter, sans-serif";
-              ctx.fillText(sig + (conf > 0 ? " (" + conf + "%)" : ""), 18, 108);
+              ctx.font = "bold 12px Inter, sans-serif";
+              ctx.fillText("ATLAS EN BRÓKER · VIVO", rx0, 38);
 
               ctx.fillStyle = "#CBD5E1";
-              ctx.font = "14px Inter, sans-serif";
-              ctx.fillText(bkStream ? ("Próximo auto-escaneo en: " + secLeft + "s") : "Esperando conexión al bróker...", 18, 152);
+              ctx.font = "13px Inter, sans-serif";
+              ctx.fillText(String(B.hud.pair || "Escaneando...").slice(0, 22), rx0, 68);
+
+              ctx.fillStyle = sigColor;
+              ctx.font = "bold 26px Inter, sans-serif";
+              const conf = Number(B.hud.conf || 0);
+              ctx.fillText(sig + (conf > 0 ? " " + conf + "%" : ""), rx0, 110);
+
+              const secLeft = B.running ? Math.max(0, Math.ceil((B.nextCapAt - Date.now()) / 1000)) : 0;
+              ctx.fillStyle = "#94A3B8";
+              ctx.font = "12px Inter, sans-serif";
+              ctx.fillText(B.running ? ("Auto-análisis en: " + secLeft + "s") : "Listo para conectar", rx0, 148);
 
               ctx.fillStyle = "rgba(255,255,255,0.10)";
-              ctx.fillRect(18, 174, w-36, 8);
-              const pct = bkStream ? Math.max(0, Math.min(1, (INTERVAL_MS/1000 - secLeft) / (INTERVAL_MS/1000))) : 0;
-              ctx.fillStyle = "#10E88A";
-              ctx.fillRect(18, 174, (w-36)*pct, 8);
+              ctx.fillRect(rx0, 166, w - rx0 - 18, 7);
+              const pct = B.running ? Math.max(0, Math.min(1, 1 - (secLeft * 1000 / INTERVAL_MS))) : 0;
+              ctx.fillStyle = sigColor;
+              ctx.fillRect(rx0, 166, (w - rx0 - 18) * pct, 7);
             }}
-            drawHud({int(interval_sec)});
+
+            function startSphereLoop() {{
+              if (B.localAnim) cancelAnimationFrame(B.localAnim);
+              let ph = 0;
+              function step() {{
+                ph += 0.04;
+                try {{
+                  renderSphereBubble(bkHud.getContext("2d"), bkHud.width, bkHud.height, ph);
+                  if (B.pipCanvas) {{
+                    renderSphereBubble(B.pipCanvas.getContext("2d"), B.pipCanvas.width, B.pipCanvas.height, ph);
+                  }}
+                }} catch (e) {{}}
+                B.localAnim = requestAnimationFrame(step);
+              }}
+              step();
+            }}
+            startSphereLoop();
 
             function pushBrokerCapture() {{
-              if (!bkVid.videoWidth || !bkVid.videoHeight) return;
-              const maxW = 1280;
-              const sc = Math.min(1, maxW / bkVid.videoWidth);
-              bkCap.width = Math.round(bkVid.videoWidth * sc);
-              bkCap.height = Math.round(bkVid.videoHeight * sc);
-              bkCap.getContext("2d").drawImage(bkVid, 0, 0, bkCap.width, bkCap.height);
+              if (!B.running || !B.stream) return;
+              const v = bkVid.videoWidth ? bkVid : B.bgVid;
+              if (!v || !v.videoWidth || !v.videoHeight) return;
+              const sc = Math.min(1, 1280 / v.videoWidth);
+              bkCap.width = Math.round(v.videoWidth * sc);
+              bkCap.height = Math.round(v.videoHeight * sc);
+              bkCap.getContext("2d").drawImage(v, 0, 0, bkCap.width, bkCap.height);
               bkCap.toBlob((blob) => {{
                 if (!blob) return;
                 const file = new File([blob], "pantalla_en_vivo_" + Date.now() + ".jpg", {{ type: "image/jpeg" }});
                 try {{
-                  const inputs = window.parent.document.querySelectorAll('input[type="file"]');
+                  const inputs = P.document.querySelectorAll('input[type="file"]');
                   let target = null;
                   for (const inp of inputs) {{
                     if (inp.accept && (inp.accept.includes("jpg") || inp.accept.includes("png"))) target = inp;
@@ -3768,7 +3903,7 @@ elif active_tab == "OTC":
                     dt.items.add(file);
                     target.files = dt.files;
                     target.dispatchEvent(new Event("change", {{ bubbles: true }}));
-                    bkSt.textContent = "🟢 ATLAS analizando tu bróker en tiempo real... (puedes quedarte en la pestaña del bróker)";
+                    bkSt.textContent = "🟢 ATLAS integrada en tu bróker (burbuja activa hasta que tú la cierres).";
                   }}
                 }} catch (e) {{}}
               }}, "image/jpeg", 0.88);
@@ -3776,57 +3911,84 @@ elif active_tab == "OTC":
 
             window.openFloatingHud = async function() {{
               try {{
-                if (!bkPipVid.srcObject && bkHud.captureStream) {{
-                  bkPipVid.srcObject = bkHud.captureStream(5);
-                  await bkPipVid.play();
+                if (!B.pipCanvas) {{
+                  B.pipCanvas = P.document.createElement("canvas");
+                  B.pipCanvas.width = 420;
+                  B.pipCanvas.height = 240;
                 }}
-                if (bkPipVid.requestPictureInPicture) {{
-                  await bkPipVid.requestPictureInPicture();
-                  bkSt.textContent = "🪟 Ventana flotante de ATLAS fijada sobre tu bróker. Cambia a la pestaña del bróker.";
+                if (!B.pipVideo) {{
+                  B.pipVideo = P.document.createElement("video");
+                  B.pipVideo.autoplay = true;
+                  B.pipVideo.muted = true;
+                  B.pipVideo.playsInline = true;
+                  B.pipVideo.style.cssText = "position:fixed;width:2px;height:2px;bottom:0;right:0;opacity:0.01;pointer-events:none;z-index:-1;";
+                  P.document.body.appendChild(B.pipVideo);
+                }}
+                if (!B.pipVideo.srcObject && B.pipCanvas.captureStream) {{
+                  B.pipVideo.srcObject = B.pipCanvas.captureStream(15);
+                  await B.pipVideo.play();
+                }}
+                if (B.pipVideo.requestPictureInPicture && P.document.pictureInPictureElement !== B.pipVideo) {{
+                  await B.pipVideo.requestPictureInPicture();
+                  bkSt.textContent = "🫧 Burbuja flotante de ATLAS fijada sobre tu bróker. Puedes cambiar a la pestaña del bróker.";
                 }}
               }} catch (e) {{
-                bkSt.textContent = "ℹ️ Tu navegador bloqueó Picture-in-Picture automático; mantén esta pestaña en segundo plano con voz activa.";
+                bkSt.textContent = "ℹ️ Toca '🫧 Mostrar Burbuja Flotante de ATLAS' si tu navegador pide un clic directo.";
               }}
             }};
 
             window.startBrokerIntegration = async function() {{
               try {{
-                bkStream = await navigator.mediaDevices.getDisplayMedia({{ video: {{ cursor: "never" }}, audio: false }});
-                bkVid.srcObject = bkStream;
+                if (B.stream) {{
+                  B.stream.getTracks().forEach(t => t.stop());
+                }}
+                B.stream = await navigator.mediaDevices.getDisplayMedia({{ video: {{ cursor: "never" }}, audio: false }});
+                B.running = true;
+                if (!B.bgVid) {{
+                  B.bgVid = P.document.createElement("video");
+                  B.bgVid.autoplay = true;
+                  B.bgVid.muted = true;
+                  B.bgVid.playsInline = true;
+                  B.bgVid.style.cssText = "position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;";
+                  P.document.body.appendChild(B.bgVid);
+                }}
+                B.bgVid.srcObject = B.stream;
+                await B.bgVid.play();
+                bkVid.srcObject = B.stream;
                 bkVid.style.display = "block";
-                btnPip.disabled = false; btnPip.style.opacity = "1";
-                btnStop.disabled = false; btnStop.style.opacity = "1";
-                bkCountdown = Math.round(INTERVAL_MS / 1000);
-                drawHud(bkCountdown);
-                pushBrokerCapture();
-                if (bkTimer) clearInterval(bkTimer);
-                if (bkTick) clearInterval(bkTick);
-                bkTimer = setInterval(() => {{
-                  bkCountdown = Math.round(INTERVAL_MS / 1000);
+                B.nextCapAt = Date.now() + 1500;
+                if (B.timer) P.clearInterval(B.timer);
+                setTimeout(pushBrokerCapture, 1000);
+                B.timer = P.setInterval(() => {{
+                  if (!B.running) return;
+                  B.nextCapAt = Date.now() + INTERVAL_MS;
                   pushBrokerCapture();
                 }}, INTERVAL_MS);
-                bkTick = setInterval(() => {{
-                  bkCountdown = Math.max(0, bkCountdown - 1);
-                  drawHud(bkCountdown);
-                }}, 1000);
-                bkStream.getVideoTracks()[0].onended = stopBrokerIntegration;
-                await openFloatingHud();
+                B.nextCapAt = Date.now() + INTERVAL_MS;
+                B.stream.getVideoTracks()[0].onended = window.stopBrokerIntegration;
+                await window.openFloatingHud();
               }} catch (e) {{
-                bkSt.textContent = "⚠️ No se pudo conectar el bróker: " + e.message;
+                bkSt.textContent = "⚠️ No se pudo conectar al bróker: " + e.message;
               }}
             }};
 
             window.stopBrokerIntegration = function() {{
-              if (bkTimer) clearInterval(bkTimer);
-              if (bkTick) clearInterval(bkTick);
-              if (bkStream) bkStream.getTracks().forEach(t => t.stop());
-              bkStream = null;
+              B.running = false;
+              if (B.timer) P.clearInterval(B.timer);
+              if (B.stream) B.stream.getTracks().forEach(t => t.stop());
+              B.stream = null;
               bkVid.style.display = "none";
-              btnPip.disabled = true; btnPip.style.opacity = "0.5";
-              btnStop.disabled = true; btnStop.style.opacity = "0.5";
-              bkSt.textContent = "Monitoreo en bróker detenido.";
-              drawHud(0);
+              if (P.document.pictureInPictureElement) {{
+                P.document.exitPictureInPicture().catch(() => {{}});
+              }}
+              bkSt.textContent = "⏹️ ATLAS cerrada del bróker por el usuario.";
             }};
+
+            if (B.running && B.stream) {{
+              bkVid.srcObject = B.stream;
+              bkVid.style.display = "block";
+              bkSt.textContent = "🟢 ATLAS activa en tu bróker (burbuja persistente hasta que la cierres).";
+            }}
             </script>
             """
             components.html(broker_html, height=340)
