@@ -1,16 +1,18 @@
+import numpy as np
 import pandas as pd
 from core import indicators as ta
 
 
 def evaluate_otc_strategies(df: pd.DataFrame, expiry_candles: int = 1) -> list[dict]:
     """
-    Evalúa 5 estrategias de alta selectividad (filtros estrictos de tendencia,
-    extremos de volatilidad y confirmación de vela) sobre las velas reales.
+    Evalúa 6 estrategias institucionales de alta selectividad para OTC:
+    incluyen filtro de cuerpo real (anti-doji), fuerza ADX, ruptura de liquidez
+    y confirmación de vela de giro para elevar la efectividad real.
     """
-    close = df["Close"]
-    open_p = df["Open"]
-    high = df["High"]
-    low = df["Low"]
+    close = df["Close"].astype(float)
+    open_p = df["Open"].astype(float)
+    high = df["High"].astype(float)
+    low = df["Low"].astype(float)
 
     rsi4 = ta.rsi(close, length=4)
     rsi7 = ta.rsi(close, length=7)
@@ -24,38 +26,58 @@ def evaluate_otc_strategies(df: pd.DataFrame, expiry_candles: int = 1) -> list[d
     stoch_k = stoch.iloc[:, 0]
     macd_df = ta.macd(close)
     macd_hist = macd_df.iloc[:, 1]
+    adx_df = ta.adx(high, low, close, length=14)
+    adx = adx_df[[c for c in adx_df.columns if c.startswith("ADX_")][0]].fillna(18.0)
+
+    rng = (high - low).replace(0, np.nan)
+    body = (close - open_p).abs()
+    body_ratio = (body / rng).fillna(0.0)
+    lower_wick = (np.minimum(open_p, close) - low) / rng
+    upper_wick = (high - np.maximum(open_p, close)) / rng
+
+    # Filtro anti-doji y anti-agotamiento (no entrar tras 4 velas seguidas del mismo color)
+    clean_body = body_ratio >= 0.30
+    bull_candle = (close > open_p) & clean_body
+    bear_candle = (close < open_p) & clean_body
+    prev_4_bull = (close.shift(1) > open_p.shift(1)) & (close.shift(2) > open_p.shift(2)) & (close.shift(3) > open_p.shift(3)) & (close.shift(4) > open_p.shift(4))
+    prev_4_bear = (close.shift(1) < open_p.shift(1)) & (close.shift(2) < open_p.shift(2)) & (close.shift(3) < open_p.shift(3)) & (close.shift(4) < open_p.shift(4))
 
     future_up = close.shift(-expiry_candles) > close
     future_down = close.shift(-expiry_candles) < close
-    bull_candle = close > open_p
-    bear_candle = close < open_p
 
     # 1. Francotirador RSI(4) + Bollinger Extremo (2.2) + Vela de Confirmación
-    c1 = (low.shift(1) <= bb_low.shift(1)) & (rsi4.shift(1) <= 18) & bull_candle
-    p1 = (high.shift(1) >= bb_up.shift(1)) & (rsi4.shift(1) >= 82) & bear_candle
+    c1 = (low.shift(1) <= bb_low.shift(1)) & (rsi4.shift(1) <= 18) & bull_candle & (lower_wick.shift(1) >= 0.25)
+    p1 = (high.shift(1) >= bb_up.shift(1)) & (rsi4.shift(1) >= 82) & bear_candle & (upper_wick.shift(1) >= 0.25)
 
-    # 2. Pullback Tendencia Mayor (EMA 50) + Rebote en EMA 21
-    c2 = (ema21 > ema50) & (low <= ema21) & (close > ema21) & (rsi7 < 48) & bull_candle
-    p2 = (ema21 < ema50) & (high >= ema21) & (close < ema21) & (rsi7 > 52) & bear_candle
+    # 2. Pullback Tendencia Mayor (EMA 50) + Rebote en EMA 21 + ADX
+    c2 = (ema21 > ema50) & (low <= ema21) & (close > ema21) & (rsi7 < 48) & (adx >= 17) & bull_candle & (~prev_4_bull)
+    p2 = (ema21 < ema50) & (high >= ema21) & (close < ema21) & (rsi7 > 52) & (adx >= 17) & bear_candle & (~prev_4_bear)
 
-    # 3. Doble Filtro Estocástico Extremo (<15 / >85) + Banda Bollinger
-    c3 = (stoch_k <= 15) & (close <= bb_low * 1.001) & (rsi7 <= 30)
-    p3 = (stoch_k >= 85) & (close >= bb_up * 0.999) & (rsi7 >= 70)
+    # 3. Doble Filtro Estocástico Extremo (<15 / >85) + Banda Bollinger + Rechazo
+    c3 = (stoch_k <= 15) & (close <= bb_low * 1.001) & (rsi7 <= 30) & (lower_wick >= 0.28)
+    p3 = (stoch_k >= 85) & (close >= bb_up * 0.999) & (rsi7 >= 70) & (upper_wick >= 0.28)
 
-    # 4. Impulso Limpio MACD + EMA 9/21
-    c4 = (ema9 > ema21) & (ema21 > ema50) & (macd_hist > 0) & (macd_hist > macd_hist.shift(1)) & (rsi7.between(48, 64)) & bull_candle
-    p4 = (ema9 < ema21) & (ema21 < ema50) & (macd_hist < 0) & (macd_hist < macd_hist.shift(1)) & (rsi7.between(36, 52)) & bear_candle
+    # 4. Impulso Limpio MACD + Triple EMA + Anti-Agotamiento
+    c4 = (ema9 > ema21) & (ema21 > ema50) & (macd_hist > 0) & (macd_hist > macd_hist.shift(1)) & (rsi7.between(46, 63)) & (adx >= 19) & bull_candle & (~prev_4_bull)
+    p4 = (ema9 < ema21) & (ema21 < ema50) & (macd_hist < 0) & (macd_hist < macd_hist.shift(1)) & (rsi7.between(37, 54)) & (adx >= 19) & bear_candle & (~prev_4_bear)
 
-    # 5. Confluencia Maestra Atlas (4 Filtros)
+    # 5. Confluencia Maestra Atlas (4 Filtros + Anti-Doji)
     c5 = (close > ema50) & (rsi4 <= 22) & (stoch_k <= 20) & bull_candle
     p5 = (close < ema50) & (rsi4 >= 78) & (stoch_k >= 80) & bear_candle
 
+    # 6. Barrida de Liquidez + Vela de Rechazo (Smart Money OTC)
+    prev_lo = low.rolling(10).min().shift(1)
+    prev_hi = high.rolling(10).max().shift(1)
+    c6 = (low < prev_lo) & (close > prev_lo) & (lower_wick >= 0.38) & (rsi7 <= 42)
+    p6 = (high > prev_hi) & (close < prev_hi) & (upper_wick >= 0.38) & (rsi7 >= 58)
+
     defs = [
-        ("sniper_bb", "1. Francotirador RSI(4) + Bollinger 2.2", "Entra solo en extremos con vela de giro confirmada", c1, p1),
-        ("pullback_ema", "2. Pullback Tendencia EMA 21/50", "Opera retrocesos limpios a favor de la tendencia mayor", c2, p2),
-        ("stoch_extreme", "3. Estocástico Extremo + Banda", "Captura reversiones de alta probabilidad en pisos/techos", c3, p3),
-        ("macd_impulse", "4. Impulso Limpio MACD + Triple EMA", "Sigue aceleración institucional con 3 EMAs alineadas", c4, p4),
-        ("atlas_master", "5. Confluencia Maestra Atlas (4 Filtros)", "Máxima selectividad: tendencia + RSI + Estocástico + vela", c5, p5),
+        ("liquidity_sweep", "1. Barrida de Liquidez + Rechazo (Smart Money)", "Captura trampas en pisos/techos de 10 velas con mecha institucional", c6, p6),
+        ("sniper_bb", "2. Francotirador RSI(4) + Bollinger 2.2", "Entra solo en extremos con mecha previa y vela de giro confirmada", c1, p1),
+        ("pullback_ema", "3. Pullback Tendencia EMA 21/50 + ADX", "Opera retrocesos limpios con fuerza ADX >= 17 y sin agotamiento", c2, p2),
+        ("stoch_extreme", "4. Estocástico Extremo + Banda + Mecha", "Captura reversiones de alta probabilidad en pisos/techos", c3, p3),
+        ("macd_impulse", "5. Impulso Limpio MACD + Triple EMA + ADX", "Sigue aceleración institucional con 3 EMAs alineadas y anti-agotamiento", c4, p4),
+        ("atlas_master", "6. Confluencia Maestra Atlas (4 Filtros)", "Máxima selectividad: tendencia + RSI + Estocástico + cuerpo limpio", c5, p5),
     ]
 
     results = []
@@ -86,38 +108,59 @@ def get_script_code(strategy_key: str, platform: str) -> str:
     """Devuelve el script listo para copiar en IQ Option (Lua) o TradingView (Pine v5)."""
     if platform == "IQ Option (Lua / QuadCode)":
         scripts = {
+            "liquidity_sweep": """instrument { name = "Atlas - Barrida de Liquidez + Rechazo", overlay = true }
+
+rsi7 = rsi(close, 7)
+prev_lo = lowest(low[1], 10)
+prev_hi = highest(high[1], 10)
+rng = max(high - low, 0.00001)
+l_wick = (min(open, close) - low) / rng
+u_wick = (high - max(open, close)) / rng
+
+call_sig = low < prev_lo and close > prev_lo and l_wick >= 0.38 and rsi7 <= 42
+put_sig  = high > prev_hi and close < prev_hi and u_wick >= 0.38 and rsi7 >= 58
+
+plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
+plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
             "sniper_bb": """instrument { name = "Atlas - Francotirador RSI4 + BB 2.2", overlay = true }
 
 rsi4 = rsi(close, 4)
 upper, middle, lower = bollinger_bands(close, 20, 2.2)
+rng = max(high - low, 0.00001)
+clean_body = abs(close - open) / rng >= 0.30
 
-call_sig = low[1] <= lower[1] and rsi4[1] <= 18 and close > open
-put_sig  = high[1] >= upper[1] and rsi4[1] >= 82 and close < open
+call_sig = low[1] <= lower[1] and rsi4[1] <= 18 and close > open and clean_body
+put_sig  = high[1] >= upper[1] and rsi4[1] >= 82 and close < open and clean_body
 
 plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
 plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
-            "pullback_ema": """instrument { name = "Atlas - Pullback EMA 21/50", overlay = true }
+            "pullback_ema": """instrument { name = "Atlas - Pullback EMA 21/50 + Anti-Doji", overlay = true }
 
 e21 = ema(close, 21)
 e50 = ema(close, 50)
 rsi7 = rsi(close, 7)
+rng = max(high - low, 0.00001)
+clean_body = abs(close - open) / rng >= 0.30
 
 plot(e21, "EMA 21", "#38BDF8")
 plot(e50, "EMA 50", "#F59E0B")
 
-call_sig = e21 > e50 and low <= e21 and close > e21 and rsi7 < 48 and close > open
-put_sig  = e21 < e50 and high >= e21 and close < e21 and rsi7 > 52 and close < open
+call_sig = e21 > e50 and low <= e21 and close > e21 and rsi7 < 48 and close > open and clean_body
+put_sig  = e21 < e50 and high >= e21 and close < e21 and rsi7 > 52 and close < open and clean_body
 
 plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
 plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
-            "stoch_extreme": """instrument { name = "Atlas - Estocastico Extremo + BB", overlay = true }
+            "stoch_extreme": """instrument { name = "Atlas - Estocastico Extremo + BB + Rechazo", overlay = true }
 
 rsi7 = rsi(close, 7)
 k, d = stochastic(high, low, close, 5, 3)
 upper, middle, lower = bollinger_bands(close, 20, 2.2)
+rng = max(high - low, 0.00001)
+l_wick = (min(open, close) - low) / rng
+u_wick = (high - max(open, close)) / rng
 
-call_sig = k <= 15 and close <= lower and rsi7 <= 30
-put_sig  = k >= 85 and close >= upper and rsi7 >= 70
+call_sig = k <= 15 and close <= lower and rsi7 <= 30 and l_wick >= 0.28
+put_sig  = k >= 85 and close >= upper and rsi7 >= 70 and u_wick >= 0.28
 
 plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
 plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
@@ -128,9 +171,11 @@ e21 = ema(close, 21)
 e50 = ema(close, 50)
 rsi7 = rsi(close, 7)
 macd_line, signal_line, hist = macd(close, 12, 26, 9)
+rng = max(high - low, 0.00001)
+clean_body = abs(close - open) / rng >= 0.30
 
-call_sig = e9 > e21 and e21 > e50 and hist > 0 and hist > hist[1] and rsi7 >= 48 and rsi7 <= 64 and close > open
-put_sig  = e9 < e21 and e21 < e50 and hist < 0 and hist < hist[1] and rsi7 >= 36 and rsi7 <= 52 and close < open
+call_sig = e9 > e21 and e21 > e50 and hist > 0 and hist > hist[1] and rsi7 >= 46 and rsi7 <= 63 and close > open and clean_body
+put_sig  = e9 < e21 and e21 < e50 and hist < 0 and hist < hist[1] and rsi7 >= 37 and rsi7 <= 54 and close < open and clean_body
 
 plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
 plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
@@ -139,42 +184,61 @@ plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444"
 e50 = ema(close, 50)
 rsi4 = rsi(close, 4)
 k, d = stochastic(high, low, close, 5, 3)
+rng = max(high - low, 0.00001)
+clean_body = abs(close - open) / rng >= 0.30
 
-call_sig = close > e50 and rsi4 <= 22 and k <= 20 and close > open
-put_sig  = close < e50 and rsi4 >= 78 and k >= 80 and close < open
+call_sig = close > e50 and rsi4 <= 22 and k <= 20 and close > open and clean_body
+put_sig  = close < e50 and rsi4 >= 78 and k >= 80 and close < open and clean_body
 
 plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
 plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
         }
-        return scripts.get(strategy_key, scripts["sniper_bb"])
+        return scripts.get(strategy_key, scripts["liquidity_sweep"])
 
     pine = {
+        "liquidity_sweep": """//@version=5
+indicator("Atlas - Barrida de Liquidez + Rechazo", overlay=true)
+rsi7 = ta.rsi(close, 7)
+prevLo = ta.lowest(low[1], 10)
+prevHi = ta.highest(high[1], 10)
+rng = math.max(high - low, 0.00001)
+lWick = (math.min(open, close) - low) / rng
+uWick = (high - math.max(open, close)) / rng
+callSig = low < prevLo and close > prevLo and lWick >= 0.38 and rsi7 <= 42
+putSig  = high > prevHi and close < prevHi and uWick >= 0.38 and rsi7 >= 58
+plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
+plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
         "sniper_bb": """//@version=5
 indicator("Atlas - Francotirador RSI(4) + BB 2.2", overlay=true)
 rsi4 = ta.rsi(close, 4)
 [mid, upper, lower] = ta.bb(close, 20, 2.2)
-callSig = low[1] <= lower[1] and rsi4[1] <= 18 and close > open
-putSig  = high[1] >= upper[1] and rsi4[1] >= 82 and close < open
+cleanBody = math.abs(close - open) / math.max(high - low, 0.00001) >= 0.30
+callSig = low[1] <= lower[1] and rsi4[1] <= 18 and close > open and cleanBody
+putSig  = high[1] >= upper[1] and rsi4[1] >= 82 and close < open and cleanBody
 plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
 plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
         "pullback_ema": """//@version=5
-indicator("Atlas - Pullback EMA 21/50", overlay=true)
+indicator("Atlas - Pullback EMA 21/50 + Anti-Doji", overlay=true)
 e21 = ta.ema(close, 21)
 e50 = ta.ema(close, 50)
 rsi7 = ta.rsi(close, 7)
+cleanBody = math.abs(close - open) / math.max(high - low, 0.00001) >= 0.30
 plot(e21, color=color.aqua)
 plot(e50, color=color.orange)
-callSig = e21 > e50 and low <= e21 and close > e21 and rsi7 < 48 and close > open
-putSig  = e21 < e50 and high >= e21 and close < e21 and rsi7 > 52 and close < open
+callSig = e21 > e50 and low <= e21 and close > e21 and rsi7 < 48 and close > open and cleanBody
+putSig  = e21 < e50 and high >= e21 and close < e21 and rsi7 > 52 and close < open and cleanBody
 plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
 plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
         "stoch_extreme": """//@version=5
-indicator("Atlas - Estocastico Extremo + BB", overlay=true)
+indicator("Atlas - Estocastico Extremo + BB + Rechazo", overlay=true)
 rsi7 = ta.rsi(close, 7)
 k = ta.sma(ta.stoch(close, high, low, 5), 3)
 [mid, upper, lower] = ta.bb(close, 20, 2.2)
-callSig = k <= 15 and close <= lower and rsi7 <= 30
-putSig  = k >= 85 and close >= upper and rsi7 >= 70
+rng = math.max(high - low, 0.00001)
+lWick = (math.min(open, close) - low) / rng
+uWick = (high - math.max(open, close)) / rng
+callSig = k <= 15 and close <= lower and rsi7 <= 30 and lWick >= 0.28
+putSig  = k >= 85 and close >= upper and rsi7 >= 70 and uWick >= 0.28
 plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
 plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
         "macd_impulse": """//@version=5
@@ -184,8 +248,9 @@ e21 = ta.ema(close, 21)
 e50 = ta.ema(close, 50)
 rsi7 = ta.rsi(close, 7)
 [_, _, hist] = ta.macd(close, 12, 26, 9)
-callSig = e9 > e21 and e21 > e50 and hist > 0 and hist > hist[1] and rsi7 >= 48 and rsi7 <= 64 and close > open
-putSig  = e9 < e21 and e21 < e50 and hist < 0 and hist < hist[1] and rsi7 >= 36 and rsi7 <= 52 and close < open
+cleanBody = math.abs(close - open) / math.max(high - low, 0.00001) >= 0.30
+callSig = e9 > e21 and e21 > e50 and hist > 0 and hist > hist[1] and rsi7 >= 46 and rsi7 <= 63 and close > open and cleanBody
+putSig  = e9 < e21 and e21 < e50 and hist < 0 and hist < hist[1] and rsi7 >= 37 and rsi7 <= 54 and close < open and cleanBody
 plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
 plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
         "atlas_master": """//@version=5
@@ -193,9 +258,10 @@ indicator("Atlas - Confluencia Maestra (4 Filtros)", overlay=true)
 e50 = ta.ema(close, 50)
 rsi4 = ta.rsi(close, 4)
 k = ta.sma(ta.stoch(close, high, low, 5), 3)
-callSig = close > e50 and rsi4 <= 22 and k <= 20 and close > open
-putSig  = close < e50 and rsi4 >= 78 and k >= 80 and close < open
+cleanBody = math.abs(close - open) / math.max(high - low, 0.00001) >= 0.30
+callSig = close > e50 and rsi4 <= 22 and k <= 20 and close > open and cleanBody
+putSig  = close < e50 and rsi4 >= 78 and k >= 80 and close < open and cleanBody
 plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
 plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
     }
-    return pine.get(strategy_key, pine["sniper_bb"])
+    return pine.get(strategy_key, pine["liquidity_sweep"])

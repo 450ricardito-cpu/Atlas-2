@@ -235,8 +235,23 @@ def institutional_trade_brain(
                 f"{asset_spoken} cotiza en zona Premium/resistencia (RSI {rsi_now:.0f}, techo {_fmt_p(hi_20)}). "
                 f"Operación táctica: SHORT cerca de {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y objetivo en {_fmt_p(tp_p)}."
             )
+        elif abs(bull_score - bear_score) < 12 or adx_val < 16.0:
+            # Mercado sin ventaja estadística clara -> NO forzar entrada ni inflar porcentaje
+            decision = "ESPERAR"
+            raw_conf = min(44, max(22, int(max(bull_score, bear_score) * 0.55)))
+            sig_cls = "sig-badge-wait"
+            sig_txt = (
+                f"● ESPERAR / SIN ENTRADA CLARA ({ticker}) · Confluencia {raw_conf}% | "
+                f"Rango {_fmt_p(lo_20)} – {_fmt_p(hi_20)} (ADX {adx_val:.0f})"
+            )
+            sig_voice = f"esperar en {asset_spoken} porque no hay entrada clara todavía"
+            buy_pct = 50
+            human_msg = (
+                f"En {asset_spoken} el mercado está lateral o mixto (ADX {adx_val:.0f}, confluencia {raw_conf}%). "
+                f"No hay ventaja clara para entrar ahora; espera ruptura limpia sobre {_fmt_p(hi_20)} o soporte en {_fmt_p(lo_20)}."
+            )
         else:
-            # Ruptura táctica siguiendo el sesgo dominante
+            # Ruptura táctica siguiendo el sesgo dominante con ventaja real (>=12 pts y ADX >=16)
             if bull_score >= bear_score:
                 decision = "COMPRAR"
                 entry_p = max(last_price, ema20_now)
@@ -248,9 +263,9 @@ def institutional_trade_brain(
                     f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
                 )
                 sig_voice = f"compra táctica en {asset_spoken} desde {_fmt_p(entry_p)}"
-                buy_pct = max(56, min(68, bull_score))
+                buy_pct = max(58, min(74, bull_score))
                 human_msg = (
-                    f"En {asset_spoken} el sesgo dominante favorece compras ({bull_score} vs {bear_score} pts). "
+                    f"En {asset_spoken} el sesgo dominante favorece compras ({bull_score} vs {bear_score} pts, ADX {adx_val:.0f}). "
                     f"Setup táctico: LONG en {_fmt_p(entry_p)} ({lev_rec}), Stop en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
                 )
             else:
@@ -264,9 +279,9 @@ def institutional_trade_brain(
                     f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
                 )
                 sig_voice = f"venta táctica en {asset_spoken} desde {_fmt_p(entry_p)}"
-                buy_pct = min(44, max(32, 100 - bear_score))
+                buy_pct = min(42, max(26, 100 - bear_score))
                 human_msg = (
-                    f"En {asset_spoken} el sesgo dominante favorece ventas ({bear_score} vs {bull_score} pts). "
+                    f"En {asset_spoken} el sesgo dominante favorece ventas ({bear_score} vs {bull_score} pts, ADX {adx_val:.0f}). "
                     f"Setup táctico: SHORT en {_fmt_p(entry_p)} ({lev_rec}), Stop en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
                 )
 

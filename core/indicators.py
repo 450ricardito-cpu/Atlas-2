@@ -66,3 +66,19 @@ def stoch(high: pd.Series, low: pd.Series, close: pd.Series, k: int = 5, d: int 
     k_val = 100.0 * (close - lowest) / (highest - lowest).replace(0, np.nan)
     d_val = k_val.rolling(d).mean()
     return pd.DataFrame({f"STOCHk_{k}_{d}": k_val, f"STOCHd_{k}_{d}": d_val}, index=close.index)
+
+
+def adx(high: pd.Series, low: pd.Series, close: pd.Series, length: int = 14) -> pd.DataFrame:
+    up_move = high.diff()
+    down_move = -low.diff()
+    plus_dm = pd.Series(np.where((up_move > down_move) & (up_move > 0), up_move, 0.0), index=close.index)
+    minus_dm = pd.Series(np.where((down_move > up_move) & (down_move > 0), down_move, 0.0), index=close.index)
+    atr_s = atr(high, low, close, length=length).replace(0, np.nan)
+    plus_di = 100.0 * plus_dm.ewm(alpha=1.0 / length, min_periods=length, adjust=False).mean() / atr_s
+    minus_di = 100.0 * minus_dm.ewm(alpha=1.0 / length, min_periods=length, adjust=False).mean() / atr_s
+    dx = 100.0 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
+    adx_s = dx.ewm(alpha=1.0 / length, min_periods=length, adjust=False).mean()
+    return pd.DataFrame(
+        {f"ADX_{length}": adx_s, f"DMP_{length}": plus_di, f"DMN_{length}": minus_di},
+        index=close.index,
+    )

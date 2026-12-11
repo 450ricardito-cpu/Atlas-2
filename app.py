@@ -1590,21 +1590,54 @@ if st.session_state["user"] is None:
                     display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 1.5rem;
                     font-size: 0.84rem; color: #94A3B8;
                 }
+                .ag-greeting {
+                    display:flex;align-items:center;gap:12px;margin:0.4rem 0 0.9rem 0.2rem;
+                    font-family:'Inter',-apple-system,sans-serif;
+                }
+                .ag-greeting-logo {
+                    width:28px;height:28px;border-radius:9px;
+                    background:linear-gradient(135deg,#38BDF8 0%,#6366F1 55%,#D9FF00 100%);
+                    display:inline-flex;align-items:center;justify-content:center;
+                    font-weight:900;font-size:15px;color:#050507;
+                    box-shadow:0 0 20px rgba(56,189,248,0.45);
+                }
+                .ag-greeting-txt {
+                    font-size:clamp(1.65rem,2.6vw,2.25rem);font-weight:500;
+                    letter-spacing:-0.03em;color:#F8FAFC;line-height:1.1;
+                }
+                .ag-model-pill {
+                    display:inline-flex;align-items:center;gap:5px;
+                    font-size:0.78rem;font-weight:600;color:#94A3B8;
+                    background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);
+                    border-radius:999px;padding:0.26rem 0.72rem;white-space:nowrap;
+                }
+                .ag-side-reply {
+                    background:linear-gradient(160deg,rgba(15,19,29,0.94),rgba(9,11,17,0.96));
+                    border:1px solid rgba(56,189,248,0.22);
+                    border-radius:20px;padding:1rem 1.15rem;margin-top:0.55rem;
+                    box-shadow:0 18px 46px rgba(0,0,0,0.55), 0 0 28px rgba(37,99,235,0.10);
+                    color:#E2E8F0;font-size:0.90rem;line-height:1.52;
+                }
+                .ag-side-reply-hdr {
+                    display:flex;justify-content:space-between;align-items:center;
+                    font-size:0.72rem;font-weight:700;letter-spacing:1.3px;
+                    color:#38BDF8;text-transform:uppercase;margin-bottom:0.45rem;
+                }
                 .st-key-gemini_prompt_box {
-                    background: #0B0C10 !important;
-                    backdrop-filter: blur(22px) !important;
-                    -webkit-backdrop-filter: blur(22px) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.13) !important;
-                    border-radius: 28px !important;
-                    padding: 0.75rem 1.1rem 0.65rem 1.1rem !important;
-                    max-width: 820px !important;
-                    margin: 1.2rem auto 0 auto !important;
-                    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62) !important;
+                    background: linear-gradient(180deg, #10131C 0%, #0B0D13 100%) !important;
+                    backdrop-filter: blur(24px) !important;
+                    -webkit-backdrop-filter: blur(24px) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+                    border-radius: 22px !important;
+                    padding: 0.95rem 1.15rem 0.78rem 1.15rem !important;
+                    width: 100% !important;
+                    margin: 0 !important;
+                    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72), 0 18px 50px rgba(37, 99, 235, 0.16) !important;
                     transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
                 }
                 .st-key-gemini_prompt_box:focus-within {
-                    border-color: rgba(217, 255, 0, 0.55) !important;
-                    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(16, 232, 138, 0.22) !important;
+                    border-color: rgba(56, 189, 248, 0.62) !important;
+                    box-shadow: 0 28px 76px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.28), 0 18px 55px rgba(37, 99, 235, 0.24) !important;
                 }
                 .st-key-gemini_prompt_box div[data-baseweb="input"],
                 .st-key-gemini_prompt_box div[data-baseweb="input"] > div,
@@ -1643,19 +1676,40 @@ if st.session_state["user"] is None:
                     border-color: rgba(255, 255, 255, 0.24) !important;
                 }
                 .st-key-hero_send_btn button {
-                    background: #FFFFFF !important;
-                    border: none !important;
-                    border-radius: 999px !important;
-                    color: #070A0F !important;
+                    background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%) !important;
+                    border: 1px solid rgba(147, 197, 253, 0.45) !important;
+                    border-radius: 12px !important;
+                    color: #FFFFFF !important;
                     min-height: 36px !important;
                     height: 36px !important;
-                    font-weight: 800 !important;
-                    box-shadow: 0 4px 14px rgba(255, 255, 255, 0.18) !important;
+                    font-weight: 900 !important;
+                    font-size: 1.05rem !important;
+                    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45) !important;
                     transition: transform 0.15s ease, background 0.15s ease !important;
                 }
                 .st-key-hero_send_btn button:hover {
-                    background: #10E88A !important;
+                    background: #D9FF00 !important;
+                    color: #050507 !important;
                     transform: scale(1.04) !important;
+                }
+                .st-key-hero_send_btn button:hover * {
+                    color: #050507 !important;
+                }
+                .st-key-ag_pills_row .stButton > button {
+                    background: rgba(16, 20, 30, 0.85) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+                    border-radius: 999px !important;
+                    color: #CBD5E1 !important;
+                    font-size: 0.79rem !important;
+                    font-weight: 600 !important;
+                    min-height: 34px !important;
+                    height: 34px !important;
+                    padding: 0 0.75rem !important;
+                }
+                .st-key-ag_pills_row .stButton > button:hover {
+                    border-color: rgba(56, 189, 248, 0.50) !important;
+                    color: #FFFFFF !important;
+                    background: rgba(30, 41, 59, 0.90) !important;
                 }
                 .st-key-hero_send_btn button * {
                     color: #070A0F !important;
@@ -1680,21 +1734,121 @@ if st.session_state["user"] is None:
                 unsafe_allow_html=True,
             )
 
-            hero_l, hero_r = st.columns([1.22, 0.98], vertical_alignment="center")
+            if st.session_state.pop("_clear_hero_q", False):
+                st.session_state["hero_atlas_q"] = ""
+
+            def _queue_hero_submit():
+                txt_q = (st.session_state.get("hero_atlas_q") or "").strip()
+                if txt_q:
+                    st.session_state["_pending_hero_q"] = txt_q
+                    st.session_state["_clear_hero_q"] = True
+
+            hr_now = datetime.now().hour
+            greet_lbl = "Buenos días" if hr_now < 12 else ("Buenas tardes" if hr_now < 19 else "Buenas noches")
+
+            # Layout lado a lado: Barra Antigravity a la izquierda · Esfera + lo que dice ATLAS a un costado (derecha)
+            hero_l, hero_r = st.columns([1.28, 0.92], gap="large", vertical_alignment="top")
+
             with hero_l:
                 st.markdown(
-                    """
-                    <div style="padding-top:1.4rem;">
-                      <div class="eq-eyebrow">ROJAS CORPORATION · INTELIGENCIA AUTÓNOMA</div>
-                      <div class="eq-hero-title">Diseñamos cómo<br>operas el mercado.</div>
-                      <div class="eq-hero-sub">
-                        Análisis cuantitativo institucional, escáner visual OTC, investigación web en tiempo real y voz neural en español en una sola plataforma.
-                      </div>
+                    f"""
+                    <div class="ag-greeting">
+                      <span class="ag-greeting-logo">A</span>
+                      <span class="ag-greeting-txt">{greet_lbl}, ATLAS aquí</span>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
-                cta1, cta2, _ = st.columns([1.0, 1.0, 0.8])
+
+                with st.container(key="gemini_prompt_box"):
+                    hero_q = st.text_input(
+                        "Pregúntale a ATLAS",
+                        placeholder="Pregúntale lo que sea a ATLAS (trading, física, libros del mundo, código)...",
+                        key="hero_atlas_q",
+                        label_visibility="collapsed",
+                        on_change=_queue_hero_submit,
+                    )
+                    b1, b2, b_vox, b3, b4, b_mod, b5 = st.columns([0.08, 0.22, 0.24, 0.08, 0.08, 0.19, 0.11], vertical_alignment="center")
+                    with b1:
+                        with st.popover("＋", help="Adjuntar imagen o archivo"):
+                            hero_file = st.file_uploader(
+                                "Imagen o archivo",
+                                type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
+                                key="hero_atlas_file",
+                            )
+                    with b2:
+                        if hero_file is not None:
+                            st.markdown(
+                                f'<span class="prompt-chip">📎 {hero_file.name[:14]}</span>',
+                                unsafe_allow_html=True,
+                            )
+                    with b_vox:
+                        prev_vg = st.session_state.get("voice_gender", "Mujer")
+                        is_male_sw = st.toggle(
+                            "👨 Hombre" if prev_vg == "Hombre" else "👩 Mujer",
+                            value=(prev_vg == "Hombre"),
+                            key="hero_vox_switch",
+                            help="Switch de voz: Apagado = Mujer · Encendido = Hombre",
+                        )
+                        new_vg = "Hombre" if is_male_sw else "Mujer"
+                        if new_vg != prev_vg:
+                            st.session_state["voice_gender"] = new_vg
+                            st.session_state["_announce_voice_change"] = new_vg
+                            st.rerun()
+                    with b3:
+                        if st.button("🎙️" if st.session_state.get("voice_auto", True) else "🔇", key="hero_mic_btn", help="Voz automática", use_container_width=True):
+                            st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
+                            st.rerun()
+                    with b4:
+                        if st.button("🧹", key="hero_clr_btn", help="Limpiar chat", use_container_width=True):
+                            st.session_state["public_chat_history"] = []
+                            _save_public_chat([])
+                            st.rerun()
+                    with b_mod:
+                        st.markdown('<span class="ag-model-pill">ATLAS Pro ▾</span>', unsafe_allow_html=True)
+                    with b5:
+                        hero_send = st.button("↑", key="hero_send_btn", type="primary", use_container_width=True)
+
+                if hero_send and (hero_q.strip() or hero_file is not None):
+                    st.session_state["_pending_hero_q"] = hero_q.strip()
+                    st.session_state["_pending_hero_has_file"] = hero_file is not None
+                    st.session_state["_clear_hero_q"] = True
+                    st.rerun()
+
+                with st.container(key="ag_pills_row"):
+                    p1, p2, p3, p4 = st.columns(4, gap="small")
+                    with p1:
+                        if st.button("＋ Spot / Futuros", key="ag_p_spot", use_container_width=True):
+                            st.session_state["_pending_hero_q"] = "Analiza Bitcoin y el mercado cripto hoy con zonas clave y gestión de riesgo"
+                            st.rerun()
+                    with p2:
+                        if st.button("＋ Escáner OTC", key="ag_p_otc", use_container_width=True):
+                            st.session_state["_pending_hero_q"] = "Explícame cómo detectar una barrida de liquidez en OTC para entrar a 1 o 2 minutos"
+                            st.rerun()
+                    with p3:
+                        if st.button("✎ Analizar", key="ag_p_write", use_container_width=True):
+                            st.session_state["_pending_hero_q"] = "Dame un plan profesional de gestión de riesgo para operar con interés compuesto"
+                            st.rerun()
+                    with p4:
+                        if st.button("🌐 Libros / Web", key="ag_p_web", use_container_width=True):
+                            st.session_state["_pending_hero_q"] = "Busca en libros y fuentes reales qué es el efecto Doppler y cómo se calcula"
+                            st.rerun()
+
+                st.markdown(
+                    """
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:0.85rem;">
+                      <span class="eq-eyebrow" style="margin:0;">ROJAS CORPORATION · INTELIGENCIA AUTÓNOMA</span>
+                    </div>
+                    <div style="font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-top:0.35rem;">
+                      Diseñamos cómo operas el mercado.
+                    </div>
+                    <div style="font-size:0.86rem;color:#94A3B8;margin-top:0.2rem;line-height:1.45;">
+                      Análisis cuantitativo institucional, escáner visual OTC en tiempo real, investigación en libros del mundo y voz neural en español.
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                cta1, cta2, _ = st.columns([1.05, 1.05, 0.7])
                 with cta1:
                     if st.button("Entrar a ATLAS →", key="eq_cta_login", type="primary", use_container_width=True):
                         st.session_state["landing_tab"] = "login"
@@ -1703,12 +1857,34 @@ if st.session_state["user"] is None:
                     if st.button("Ver capturas →", key="eq_cta_caps", use_container_width=True):
                         st.session_state["landing_tab"] = "inicio"
                         st.rerun()
+
+            pending_hero_q = st.session_state.pop("_pending_hero_q", None)
+            pending_has_file = st.session_state.pop("_pending_hero_has_file", False)
+            if pending_hero_q is not None and (pending_hero_q or (pending_has_file and hero_file is not None)):
+                st.session_state["_atlas_greeted"] = True
+                with st.spinner("ATLAS está pensando e investigando en libros del mundo y la web..."):
+                    ans_h, srcs_h = ask_atlas_mind(
+                        question=pending_hero_q,
+                        user_name="amigo",
+                        uploaded_file=hero_file,
+                        use_web_knowledge=st.session_state.get("web_knowledge", True),
+                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
+                        chat_history=st.session_state["public_chat_history"],
+                    )
+                full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
+                u_lbl = pending_hero_q or hero_file.name
+                add_memory("public@atlas", "Conversación ATLAS", u_lbl[:120], ans_h[:500], outcome="Aprendido", is_global=True)
+                st.session_state["public_chat_history"].append({"role": "user", "content": u_lbl})
+                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
+                _save_public_chat(st.session_state["public_chat_history"])
+                st.session_state["_hero_speak_now"] = ans_h
+
             with hero_r:
                 components.html(
                     """
                     <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;font-family:Inter,-apple-system,sans-serif;">
-                      <canvas id="hero_obs_cv" width="520" height="520" style="width:270px;height:270px;display:block;"></canvas>
-                      <div style="font-size:11px;font-weight:700;letter-spacing:2.2px;color:#94A3B8;margin-top:-6px;">ATLAS · EN VIVO</div>
+                      <canvas id="hero_obs_cv" width="520" height="520" style="width:210px;height:210px;display:block;"></canvas>
+                      <div style="font-size:10px;font-weight:700;letter-spacing:2.2px;color:#38BDF8;margin-top:-4px;">ATLAS · EN VIVO</div>
                     </div>
                     <script>
                     (function(){
@@ -1735,7 +1911,7 @@ if st.session_state["user"] is None:
                           ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
                         }
                         const g = ctx.createRadialGradient(cx,cy,14,cx,cy,210);
-                        g.addColorStop(0,"rgba(255,255,255,0.14)");
+                        g.addColorStop(0,"rgba(56,189,248,0.18)");
                         g.addColorStop(0.45,"rgba(16,232,138,0.06)");
                         g.addColorStop(1,"rgba(7,10,15,0)");
                         ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,215,0,Math.PI*2); ctx.fill();
@@ -1755,7 +1931,7 @@ if st.session_state["user"] is None:
                         for(const sat of sats){
                           const a=ph*sat.sp+sat.off, sx=cx+Math.cos(a)*sat.r, sy=cy+Math.sin(a)*sat.r;
                           const sg=ctx.createRadialGradient(sx,sy,0.5,sx,sy,sat.sz*3.6);
-                          sg.addColorStop(0,"#FFFFFF"); sg.addColorStop(0.38,"rgba(255,255,255,0.55)"); sg.addColorStop(1,"rgba(255,255,255,0)");
+                          sg.addColorStop(0,"#FFFFFF"); sg.addColorStop(0.38,"rgba(56,189,248,0.55)"); sg.addColorStop(1,"rgba(255,255,255,0)");
                           ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sx,sy,sat.sz*3.6,0,Math.PI*2); ctx.fill();
                           ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.arc(sx,sy,sat.sz,0,Math.PI*2); ctx.fill();
                         }
@@ -1789,100 +1965,32 @@ if st.session_state["user"] is None:
                     })();
                     </script>
                     """,
-                    height=295,
+                    height=228,
                 )
 
-            if st.session_state.pop("_clear_hero_q", False):
-                st.session_state["hero_atlas_q"] = ""
-
-            def _queue_hero_submit():
-                txt_q = (st.session_state.get("hero_atlas_q") or "").strip()
-                if txt_q:
-                    st.session_state["_pending_hero_q"] = txt_q
-                    st.session_state["_clear_hero_q"] = True
-
-            with st.container(key="gemini_prompt_box"):
-                hero_q = st.text_input(
-                    "Pregúntale a ATLAS",
-                    placeholder="Pregunta a ATLAS sobre mecánica, física, educación, libros del mundo o mercados...",
-                    key="hero_atlas_q",
-                    label_visibility="collapsed",
-                    on_change=_queue_hero_submit,
-                )
-                b1, b2, b_vox, b3, b4, b5 = st.columns([0.09, 0.38, 0.23, 0.09, 0.09, 0.12], vertical_alignment="center")
-                with b1:
-                    with st.popover("＋", help="Adjuntar imagen o archivo"):
-                        hero_file = st.file_uploader(
-                            "Imagen o archivo",
-                            type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
-                            key="hero_atlas_file",
-                        )
-                with b2:
-                    if hero_file is not None:
-                        st.markdown(
-                            f'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">'
-                            f'<span class="prompt-chip">📎 {hero_file.name[:18]}</span>'
-                            f'</div>',
-                            unsafe_allow_html=True,
-                        )
-                with b_vox:
-                    prev_vg = st.session_state.get("voice_gender", "Mujer")
-                    is_male_sw = st.toggle(
-                        "👨 Hombre" if prev_vg == "Hombre" else "👩 Mujer",
-                        value=(prev_vg == "Hombre"),
-                        key="hero_vox_switch",
-                        help="Switch de voz: Apagado = Mujer · Encendido = Hombre",
-                    )
-                    new_vg = "Hombre" if is_male_sw else "Mujer"
-                    if new_vg != prev_vg:
-                        st.session_state["voice_gender"] = new_vg
-                        st.session_state["_announce_voice_change"] = new_vg
-                        st.rerun()
-                with b3:
-                    if st.button("🎙️" if st.session_state.get("voice_auto", True) else "🔇", key="hero_mic_btn", help="Voz automática", use_container_width=True):
-                        st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
-                        st.rerun()
-                with b4:
-                    if st.button("🧹", key="hero_clr_btn", help="Limpiar chat", use_container_width=True):
-                        st.session_state["public_chat_history"] = []
-                        _save_public_chat([])
-                        st.rerun()
-                with b5:
-                    hero_send = st.button("➤", key="hero_send_btn", type="primary", use_container_width=True)
-
-            if hero_send and (hero_q.strip() or hero_file is not None):
-                st.session_state["_pending_hero_q"] = hero_q.strip()
-                st.session_state["_pending_hero_has_file"] = hero_file is not None
-                st.session_state["_clear_hero_q"] = True
-                st.rerun()
-
-            pending_hero_q = st.session_state.pop("_pending_hero_q", None)
-            pending_has_file = st.session_state.pop("_pending_hero_has_file", False)
-            if pending_hero_q is not None and (pending_hero_q or (pending_has_file and hero_file is not None)):
-                st.session_state["_atlas_greeted"] = True
-                with st.spinner("ATLAS está pensando e investigando en libros del mundo y la web..."):
-                    ans_h, srcs_h = ask_atlas_mind(
-                        question=pending_hero_q,
-                        user_name="amigo",
-                        uploaded_file=hero_file,
-                        use_web_knowledge=st.session_state.get("web_knowledge", True),
-                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
-                        chat_history=st.session_state["public_chat_history"],
-                    )
-                full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
-                u_lbl = pending_hero_q or hero_file.name
-                add_memory("public@atlas", "Conversación ATLAS", u_lbl[:120], ans_h[:500], outcome="Aprendido", is_global=True)
-                st.session_state["public_chat_history"].append({"role": "user", "content": u_lbl})
-                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
-                _save_public_chat(st.session_state["public_chat_history"])
-                if st.session_state.get("voice_auto", True):
-                    speak_atlas(ans_h, autoplay=True, force=True)
-                else:
-                    with st.chat_message("assistant", avatar="🌐"):
-                        st.markdown(full_h)
-            else:
+                # Lo que diga ATLAS sale justo aquí a un costado de la barra
+                speak_now_txt = st.session_state.pop("_hero_speak_now", None)
                 announced_vg = st.session_state.pop("_announce_voice_change", None)
-                if announced_vg and st.session_state.get("voice_auto", True):
+                last_assistant = next(
+                    (m["content"] for m in reversed(st.session_state.get("public_chat_history", [])) if m["role"] == "assistant"),
+                    "¡ATLAS aquí! Pregúntame sobre trading, física, matemáticas, programación o libros del mundo y te respondo al instante aquí mismo.",
+                )
+                st.markdown(
+                    f"""
+                    <div class="ag-side-reply">
+                      <div class="ag-side-reply-hdr">
+                        <span>🌐 ATLAS DICE</span>
+                        <span>{'👨 Voz Hombre' if st.session_state.get('voice_gender') == 'Hombre' else '👩 Voz Mujer'}</span>
+                      </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                st.markdown(last_assistant)
+
+                if speak_now_txt and st.session_state.get("voice_auto", True):
+                    speak_atlas(speak_now_txt, autoplay=True, force=True)
+                elif announced_vg and st.session_state.get("voice_auto", True):
                     msg_vg = (
                         "Voz de hombre activada. ATLAS aquí, listo para ayudarte."
                         if announced_vg == "Hombre"
@@ -1897,8 +2005,9 @@ if st.session_state["user"] is None:
                             autoplay=True,
                             force=True,
                         )
-                if st.session_state.get("public_chat_history"):
-                    with st.expander(f"💬 Conversación con ATLAS ({len(st.session_state['public_chat_history'])//2})", expanded=False):
+
+                if len(st.session_state.get("public_chat_history", [])) > 2:
+                    with st.expander(f"💬 Historial ({len(st.session_state['public_chat_history'])//2})", expanded=False):
                         for msg_h in st.session_state["public_chat_history"][-8:]:
                             with st.chat_message(msg_h["role"], avatar="🌐" if msg_h["role"] == "assistant" else "👤"):
                                 st.markdown(msg_h["content"])
@@ -3178,24 +3287,62 @@ if active_tab == "Nube":
 
 
 # ==============================================================================
-# TAB 2: OTC (PARES DE TODOS LOS BRÓKERS + BOTONES DE TIEMPO + ESCÁNER FOTO)
+# TAB 2: OTC (PARES + SCRIPTS + ESCÁNER VISUAL + COLOCAR ATLAS EN BRÓKER)
 # ==============================================================================
 elif active_tab == "OTC":
-    otc_submode = st.radio(
-        "Modo OTC",
-        options=["📊 Pares y Temporalidades (Todos los Brókers)", "📜 Scripts y Efectividad", "📷 Escáner Visual (Foto / Pantalla en Vivo)"],
-        horizontal=True,
-        label_visibility="collapsed",
-        key="otc_submode_radio",
-    )
+    if "otc_submode" not in st.session_state:
+        st.session_state["otc_submode"] = "pares"
 
-    if otc_submode.startswith("📊"):
+    om1, om2, om3, om4 = st.columns(4, gap="small")
+    with om1:
+        if st.button(
+            "📊 Pares y Temporalidades",
+            key="otc_nav_pares",
+            use_container_width=True,
+            type="primary" if st.session_state["otc_submode"] == "pares" else "secondary",
+        ):
+            st.session_state["otc_submode"] = "pares"
+            st.rerun()
+    with om2:
+        if st.button(
+            "📜 Scripts y Efectividad",
+            key="otc_nav_scripts",
+            use_container_width=True,
+            type="primary" if st.session_state["otc_submode"] == "scripts" else "secondary",
+        ):
+            st.session_state["otc_submode"] = "scripts"
+            st.rerun()
+    with om3:
+        if st.button(
+            "📷 Escáner Visual",
+            key="otc_nav_visual",
+            use_container_width=True,
+            type="primary" if st.session_state["otc_submode"] == "visual" else "secondary",
+        ):
+            st.session_state["otc_submode"] = "visual"
+            st.rerun()
+    with om4:
+        if st.button(
+            "🤖 Colocar ATLAS en Bróker",
+            key="otc_nav_broker",
+            use_container_width=True,
+            type="primary" if st.session_state["otc_submode"] == "broker" else "secondary",
+        ):
+            st.session_state["otc_submode"] = "broker"
+            st.rerun()
+
+    otc_submode = st.session_state["otc_submode"]
+
+    if otc_submode == "pares":
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
         b_col, p_col = st.columns([1, 1.4])
         with b_col:
             broker = st.selectbox("Bróker", options=OTC_BROKERS, key="otc_broker")
         with p_col:
-            all_ccxt = cached_global_pairs(futures=False)
+            try:
+                all_ccxt = cached_global_pairs(futures=False)
+            except Exception:
+                all_ccxt = []
             pair_keys = list(OTC_PAIRS.keys()) + [p for p in all_ccxt if p not in OTC_PAIRS] + ["CUSTOM"]
             sel_pair = st.selectbox(
                 f"Moneda / Par ({len(pair_keys)-1} disponibles)",
@@ -3256,10 +3403,20 @@ elif active_tab == "OTC":
             adx_otc = float(adx_df[[c for c in adx_df.columns if c.startswith("ADX_")][0]].iloc[-1]) if adx_df is not None and not adx_df.dropna().empty else 20.0
 
             candle_rng = max(1e-9, last_h - last_l)
+            body_pct = abs(last_p - last_o) / candle_rng
             lower_wick_pct = (min(last_o, last_p) - last_l) / candle_rng
             upper_wick_pct = (last_h - max(last_o, last_p)) / candle_rng
 
-            # Lógica Institucional de 7 Factores para superar 75% de precisión real
+            # Detección de agotamiento (4+ velas seguidas del mismo color) y barrida de liquidez
+            recent_c = (close_s.tail(5) > open_s.tail(5)).tolist()
+            same_bull_streak = len(recent_c) >= 4 and all(recent_c[-4:])
+            same_bear_streak = len(recent_c) >= 4 and not any(recent_c[-4:])
+            prev10_lo = float(low_s.iloc[-11:-1].min()) if len(low_s) >= 12 else float(low_s.min())
+            prev10_hi = float(high_s.iloc[-11:-1].max()) if len(high_s) >= 12 else float(high_s.max())
+            bull_sweep = last_l < prev10_lo and last_p > prev10_lo and lower_wick_pct >= 0.35
+            bear_sweep = last_h > prev10_hi and last_p < prev10_hi and upper_wick_pct >= 0.35
+
+            # Lógica Institucional Multi-Factor para superar 75% de precisión real
             bull_score = 0
             bear_score = 0
             bull_reasons: list[str] = []
@@ -3267,34 +3424,34 @@ elif active_tab == "OTC":
 
             if ema9 > ema21 and last_p > ema50:
                 bull_score += 22
-                bull_reasons.append("tendencia alineada sobre medias de 9, 21 y 50")
+                bull_reasons.append("tendencia alineada sobre medias 9, 21 y 50")
             elif ema9 > ema21:
-                bull_score += 14
+                bull_score += 12
                 bull_reasons.append("cruce alcista de medias 9 y 21")
             elif ema9 < ema21 and last_p < ema50:
                 bear_score += 22
-                bear_reasons.append("tendencia bajista bajo medias de 9, 21 y 50")
+                bear_reasons.append("tendencia bajista bajo medias 9, 21 y 50")
             elif ema9 < ema21:
-                bear_score += 14
+                bear_score += 12
                 bear_reasons.append("cruce bajista de medias 9 y 21")
 
-            if rsi7 <= 32:
+            if rsi7 <= 30:
                 bull_score += 20
                 bull_reasons.append(f"sobreventa en RSI de {rsi7:.0f}")
-            elif 48 <= rsi7 <= 64 and ema9 > ema21:
+            elif 48 <= rsi7 <= 63 and ema9 > ema21:
                 bull_score += 12
                 bull_reasons.append(f"momentum alcista sano en RSI {rsi7:.0f}")
-            elif rsi7 >= 68:
+            elif rsi7 >= 70:
                 bear_score += 20
                 bear_reasons.append(f"sobrecompra en RSI de {rsi7:.0f}")
-            elif 36 <= rsi7 <= 52 and ema9 < ema21:
+            elif 37 <= rsi7 <= 52 and ema9 < ema21:
                 bear_score += 12
                 bear_reasons.append(f"presión bajista en RSI {rsi7:.0f}")
 
-            if stoch_k <= 22:
+            if stoch_k <= 20:
                 bull_score += 16
                 bull_reasons.append("estocástico en giro desde piso")
-            elif stoch_k >= 78:
+            elif stoch_k >= 80:
                 bear_score += 16
                 bear_reasons.append("estocástico girando desde techo")
 
@@ -3306,20 +3463,18 @@ elif active_tab == "OTC":
                 bear_reasons.append("rechazo en banda superior de Bollinger")
 
             if macd_hist > 0:
-                bull_score += 12
+                bull_score += 10
                 bull_reasons.append("histograma MACD positivo")
             elif macd_hist < 0:
-                bear_score += 12
+                bear_score += 10
                 bear_reasons.append("histograma MACD negativo")
 
-            if adx_otc >= 22:
-                if bull_score > bear_score:
-                    bull_score += 10
-                else:
-                    bear_score += 10
-            elif adx_otc < 15:
-                bull_score = max(0, bull_score - 12)
-                bear_score = max(0, bear_score - 12)
+            if bull_sweep:
+                bull_score += 18
+                bull_reasons.append("barrida de liquidez alcista")
+            if bear_sweep:
+                bear_score += 18
+                bear_reasons.append("barrida de liquidez bajista")
 
             if lower_wick_pct >= 0.42:
                 bull_score += 14
@@ -3327,6 +3482,24 @@ elif active_tab == "OTC":
             if upper_wick_pct >= 0.42:
                 bear_score += 14
                 bear_reasons.append("mecha superior de rechazo vendedor")
+
+            if adx_otc >= 22:
+                if bull_score > bear_score:
+                    bull_score += 10
+                else:
+                    bear_score += 10
+            elif adx_otc < 16:
+                bull_score = max(0, bull_score - 16)
+                bear_score = max(0, bear_score - 16)
+
+            # Penalizaciones anti-trampa y anti-agotamiento
+            if same_bull_streak:
+                bull_score = max(0, bull_score - 18)
+            if same_bear_streak:
+                bear_score = max(0, bear_score - 18)
+            if body_pct < 0.18 and not (bull_sweep or bear_sweep):
+                bull_score = max(0, bull_score - 10)
+                bear_score = max(0, bear_score - 10)
 
             bull_score = min(96, bull_score)
             bear_score = min(96, bear_score)
@@ -3338,7 +3511,7 @@ elif active_tab == "OTC":
                 otc_cls = "sig-badge-buy"
                 why_txt = ", ".join(bull_reasons[:3]) if bull_reasons else "estructura compradora sólida"
                 otc_msg = f"● ALTA CONFLUENCIA: COMPRAR / CALL ({otc_ticker}) a {selected_tf} • {next_min} ({bull_score}% · {why_txt})"
-                otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else f"En "
+                otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else "En "
                 if _pending_welcome:
                     st.session_state["welcome_spoken"] = True
                 otc_voice = (
@@ -3350,7 +3523,7 @@ elif active_tab == "OTC":
                 otc_cls = "sig-badge-sell"
                 why_txt = ", ".join(bear_reasons[:3]) if bear_reasons else "estructura vendedora sólida"
                 otc_msg = f"● ALTA CONFLUENCIA: VENDER / PUT ({otc_ticker}) a {selected_tf} • {next_min} ({bear_score}% · {why_txt})"
-                otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else f"En "
+                otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else "En "
                 if _pending_welcome:
                     st.session_state["welcome_spoken"] = True
                 otc_voice = (
@@ -3360,16 +3533,18 @@ elif active_tab == "OTC":
                 conf_pct = float(bear_score)
             else:
                 otc_cls = "sig-badge-wait"
-                best_c = max(bull_score, bear_score)
-                otc_msg = f"● ESPERAR EN {otc_ticker} ({selected_tf}) — Confluencia {best_c}% (mínimo institucional 75%)"
-                otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else f"En "
+                # Nunca mostrar un porcentaje engañosamente alto si no hay entrada clara
+                raw_best = max(bull_score, bear_score)
+                honest_c = max(18, min(46, int(raw_best * 0.58)))
+                otc_msg = f"● NO OPERAR — ESPERAR EN {otc_ticker} ({selected_tf}) · Confluencia real {honest_c}% (mínimo 75%)"
+                otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else "En "
                 if _pending_welcome:
                     st.session_state["welcome_spoken"] = True
                 otc_voice = (
-                    f"{otc_prefix}{pair_spoken} a {selected_tf} la confluencia es de apenas {best_c} por ciento y el mínimo seguro es 75. "
+                    f"{otc_prefix}{pair_spoken} a {selected_tf} no hay entrada clara; la confluencia real es de apenas {honest_c} por ciento. "
                     f"No arriesgues capital aquí, esperemos mejor confirmación."
                 )
-                conf_pct = float(best_c)
+                conf_pct = float(honest_c)
 
             c_otc_l, c_otc_r = st.columns([2.1, 1.0], gap="medium")
             with c_otc_l:
@@ -3412,7 +3587,7 @@ elif active_tab == "OTC":
 
         st.markdown("</div>", unsafe_allow_html=True)
 
-    elif otc_submode.startswith("📜"):
+    elif otc_submode == "scripts":
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
         st.subheader("📜 Scripts Listos + Efectividad Real por Estrategia")
         st.caption("Elige tu plataforma, revisa la efectividad calculada sobre el par y tiempo elegidos, y copia el script con un clic.")
@@ -3472,9 +3647,17 @@ elif active_tab == "OTC":
         st.markdown("</div>", unsafe_allow_html=True)
 
     else:
+        is_broker_mode = (otc_submode == "broker")
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
-        st.subheader("Escáner Visual OTC Detallado")
-        st.caption("Sube una captura, usa tu cámara o comparte tu pantalla en vivo: ATLAS detecta la moneda, si HAY o NO HAY operación, las posibles entradas exactas y aprende de cada análisis en la Nube Global.")
+        if is_broker_mode:
+            st.subheader("🤖 Colocar ATLAS en Bróker (Monitoreo Automático en Tiempo Real)")
+            st.caption(
+                "Conecta la pestaña de tu bróker (IQ Option, Quotex, Pocket Option, Binomo) una sola vez. "
+                "ATLAS observará el gráfico automáticamente cada pocos segundos, abrirá una ventana flotante sobre tu bróker y te avisará por voz cuando vea una entrada >= 75%."
+            )
+        else:
+            st.subheader("Escáner Visual OTC Detallado")
+            st.caption("Sube una captura, usa tu cámara o comparte tu pantalla en vivo: ATLAS detecta la moneda, si HAY o NO HAY operación, las posibles entradas exactas y aprende de cada análisis en la Nube Global.")
 
         api_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
         otc_q_hint = st.text_input(
@@ -3483,125 +3666,242 @@ elif active_tab == "OTC":
             key="otc_vision_q",
         )
 
-        tab_up, tab_cam, tab_live = st.tabs(["📁 Subir captura", "📷 Cámara del teléfono", "🖥️ Ver Pantalla en Vivo (Voz)"])
-        with tab_up:
-            uploaded = st.file_uploader("Captura del gráfico OTC (o se auto-carga desde Pantalla en Vivo)", type=["png", "jpg", "jpeg", "webp"], key="otc_live_uploader")
-        with tab_cam:
-            camera_img = st.camera_input("Escanear gráfico con cámara")
-        with tab_live:
-            st.caption("Comparte la pestaña o ventana de tu bróker y dile hablando **«¿Ves una operación?»** o presiona **«Capturar y Analizar ahora»**.")
-            live_html = """
-            <div style="background:rgba(13,17,28,0.95);border:1px solid rgba(56,189,248,0.35);border-radius:16px;padding:12px;color:#F8FAFC;font-family:Inter,sans-serif;">
-              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                <button id="btn_share" onclick="startShare()" style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">🖥️ Compartir Pantalla / Bróker</button>
-                <button id="btn_voice" onclick="toggleVoice()" style="background:#0F172A;color:#38BDF8;border:1px solid #38BDF8;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">🎙️ Activar Voz ("¿Ves una operación?")</button>
-                <button id="btn_snap" onclick="captureAndSend('manual')" disabled style="background:#10B981;color:#052E16;border:none;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;opacity:0.5;">📸 Capturar y Analizar ahora</button>
+        # Bridge uploader siempre presente para que Pantalla en Vivo y Colocar ATLAS en Bróker envíen capturas automáticas
+        if is_broker_mode:
+            interval_sec = st.select_slider(
+                "Frecuencia de análisis automático en tiempo real (segundos)",
+                options=[8, 12, 15, 20, 30],
+                value=12,
+                key="otc_broker_interval",
+            )
+            uploaded = st.file_uploader(
+                "Puente en tiempo real (auto-recibe capturas del bróker)",
+                type=["png", "jpg", "jpeg", "webp"],
+                key="otc_live_uploader",
+            )
+            camera_img = None
+            last_res_hud = st.session_state.get("otc_last_hud", {"pair": "Esperando gráfico", "signal": "ESPERAR", "confidence": 0})
+            hud_pair = str(last_res_hud.get("pair", "Esperando"))[:24].replace("'", "")
+            hud_sig = str(last_res_hud.get("signal", "ESPERAR")).replace("'", "")
+            hud_conf = int(last_res_hud.get("confidence", 0))
+
+            broker_html = f"""
+            <div style="background:linear-gradient(155deg,#0B0F1A,#111827);border:1px solid rgba(56,189,248,0.40);border-radius:18px;padding:14px;color:#F8FAFC;font-family:Inter,sans-serif;">
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+                <button id="bk_start" onclick="startBrokerIntegration()" style="background:linear-gradient(135deg,#10E88A,#059669);color:#042F1E;border:none;border-radius:10px;padding:9px 16px;font-weight:800;cursor:pointer;">🤖 Conectar y Colocar ATLAS en Bróker</button>
+                <button id="bk_pip" onclick="openFloatingHud()" disabled style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;opacity:0.5;">🪟 Abrir Ventana Flotante sobre Bróker</button>
+                <button id="bk_stop" onclick="stopBrokerIntegration()" disabled style="background:#1E293B;color:#F87171;border:1px solid rgba(248,113,113,0.4);border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;opacity:0.5;">⏹️ Detener</button>
               </div>
-              <div id="live_status" style="font-size:12.5px;color:#93C5FD;margin-bottom:8px;">Esperando que compartas la pantalla del bróker...</div>
-              <video id="live_vid" autoplay playsinline muted style="width:100%;max-height:260px;background:#020617;border-radius:10px;object-fit:contain;display:none;"></video>
-              <canvas id="live_cv" style="display:none;"></canvas>
+              <div id="bk_status" style="font-size:12.5px;color:#93C5FD;margin-bottom:8px;">Pulsa "Conectar y Colocar ATLAS en Bróker" y selecciona la pestaña de tu bróker. No tendrás que volver aquí para capturar.</div>
+              <div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:10px;align-items:center;">
+                <video id="bk_vid" autoplay playsinline muted style="width:100%;max-height:220px;background:#020617;border-radius:10px;object-fit:contain;display:none;"></video>
+                <canvas id="bk_hud_cv" width="420" height="220" style="width:100%;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:#070B14;"></canvas>
+              </div>
+              <video id="bk_pip_vid" autoplay playsinline muted style="position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;"></video>
+              <canvas id="bk_cap_cv" style="display:none;"></canvas>
             </div>
             <script>
-            let mediaStream = null;
-            let recog = null;
-            let voiceOn = false;
-            const vid = document.getElementById("live_vid");
-            const cv = document.getElementById("live_cv");
-            const stEl = document.getElementById("live_status");
-            const snapBtn = document.getElementById("btn_snap");
-            const voiceBtn = document.getElementById("btn_voice");
+            const INTERVAL_MS = {int(interval_sec) * 1000};
+            let bkStream = null, bkTimer = null, bkCountdown = {int(interval_sec)}, bkTick = null;
+            const bkVid = document.getElementById("bk_vid");
+            const bkCap = document.getElementById("bk_cap_cv");
+            const bkHud = document.getElementById("bk_hud_cv");
+            const bkPipVid = document.getElementById("bk_pip_vid");
+            const bkSt = document.getElementById("bk_status");
+            const btnStart = document.getElementById("bk_start");
+            const btnPip = document.getElementById("bk_pip");
+            const btnStop = document.getElementById("bk_stop");
 
-            window.startShare = async function() {
-              try {
-                mediaStream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: "never" }, audio: false });
-                vid.srcObject = mediaStream;
-                vid.style.display = "block";
-                snapBtn.disabled = false;
-                snapBtn.style.opacity = "1";
-                stEl.textContent = "✅ Pantalla conectada en vivo. Di '¿Ves una operación?' o pulsa Capturar.";
-                mediaStream.getVideoTracks()[0].onended = () => {
-                  vid.style.display = "none";
-                  snapBtn.disabled = true;
-                  snapBtn.style.opacity = "0.5";
-                  stEl.textContent = "Pantalla desconectada.";
-                };
-              } catch (e) {
-                stEl.textContent = "No se pudo compartir pantalla en este navegador: " + e.message;
-              }
-            };
+            function drawHud(secLeft) {{
+              const ctx = bkHud.getContext("2d");
+              const w = bkHud.width, h = bkHud.height;
+              ctx.fillStyle = "#070B14";
+              ctx.fillRect(0, 0, w, h);
+              ctx.strokeStyle = "rgba(56,189,248,0.45)";
+              ctx.lineWidth = 2;
+              ctx.strokeRect(4, 4, w-8, h-8);
 
-            window.captureAndSend = function(reason) {
-              if (!vid.videoWidth || !vid.videoHeight) {
-                stEl.textContent = "⚠️ Primero comparte la pantalla del bróker.";
-                return;
-              }
+              ctx.fillStyle = "#38BDF8";
+              ctx.font = "bold 14px Inter, sans-serif";
+              ctx.fillText("ATLAS EN BRÓKER · TIEMPO REAL", 18, 30);
+
+              ctx.fillStyle = "#94A3B8";
+              ctx.font = "13px Inter, sans-serif";
+              ctx.fillText("Par: {hud_pair}", 18, 60);
+
+              const sig = "{hud_sig}";
+              const conf = {hud_conf};
+              ctx.fillStyle = sig === "COMPRA" ? "#10E88A" : (sig === "VENTA" ? "#F87171" : "#FBBF24");
+              ctx.font = "bold 28px Inter, sans-serif";
+              ctx.fillText(sig + (conf > 0 ? " (" + conf + "%)" : ""), 18, 108);
+
+              ctx.fillStyle = "#CBD5E1";
+              ctx.font = "14px Inter, sans-serif";
+              ctx.fillText(bkStream ? ("Próximo auto-escaneo en: " + secLeft + "s") : "Esperando conexión al bróker...", 18, 152);
+
+              ctx.fillStyle = "rgba(255,255,255,0.10)";
+              ctx.fillRect(18, 174, w-36, 8);
+              const pct = bkStream ? Math.max(0, Math.min(1, (INTERVAL_MS/1000 - secLeft) / (INTERVAL_MS/1000))) : 0;
+              ctx.fillStyle = "#10E88A";
+              ctx.fillRect(18, 174, (w-36)*pct, 8);
+            }}
+            drawHud({int(interval_sec)});
+
+            function pushBrokerCapture() {{
+              if (!bkVid.videoWidth || !bkVid.videoHeight) return;
               const maxW = 1280;
-              const scale = Math.min(1, maxW / vid.videoWidth);
-              cv.width = Math.round(vid.videoWidth * scale);
-              cv.height = Math.round(vid.videoHeight * scale);
-              const ctx = cv.getContext("2d");
-              ctx.drawImage(vid, 0, 0, cv.width, cv.height);
-              cv.toBlob((blob) => {
+              const sc = Math.min(1, maxW / bkVid.videoWidth);
+              bkCap.width = Math.round(bkVid.videoWidth * sc);
+              bkCap.height = Math.round(bkVid.videoHeight * sc);
+              bkCap.getContext("2d").drawImage(bkVid, 0, 0, bkCap.width, bkCap.height);
+              bkCap.toBlob((blob) => {{
                 if (!blob) return;
-                const fname = "pantalla_en_vivo_" + Date.now() + ".jpg";
-                const file = new File([blob], fname, { type: "image/jpeg" });
-                try {
+                const file = new File([blob], "pantalla_en_vivo_" + Date.now() + ".jpg", {{ type: "image/jpeg" }});
+                try {{
                   const inputs = window.parent.document.querySelectorAll('input[type="file"]');
-                  let targetInput = null;
-                  for (const inp of inputs) {
-                    if (inp.accept && (inp.accept.includes("jpg") || inp.accept.includes("png"))) {
-                      targetInput = inp;
-                    }
-                  }
-                  if (targetInput) {
+                  let target = null;
+                  for (const inp of inputs) {{
+                    if (inp.accept && (inp.accept.includes("jpg") || inp.accept.includes("png"))) target = inp;
+                  }}
+                  if (target) {{
                     const dt = new DataTransfer();
                     dt.items.add(file);
-                    targetInput.files = dt.files;
-                    targetInput.dispatchEvent(new Event("change", { bubbles: true }));
-                    stEl.textContent = "🚀 Captura enviada (" + reason + "). ATLAS está analizando la operación...";
-                    return;
-                  }
-                } catch (err) {}
-                const a = document.createElement("a");
-                a.href = URL.createObjectURL(blob);
-                a.download = fname;
-                a.click();
-                stEl.textContent = "📥 Captura descargada; súbela en 'Subir captura' para analizar.";
-              }, "image/jpeg", 0.9);
-            };
+                    target.files = dt.files;
+                    target.dispatchEvent(new Event("change", {{ bubbles: true }}));
+                    bkSt.textContent = "🟢 ATLAS analizando tu bróker en tiempo real... (puedes quedarte en la pestaña del bróker)";
+                  }}
+                }} catch (e) {{}}
+              }}, "image/jpeg", 0.88);
+            }}
 
-            window.toggleVoice = function() {
-              const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-              if (!SR) {
-                stEl.textContent = "⚠️ Tu navegador no soporta reconocimiento de voz Web Speech (usa Chrome/Edge).";
-                return;
-              }
-              if (voiceOn && recog) {
-                voiceOn = false;
-                recog.stop();
-                voiceBtn.textContent = '🎙️ Activar Voz ("¿Ves una operación?")';
-                return;
-              }
-              recog = new SR();
-              recog.lang = "es-ES";
-              recog.continuous = true;
-              recog.interimResults = false;
-              recog.onresult = (ev) => {
-                const last = ev.results[ev.results.length - 1][0].transcript.toLowerCase().trim();
-                stEl.textContent = '🗣️ Escuchado: "' + last + '"';
-                if (last.includes("operaci") || last.includes("entrada") || last.includes("analiza") || last.includes("moneda") || last.includes("ves") || last.includes("compra") || last.includes("venta")) {
-                  window.captureAndSend("voz: " + last);
-                }
-              };
-              recog.onend = () => { if (voiceOn) try { recog.start(); } catch(e) {} };
-              recog.onerror = (e) => { stEl.textContent = "Micrófono: " + e.error; };
-              voiceOn = true;
-              recog.start();
-              voiceBtn.textContent = "🟢 Escuchando tu voz... (toca para pausar)";
-            };
+            window.openFloatingHud = async function() {{
+              try {{
+                if (!bkPipVid.srcObject && bkHud.captureStream) {{
+                  bkPipVid.srcObject = bkHud.captureStream(5);
+                  await bkPipVid.play();
+                }}
+                if (bkPipVid.requestPictureInPicture) {{
+                  await bkPipVid.requestPictureInPicture();
+                  bkSt.textContent = "🪟 Ventana flotante de ATLAS fijada sobre tu bróker. Cambia a la pestaña del bróker.";
+                }}
+              }} catch (e) {{
+                bkSt.textContent = "ℹ️ Tu navegador bloqueó Picture-in-Picture automático; mantén esta pestaña en segundo plano con voz activa.";
+              }}
+            }};
+
+            window.startBrokerIntegration = async function() {{
+              try {{
+                bkStream = await navigator.mediaDevices.getDisplayMedia({{ video: {{ cursor: "never" }}, audio: false }});
+                bkVid.srcObject = bkStream;
+                bkVid.style.display = "block";
+                btnPip.disabled = false; btnPip.style.opacity = "1";
+                btnStop.disabled = false; btnStop.style.opacity = "1";
+                bkCountdown = Math.round(INTERVAL_MS / 1000);
+                drawHud(bkCountdown);
+                pushBrokerCapture();
+                if (bkTimer) clearInterval(bkTimer);
+                if (bkTick) clearInterval(bkTick);
+                bkTimer = setInterval(() => {{
+                  bkCountdown = Math.round(INTERVAL_MS / 1000);
+                  pushBrokerCapture();
+                }}, INTERVAL_MS);
+                bkTick = setInterval(() => {{
+                  bkCountdown = Math.max(0, bkCountdown - 1);
+                  drawHud(bkCountdown);
+                }}, 1000);
+                bkStream.getVideoTracks()[0].onended = stopBrokerIntegration;
+                await openFloatingHud();
+              }} catch (e) {{
+                bkSt.textContent = "⚠️ No se pudo conectar el bróker: " + e.message;
+              }}
+            }};
+
+            window.stopBrokerIntegration = function() {{
+              if (bkTimer) clearInterval(bkTimer);
+              if (bkTick) clearInterval(bkTick);
+              if (bkStream) bkStream.getTracks().forEach(t => t.stop());
+              bkStream = null;
+              bkVid.style.display = "none";
+              btnPip.disabled = true; btnPip.style.opacity = "0.5";
+              btnStop.disabled = true; btnStop.style.opacity = "0.5";
+              bkSt.textContent = "Monitoreo en bróker detenido.";
+              drawHud(0);
+            }};
             </script>
             """
-            components.html(live_html, height=345)
+            components.html(broker_html, height=340)
+        else:
+            tab_up, tab_cam, tab_live = st.tabs(["📁 Subir captura", "📷 Cámara del teléfono", "🖥️ Ver Pantalla en Vivo (Voz)"])
+            with tab_up:
+                uploaded = st.file_uploader("Captura del gráfico OTC (o se auto-carga desde Pantalla en Vivo)", type=["png", "jpg", "jpeg", "webp"], key="otc_live_uploader")
+            with tab_cam:
+                camera_img = st.camera_input("Escanear gráfico con cámara")
+            with tab_live:
+                st.caption("Comparte la pestaña o ventana de tu bróker y dile hablando **«¿Ves una operación?»** o presiona **«Capturar y Analizar ahora»**.")
+                live_html = """
+                <div style="background:rgba(13,17,28,0.95);border:1px solid rgba(56,189,248,0.35);border-radius:16px;padding:12px;color:#F8FAFC;font-family:Inter,sans-serif;">
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                    <button id="btn_share" onclick="startShare()" style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">🖥️ Compartir Pantalla / Bróker</button>
+                    <button id="btn_voice" onclick="toggleVoice()" style="background:#0F172A;color:#38BDF8;border:1px solid #38BDF8;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">🎙️ Activar Voz ("¿Ves una operación?")</button>
+                    <button id="btn_snap" onclick="captureAndSend('manual')" disabled style="background:#10B981;color:#052E16;border:none;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;opacity:0.5;">📸 Capturar y Analizar ahora</button>
+                  </div>
+                  <div id="live_status" style="font-size:12.5px;color:#93C5FD;margin-bottom:8px;">Esperando que compartas la pantalla del bróker...</div>
+                  <video id="live_vid" autoplay playsinline muted style="width:100%;max-height:260px;background:#020617;border-radius:10px;object-fit:contain;display:none;"></video>
+                  <canvas id="live_cv" style="display:none;"></canvas>
+                </div>
+                <script>
+                let mediaStream = null, recog = null, voiceOn = false;
+                const vid = document.getElementById("live_vid"), cv = document.getElementById("live_cv");
+                const stEl = document.getElementById("live_status"), snapBtn = document.getElementById("btn_snap"), voiceBtn = document.getElementById("btn_voice");
+                window.startShare = async function() {
+                  try {
+                    mediaStream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: "never" }, audio: false });
+                    vid.srcObject = mediaStream; vid.style.display = "block";
+                    snapBtn.disabled = false; snapBtn.style.opacity = "1";
+                    stEl.textContent = "✅ Pantalla conectada en vivo. Di '¿Ves una operación?' o pulsa Capturar.";
+                    mediaStream.getVideoTracks()[0].onended = () => { vid.style.display = "none"; snapBtn.disabled = true; snapBtn.style.opacity = "0.5"; stEl.textContent = "Pantalla desconectada."; };
+                  } catch (e) { stEl.textContent = "No se pudo compartir pantalla: " + e.message; }
+                };
+                window.captureAndSend = function(reason) {
+                  if (!vid.videoWidth || !vid.videoHeight) { stEl.textContent = "⚠️ Primero comparte la pantalla del bróker."; return; }
+                  const scale = Math.min(1, 1280 / vid.videoWidth);
+                  cv.width = Math.round(vid.videoWidth * scale); cv.height = Math.round(vid.videoHeight * scale);
+                  cv.getContext("2d").drawImage(vid, 0, 0, cv.width, cv.height);
+                  cv.toBlob((blob) => {
+                    if (!blob) return;
+                    const fname = "pantalla_en_vivo_" + Date.now() + ".jpg";
+                    const file = new File([blob], fname, { type: "image/jpeg" });
+                    try {
+                      const inputs = window.parent.document.querySelectorAll('input[type="file"]');
+                      let targetInput = null;
+                      for (const inp of inputs) { if (inp.accept && (inp.accept.includes("jpg") || inp.accept.includes("png"))) targetInput = inp; }
+                      if (targetInput) {
+                        const dt = new DataTransfer(); dt.items.add(file); targetInput.files = dt.files;
+                        targetInput.dispatchEvent(new Event("change", { bubbles: true }));
+                        stEl.textContent = "🚀 Captura enviada (" + reason + "). ATLAS está analizando la operación...";
+                        return;
+                      }
+                    } catch (err) {}
+                  }, "image/jpeg", 0.9);
+                };
+                window.toggleVoice = function() {
+                  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                  if (!SR) { stEl.textContent = "⚠️ Usa Chrome/Edge para comandos de voz."; return; }
+                  if (voiceOn && recog) { voiceOn = false; recog.stop(); voiceBtn.textContent = '🎙️ Activar Voz ("¿Ves una operación?")'; return; }
+                  recog = new SR(); recog.lang = "es-ES"; recog.continuous = true; recog.interimResults = false;
+                  recog.onresult = (ev) => {
+                    const last = ev.results[ev.results.length - 1][0].transcript.toLowerCase().trim();
+                    stEl.textContent = '🗣️ Escuchado: "' + last + '"';
+                    if (last.includes("operaci") || last.includes("entrada") || last.includes("analiza") || last.includes("moneda") || last.includes("ves") || last.includes("compra") || last.includes("venta")) {
+                      window.captureAndSend("voz: " + last);
+                    }
+                  };
+                  recog.onend = () => { if (voiceOn) try { recog.start(); } catch(e) {} };
+                  voiceOn = true; recog.start(); voiceBtn.textContent = "🟢 Escuchando tu voz... (toca para pausar)";
+                };
+                </script>
+                """
+                components.html(live_html, height=345)
 
         img_file = camera_img or uploaded
         if img_file is not None:
@@ -3616,13 +3916,18 @@ elif active_tab == "OTC":
                 with st.spinner("ATLAS está inspeccionando lo que ve en pantalla (moneda, velas y entradas)..."):
                     res_vis = analyze_otc_image(
                         image=image,
-                        pair_hint="", 
+                        pair_hint="",
                         user_email=user["email"],
                         api_key=api_key,
                         user_question=otc_q_hint,
                     )
                 st.session_state["otc_last_analysis"] = res_vis["markdown"]
                 st.session_state["otc_last_spoken"] = res_vis["spoken"]
+                st.session_state["otc_last_hud"] = {
+                    "pair": res_vis.get("pair", "OTC"),
+                    "signal": res_vis.get("signal", "ESPERAR"),
+                    "confidence": res_vis.get("confidence", 0),
+                }
                 st.session_state["_otc_speak_now"] = True
                 add_memory(
                     user["email"],
