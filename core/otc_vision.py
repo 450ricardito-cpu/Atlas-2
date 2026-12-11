@@ -219,6 +219,28 @@ def _extract_candle_slices(plot: np.ndarray, n_slices: int = 40) -> list[dict[st
     return candles
 
 
+
+
+def _get_pair_personality(pair_str: str) -> str:
+    """Devuelve perfil técnico específico del par o activo para formular un análisis único por moneda."""
+    up = (pair_str or "").upper()
+    if "JPY" in up:
+        return "Par con alta velocidad de impulso en yenes; suele barrer liquidez en niveles redondos (.00/.50) antes de definir dirección."
+    if any(k in up for k in ("BRL", "INR", "MXN", "TRY", "ZAR")):
+        return "Par exótico OTC de algoritmo rápido; tiende a revertir con fuerza tras 4 o 5 velas consecutivas contra zona clave."
+    if "EUR/USD" in up or "EURUSD" in up:
+        return "Par de liquidez institucional limpia; respeta con precisión bloques de órdenes, desequilibrios y retrocesos a soporte/resistencia."
+    if "GBP" in up:
+        return "Par con mechas amplias de cacería de stops; exige confirmación de cierre o rechazo limpio antes de entrar."
+    if any(k in up for k in ("CRYPTO", "BTC", "ETH", "SOL", "XRP", "BNB")):
+        return "Activo cripto de alta volatilidad; propenso a rupturas falsas (fakeouts) sobre máximos antes de continuar el desplazamiento real."
+    if any(k in up for k in ("GOLD", "ORO", "XAU", "XAG")):
+        return "Metal precioso con barridas rápidas de mecha en zonas psicológicas; priorizar rechazo confirmado en extremos."
+    if any(k in up for k in ("US100", "NAS", "SPX", "SP500", "US30", "DAX", "GER40")):
+        return "Índice bursátil direccional; funciona mejor operando a favor de la ruptura de estructura (BOS) y medias móviles."
+    return "Estructura OTC estándar; priorizar confluencia múltiple de tendencia, zona S/R y confirmación de vela sin perseguir impulsos agotados."
+
+
 def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_question: str = "") -> dict[str, Any]:
     """Motor visual OTC avanzado: reconstruye velas, mechas de rechazo, S/R, BOS, agotamiento y confluencia."""
     rgb = image.convert("RGB")
@@ -299,120 +321,180 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
             else:
                 break
 
-    # Patrones de vela en la última vela / últimas 2 velas
-    bull_pinbar = last_c["lower_wick_ratio"] >= 0.44 and last_c["upper_wick_ratio"] <= 0.25 and last_c["body_ratio"] <= 0.45
-    bear_pinbar = last_c["upper_wick_ratio"] >= 0.44 and last_c["lower_wick_ratio"] <= 0.25 and last_c["body_ratio"] <= 0.45
+    # Patrones institucionales de Acción del Precio (últimas 3 velas + estructura de 15 velas)
+    c_prev2 = candles[-3] if len(candles) >= 3 else prev_c
+    bull_pinbar = last_c["lower_wick_ratio"] >= 0.42 and last_c["upper_wick_ratio"] <= 0.25 and last_c["body_ratio"] <= 0.48
+    bear_pinbar = last_c["upper_wick_ratio"] >= 0.42 and last_c["lower_wick_ratio"] <= 0.25 and last_c["body_ratio"] <= 0.48
     bull_engulf = last_c["dir"] > 0 and prev_c["dir"] < 0 and last_c["body_ratio"] > prev_c["body_ratio"] * 1.15
     bear_engulf = last_c["dir"] < 0 and prev_c["dir"] > 0 and last_c["body_ratio"] > prev_c["body_ratio"] * 1.15
-    doji_chop = sum(1 for c in last3 if c["dir"] == 0 or c["body_ratio"] < 0.22) >= 2
+    morning_star = c_prev2["dir"] < 0 and prev_c["body_ratio"] < 0.35 and last_c["dir"] > 0 and last_c["body_ratio"] >= 0.45
+    evening_star = c_prev2["dir"] > 0 and prev_c["body_ratio"] < 0.35 and last_c["dir"] < 0 and last_c["body_ratio"] >= 0.45
 
-    # Puntuación de confluencia Alcista (CALL) vs Bajista (PUT)
+    # Barrida de liquidez (Liquidity Sweep / Fakeout): rompe extremo previo con mecha y cierra dentro
+    prior_window = candles[-15:-1] if len(candles) >= 8 else candles[:-1]
+    prior_high = min(c["high_y"] for c in prior_window) if prior_window else res_y
+    prior_low = max(c["low_y"] for c in prior_window) if prior_window else sup_y
+    bull_sweep = last_c["low_y"] >= prior_low - 0.01 and last_c["body_bot"] < prior_low and last_c["lower_wick_ratio"] >= 0.34
+    bear_sweep = last_c["high_y"] <= prior_high + 0.01 and last_c["body_top"] > prior_high and last_c["upper_wick_ratio"] >= 0.34
+
+    # Break of Structure (BOS) limpio con cuerpo sólido
+    bull_bos = last_c["dir"] > 0 and last_c["body_top"] < prior_high and last_c["body_ratio"] >= 0.55 and last_c["upper_wick_ratio"] <= 0.22
+    bear_bos = last_c["dir"] < 0 and last_c["body_bot"] > prior_low and last_c["body_ratio"] >= 0.55 and last_c["lower_wick_ratio"] <= 0.22
+
+    # Compresión de volatilidad previa (Squeeze)
+    avg_rng_prev = float(np.mean([c["range"] for c in candles[-6:-1]])) if len(candles) >= 6 else last_c["range"]
+    squeeze_breakout = last_c["range"] > avg_rng_prev * 1.35 and last_c["body_ratio"] >= 0.50
+
+    doji_chop = sum(1 for c in last3 if c["dir"] == 0 or c["body_ratio"] < 0.20) >= 2
+    pair_profile = _get_pair_personality(pair_detected)
+
+    # Puntuación de confluencia institucional (0 - 100%)
     call_score = 0
     put_score = 0
     call_reasons: list[str] = []
     put_reasons: list[str] = []
 
     if macro_slope > 0.04:
-        call_score += 22
-        call_reasons.append("tendencia macro alcista")
+        call_score += 20
+        call_reasons.append("estructura macro alcista")
     elif macro_slope < -0.04:
-        put_score += 22
-        put_reasons.append("tendencia macro bajista")
+        put_score += 20
+        put_reasons.append("estructura macro bajista")
 
     if micro_slope > 0.03:
-        call_score += 20
-        call_reasons.append("impulso reciente al alza")
+        call_score += 18
+        call_reasons.append("impulso reciente comprando mínimos")
     elif micro_slope < -0.03:
-        put_score += 20
-        put_reasons.append("impulso reciente a la baja")
+        put_score += 18
+        put_reasons.append("impulso reciente vendiendo máximos")
 
     if near_support:
-        call_score += 20
-        call_reasons.append("precio apoyado en zona de soporte")
+        call_score += 18
+        call_reasons.append("apoyo en zona de soporte clave")
     if near_resistance:
-        put_score += 20
-        put_reasons.append("precio en zona de resistencia")
+        put_score += 18
+        put_reasons.append("rechazo en zona de resistencia clave")
 
     if bull_pinbar:
         call_score += 24
-        call_reasons.append(f"mecha inferior de rechazo ({last_c['lower_wick_ratio']:.0%})")
+        call_reasons.append(f"Pin Bar alcista (mecha inferior {last_c['lower_wick_ratio']:.0%})")
     if bear_pinbar:
         put_score += 24
-        put_reasons.append(f"mecha superior de rechazo ({last_c['upper_wick_ratio']:.0%})")
+        put_reasons.append(f"Estrella fugaz bajista (mecha superior {last_c['upper_wick_ratio']:.0%})")
 
     if bull_engulf:
-        call_score += 20
+        call_score += 22
         call_reasons.append("vela envolvente alcista")
     if bear_engulf:
-        put_score += 20
+        put_score += 22
         put_reasons.append("vela envolvente bajista")
 
-    if bull_pct >= 62:
-        call_score += 14
-    elif bear_pct >= 62:
-        put_score += 14
+    if morning_star:
+        call_score += 20
+        call_reasons.append("patrón Estrella de la Mañana")
+    if evening_star:
+        put_score += 20
+        put_reasons.append("patrón Estrella de la Tarde")
 
-    # Filtro anti-agotamiento OTC: solo frena si hay racha larga contra S/R Y aparece mecha de rechazo o cuerpo débil
+    if bull_sweep:
+        call_score += 24
+        call_reasons.append("barrida de liquidez inferior (fakeout alcista)")
+    if bear_sweep:
+        put_score += 24
+        put_reasons.append("barrida de liquidez superior (fakeout bajista)")
+
+    if bull_bos:
+        call_score += 22
+        call_reasons.append("ruptura de estructura (BOS) con cuerpo sólido")
+    if bear_bos:
+        put_score += 22
+        put_reasons.append("ruptura de estructura bajista (BOS) con cuerpo sólido")
+
+    if squeeze_breakout and last_c["dir"] > 0:
+        call_score += 14
+        call_reasons.append("expansión tras compresión")
+    elif squeeze_breakout and last_c["dir"] < 0:
+        put_score += 14
+        put_reasons.append("expansión bajista tras compresión")
+
+    if bull_pct >= 62:
+        call_score += 12
+    elif bear_pct >= 62:
+        put_score += 12
+
+    # Filtro Anti-Trampa: prohibido comprar directo contra resistencia sin BOS; prohibido vender contra soporte sin BOS
+    trap_warn = ""
+    if near_resistance and not bull_bos and dist_to_res <= 0.14:
+        call_score -= 30
+        trap_warn = "Precio pegado a resistencia sin ruptura confirmada (alto riesgo de rechazo en contra)."
+    if near_support and not bear_bos and dist_to_sup <= 0.14:
+        put_score -= 30
+        trap_warn = "Precio pegado a soporte sin ruptura confirmada (alto riesgo de rebote en contra)."
+
+    # Filtro anti-agotamiento OTC
     exhaustion_warn = ""
-    if streak_len >= 5 and streak_dir > 0 and near_resistance and (last_c["upper_wick_ratio"] >= 0.30 or last_c["body_ratio"] < 0.45):
-        call_score -= 26
-        exhaustion_warn = f"Alerta de agotamiento: {streak_len} velas verdes seguidas con rechazo superior en resistencia."
-    elif streak_len >= 5 and streak_dir < 0 and near_support and (last_c["lower_wick_ratio"] >= 0.30 or last_c["body_ratio"] < 0.45):
-        put_score -= 26
-        exhaustion_warn = f"Alerta de agotamiento: {streak_len} velas rojas seguidas con rechazo inferior en soporte."
+    if streak_len >= 4 and streak_dir > 0 and (near_resistance or last_c["upper_wick_ratio"] >= 0.28):
+        call_score -= 28
+        exhaustion_warn = f"Agotamiento alcista: {streak_len} velas verdes seguidas cerca de techo."
+    elif streak_len >= 4 and streak_dir < 0 and (near_support or last_c["lower_wick_ratio"] >= 0.28):
+        put_score -= 28
+        exhaustion_warn = f"Agotamiento bajista: {streak_len} velas rojas seguidas cerca de piso."
 
     if doji_chop:
-        call_score -= 18
-        put_score -= 18
+        call_score -= 22
+        put_score -= 22
 
-    # Decisión final con umbral estricto
-    if call_score >= 54 and call_score >= put_score + 16:
+    # Umbral Institucional Estricto: mínimo 75% de confluencia y +20 pts de ventaja (cero entradas débiles de 62%)
+    has_pa_call = bull_pinbar or bull_engulf or morning_star or bull_sweep or bull_bos
+    has_pa_put = bear_pinbar or bear_engulf or evening_star or bear_sweep or bear_bos
+
+    if call_score >= 75 and call_score >= put_score + 20 and has_pa_call:
         has_trade = True
         signal = "COMPRA"
-        conf = min(94, max(62, call_score))
-        exp_tf = "1 a 2 minutos" if (bull_pinbar or near_support) else "2 a 3 minutos"
-        verdict_line = f"✅ **HAY OPERACIÓN — COMPRA (CALL)** · Confianza **{conf}%**"
-        reasons_txt = ", ".join(call_reasons) if call_reasons else "estructura alcista limpia"
+        conf = min(96, call_score)
+        exp_tf = "1 a 2 minutos" if (bull_pinbar or bull_sweep or near_support) else "2 a 3 minutos"
+        verdict_line = f"✅ **ALTA PROBABILIDAD — COMPRA (CALL)** · Confluencia **{conf}%**"
+        reasons_txt = ", ".join(call_reasons[:4]) if call_reasons else "estructura alcista limpia"
         entry_desc = (
-            f"Buscar **COMPRA ({exp_tf})** por {reasons_txt}. "
-            "**Gatillo:** entrar en ligero retroceso de apertura o al confirmar cierre por encima de la mecha previa. "
-            "**Invalidación:** si rompe con cuerpo sólido el soporte inmediato."
+            f"Ejecutar **COMPRA ({exp_tf})** en **{pair_detected or 'este activo'}** respaldada por: {reasons_txt}. "
+            "**Gatillo:** entrar en leve retroceso de apertura o al confirmar soporte en la vela previa. "
+            "**Invalidación:** si una vela cierra con cuerpo sólido por debajo del último mínimo."
         )
         spoken_core = (
-            f"Veo operación de compra en {pair_spoken}, con {conf} por ciento de confluencia. "
-            f"Detecto {reasons_txt}. Recomiendo expiración de {exp_tf}."
+            f"En {pair_spoken} detecto una compra sólida con {conf} por ciento de confluencia. "
+            f"Veo {reasons_txt}. Recomiendo expiración de {exp_tf}."
         )
-    elif put_score >= 54 and put_score >= call_score + 16:
+    elif put_score >= 75 and put_score >= call_score + 20 and has_pa_put:
         has_trade = True
         signal = "VENTA"
-        conf = min(94, max(62, put_score))
-        exp_tf = "1 a 2 minutos" if (bear_pinbar or near_resistance) else "2 a 3 minutos"
-        verdict_line = f"✅ **HAY OPERACIÓN — VENTA (PUT)** · Confianza **{conf}%**"
-        reasons_txt = ", ".join(put_reasons) if put_reasons else "estructura bajista limpia"
+        conf = min(96, put_score)
+        exp_tf = "1 a 2 minutos" if (bear_pinbar or bear_sweep or near_resistance) else "2 a 3 minutos"
+        verdict_line = f"✅ **ALTA PROBABILIDAD — VENTA (PUT)** · Confluencia **{conf}%**"
+        reasons_txt = ", ".join(put_reasons[:4]) if put_reasons else "estructura bajista limpia"
         entry_desc = (
-            f"Buscar **VENTA ({exp_tf})** por {reasons_txt}. "
+            f"Ejecutar **VENTA ({exp_tf})** en **{pair_detected or 'este activo'}** respaldada por: {reasons_txt}. "
             "**Gatillo:** entrar tras leve testeo al alza sin superar el máximo de la vela previa. "
             "**Invalidación:** si una vela cierra con cuerpo fuerte encima de la resistencia."
         )
         spoken_core = (
-            f"Veo operación de venta en {pair_spoken}, con {conf} por ciento de confluencia. "
-            f"Detecto {reasons_txt}. Recomiendo expiración de {exp_tf}."
+            f"En {pair_spoken} detecto una venta sólida con {conf} por ciento de confluencia. "
+            f"Veo {reasons_txt}. Recomiendo expiración de {exp_tf}."
         )
     else:
         has_trade = False
         signal = "ESPERAR"
-        conf = max(call_score, put_score)
-        verdict_line = f"⛔ **NO HAY OPERACIÓN EN ESTE MOMENTO (ESPERAR)**"
-        reason_wait = exhaustion_warn or (
-            "Velas de indecisión/mechas cruzadas sin ruptura ni rechazo limpio en zona clave."
+        conf = max(0, min(74, max(call_score, put_score)))
+        verdict_line = f"⛔ **NO OPERAR — ESPERAR CONFIRMACIÓN** · Confluencia actual **{conf}%** (mínimo 75%)"
+        reason_wait = exhaustion_warn or trap_warn or (
+            "Mercado en rango sucio / dojis cruzados sin ventaja estadística."
             if doji_chop
-            else f"Presión mixta ({bull_pct:.0f}% alcista vs {bear_pct:.0f}% bajista) sin ventaja estadística suficiente."
+            else f"Presión insuficiente ({bull_pct:.0f}% alcista vs {bear_pct:.0f}% bajista) sin gatillo institucional claro."
         )
         entry_desc = (
-            f"{reason_wait} Espera una vela de confirmación clara sobre soporte o resistencia antes de arriesgar capital."
+            f"{reason_wait} No arriesgues capital por debajo del 75%: espera barrida de liquidez, envolvente o Pin Bar limpio en zona clave."
         )
         spoken_core = (
-            f"En {pair_spoken} te recomiendo esperar. {reason_wait}"
+            f"En {pair_spoken} la confluencia es de apenas {conf} por ciento, así que no hay entrada segura. {reason_wait}"
         )
 
     macro_txt = "Alcista" if macro_slope > 0.04 else ("Bajista" if macro_slope < -0.04 else "Lateral / Rango")
@@ -422,21 +504,24 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
         else ("En zona de Soporte (piso)" if near_support else "Zona media del rango")
     )
     last_candle_txt = (
-        "Pin Bar alcista (rechazo inferior)" if bull_pinbar
-        else ("Estrella fugaz / rechazo superior" if bear_pinbar
-              else ("Envolvente alcista" if bull_engulf
-                    else ("Envolvente bajista" if bear_engulf
-                          else f"Cuerpo {last_c['body_ratio']:.0%} | Mecha sup. {last_c['upper_wick_ratio']:.0%} / inf. {last_c['lower_wick_ratio']:.0%}")))
+        "Barrida de liquidez alcista" if bull_sweep
+        else ("Barrida de liquidez bajista" if bear_sweep
+              else ("Pin Bar alcista (rechazo inferior)" if bull_pinbar
+                    else ("Estrella fugaz / rechazo superior" if bear_pinbar
+                          else ("Envolvente alcista" if bull_engulf
+                                else ("Envolvente bajista" if bear_engulf
+                                      else f"Cuerpo {last_c['body_ratio']:.0%} | Mecha sup. {last_c['upper_wick_ratio']:.0%} / inf. {last_c['lower_wick_ratio']:.0%}")))))
     )
 
     markdown = (
-        f"### 🔎 Escáner Visual OTC Detallado\n"
+        f"### 🔎 Escáner Visual OTC Institucional\n"
         f"- **🪙 Moneda / Activo:** `{pair_label}`\n"
+        f"- **🧠 Perfil del Par:** {pair_profile}\n"
         f"- **🚦 Veredicto:** {verdict_line}\n"
-        f"- **🎯 Posible Entrada:** {entry_desc}\n"
+        f"- **🎯 Plan / Entrada:** {entry_desc}\n"
         f"- **📊 Estructura:** Macro **{macro_txt}** | Micro **{micro_txt}** | Ubicación: **{zone_txt}**\n"
-        f"- **🕯️ Última Vela:** {last_candle_txt} | Presión reciente: **{bull_pct:.0f}% verde / {bear_pct:.0f}% roja**"
-        + (f"\n- **⚠️ Alerta:** {exhaustion_warn}" if exhaustion_warn else "")
+        f"- **🕯️ Acción del Precio:** {last_candle_txt} | Presión reciente: **{bull_pct:.0f}% verde / {bear_pct:.0f}% roja**"
+        + (f"\n- **⚠️ Alerta de Riesgo:** {exhaustion_warn or trap_warn}" if (exhaustion_warn or trap_warn) else "")
     )
     return {
         "pair": pair_label,
@@ -474,14 +559,15 @@ def analyze_otc_image(
             f"Conocimiento aprendido en la Nube Global:\n{mem_ctx}\n{ocr_extra}{hint_extra}{q_extra}\n\n"
             "INSTRUCCIONES CRÍTICAS:\n"
             "1. MONEDA EXACTA: Lee la pestaña superior izquierda, barra superior o marca de agua central para decir el par EXACTO (ej. EUR/USD (OTC), GBP/JPY (OTC), USD/BRL (OTC), Crypto IDX, Oro). Nunca inventes un par distinto al que aparece en la imagen.\n"
-            "2. LECTURA PROFUNDA DE ACCIÓN DEL PRECIO: Analiza tendencia macro y micro, últimas 5–10 velas, longitud de mechas (rechazo vs agotamiento), soportes/resistencias horizontales, rompimientos (BOS), falsos quiebres (barrida de liquidez) y confluencia de indicadores visibles (RSI, EMA, Estocástico, Bandas de Bollinger).\n"
-            "3. FILTRO ESTRICTO: Si hay rango sucio, dojis cruzados o agotamiento sin confirmación, responde NO HAY OPERACIÓN (ESPERAR). No fuerces entradas.\n\n"
+            "2. LECTURA PROFUNDA DE ACCIÓN DEL PRECIO: Evalúa estructura macro y micro, últimas 5–10 velas, barridas de liquidez (fakeouts), rompimientos (BOS), Pin Bars, envolventes, agotamiento tras rachas de 4+ velas, soportes/resistencias e indicadores visibles (EMA, RSI, Estocástico, Bollinger).\n"
+            "3. ANÁLISIS ÚNICO POR MONEDA Y FILTRO DEL 75%: Adapta el criterio al comportamiento real del par detectado. Si la confluencia estimada es menor al 75%, o el precio está pegado a resistencia (para compra) o soporte (para venta) sin ruptura, responde OBLIGATORIAMENTE 'NO HAY OPERACIÓN (ESPERAR)'. Nunca envíes entradas mediocres de 60%.\n\n"
             "Responde EXACTAMENTE con este formato en español:\n"
             "MONEDA: <nombre exacto del par o activo visible en la imagen, o 'No visible en la captura' si está totalmente recortado>\n"
+            "CONFIANZA: <porcentaje entero de 0 a 96, ej. 84%>\n"
             "OPERACION: <escribe exactamente 'HAY OPERACIÓN: COMPRA (CALL)', 'HAY OPERACIÓN: VENTA (PUT)' o 'NO HAY OPERACIÓN (ESPERAR)'>\n"
             "ENTRADA: <temporalidad/expiración exacta 1m/2m/3m/5m, punto de gatillo exacto e invalidación>\n"
-            "DETALLE: <lectura técnica detallada de tendencia, últimas velas, mechas de rechazo y soportes/resistencias>\n"
-            "VOZ: <resumen hablado claro de 2 a 3 frases diciendo qué moneda es, si hay operación o no y por qué>"
+            "DETALLE: <análisis técnico único para esta moneda: tendencia, estructura, mechas de rechazo, liquidez y soporte/resistencia>\n"
+            "VOZ: <resumen hablado directo de 2 a 3 frases diciendo moneda, porcentaje de confianza, si hay operación o esperar y el motivo técnico>"
         )
         resp = client.models.generate_content(
             model="gemini-2.5-flash",
@@ -495,7 +581,12 @@ def analyze_otc_image(
             return m.group(1).strip() if m else default
 
         pair_out = _extract("MONEDA", ocr_pre or pair_hint or "No visible en la captura")
+        conf_raw = _extract("CONFIANZA", "70%")
+        m_conf = re.search(r"(\d{1,3})", conf_raw)
+        conf_val = min(96, max(10, int(m_conf.group(1)))) if m_conf else 68
         op_out = _extract("OPERACION", "NO HAY OPERACIÓN (ESPERAR)")
+        if "HAY OPERACIÓN" in op_out.upper() and "NO HAY OPERACIÓN" not in op_out.upper() and conf_val < 75:
+            op_out = f"NO HAY OPERACIÓN (ESPERAR — Confluencia {conf_val}% < 75%)"
         entry_out = _extract("ENTRADA", raw[:260])
         detail_out = _extract("DETALLE", raw)
         spoken_out = _extract("VOZ", f"En {pair_out}: {op_out}. {entry_out[:180]}")
@@ -508,7 +599,7 @@ def analyze_otc_image(
         markdown = (
             f"### 🔎 Escáner Visual OTC Detallado\n"
             f"- **🪙 Moneda / Activo:** `{pair_out}`\n"
-            f"- **🚦 Veredicto:** {badge} **{op_out}**\n"
+            f"- **🚦 Veredicto:** {badge} **{op_out}** · Confianza **{conf_val}%**\n"
             f"- **🎯 Posible Entrada:** {entry_out}\n"
             f"- **📊 Lectura Detallada:** {detail_out}"
         )
