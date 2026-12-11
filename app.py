@@ -1834,122 +1834,90 @@ if st.session_state["user"] is None:
                 unsafe_allow_html=True,
             )
 
-            # 2. Izquierda: Burbuja 3D debajo del saludo + Barra Antigravity debajo de la burbuja
-            #    Derecha: Lo que dice ATLAS ("al lado de todo eso el lado derecho el texto que dice")
+            # Procesar pregunta pendiente antes de renderizar la esfera única y la respuesta
+            pending_hero_q = st.session_state.pop("_pending_hero_q", None)
+            pending_has_file = st.session_state.pop("_pending_hero_has_file", False)
+            hero_file_pending = st.session_state.get("hero_atlas_file")
+            if pending_hero_q is not None and (pending_hero_q or (pending_has_file and hero_file_pending is not None)):
+                st.session_state["_atlas_greeted"] = True
+                with st.spinner("ATLAS está pensando e investigando en libros del mundo y la web..."):
+                    ans_h, srcs_h = ask_atlas_mind(
+                        question=pending_hero_q,
+                        user_name="amigo",
+                        uploaded_file=hero_file_pending,
+                        use_web_knowledge=st.session_state.get("web_knowledge", True),
+                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
+                        chat_history=st.session_state["public_chat_history"],
+                        ai_mode=st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon"),
+                    )
+                full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
+                u_lbl = pending_hero_q or hero_file_pending.name
+                add_memory("public@atlas", "Conversación ATLAS", u_lbl[:120], ans_h[:500], outcome="Aprendido", is_global=True)
+                st.session_state["public_chat_history"].append({"role": "user", "content": u_lbl})
+                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
+                _save_public_chat(st.session_state["public_chat_history"])
+                st.session_state["_hero_speak_now"] = ans_h
+                st.session_state["_hero_last_spoken_txt"] = ans_h
+
+            speak_now_txt = st.session_state.pop("_hero_speak_now", None)
+            announced_vg = st.session_state.pop("_announce_voice_change", None)
+            greet_audio_txt = None
+            if speak_now_txt:
+                greet_audio_txt = speak_now_txt
+            elif announced_vg:
+                greet_audio_txt = (
+                    "Voz de hombre activada. ATLAS aquí, listo para ayudarte."
+                    if announced_vg == "Hombre"
+                    else "Voz de mujer activada. ATLAS aquí, lista para ayudarte."
+                )
+            elif not st.session_state.get("_atlas_greeted", False):
+                st.session_state["_atlas_greeted"] = True
+                greet_audio_txt = "¡ATLAS aquí! Ya estoy lista para conversar contigo sobre mecánica, física, educación, libros del mundo o mercados en dólares. ¿En qué te ayudo?"
+
+            # 2. Izquierda/Centro: ÚNICA esfera real con animación de voz (arriba de la barra) + Barra Antigravity
+            #    Derecha: SOLO el texto que dice ATLAS ("ATLAS DICE")
             hero_l, hero_r = st.columns([1.22, 0.98], gap="large", vertical_alignment="top")
 
             with hero_l:
-                components.html(
-                    """
-                    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;font-family:Inter,-apple-system,sans-serif;">
-                      <canvas id="hero_obs_cv" width="520" height="520" style="width:205px;height:205px;display:block;"></canvas>
-                      <div style="font-size:10px;font-weight:700;letter-spacing:2.2px;color:#38BDF8;margin-top:-6px;">ATLAS · EN VIVO</div>
-                    </div>
-                    <script>
-                    (function(){
-                      const cv = document.getElementById("hero_obs_cv");
-                      const ctx = cv.getContext("2d");
-                      const N = 200, pts = [], ga = Math.PI * (3 - Math.sqrt(5));
-                      for(let i=0;i<N;i++){
-                        const y = 1 - (i/(N-1))*2, r = Math.sqrt(Math.max(0,1-y*y)), th = ga*i;
-                        pts.push({x:Math.cos(th)*r, y:y, z:Math.sin(th)*r});
-                      }
-                      const stars = Array.from({length:55}, ()=>({
-                        x:Math.random()*520, y:Math.random()*520, r:0.7+Math.random()*1.2,
-                        o:0.15+Math.random()*0.4, tw:Math.random()*6.28
-                      }));
-                      let ph = 0;
-                      function isAtlasSpeaking(){
-                        try {
-                          const docs = [document, window.parent.document];
-                          for (const d of docs) {
-                            const iframes = d.querySelectorAll("iframe");
-                            for (const f of iframes) {
-                              try {
-                                const auds = f.contentDocument.querySelectorAll("audio");
-                                for (const a of auds) {
-                                  if (!a.paused && !a.ended && a.currentTime > 0) return true;
-                                }
-                              } catch(e) {}
-                            }
-                            const auds = d.querySelectorAll("audio");
-                            for (const a of auds) {
-                              if (!a.paused && !a.ended && a.currentTime > 0) return true;
-                            }
-                          }
-                        } catch(e) {}
-                        return false;
-                      }
-                      let talkAmp = 0;
-                      function loop(){
-                        requestAnimationFrame(loop);
-                        const w=cv.width, h=cv.height, cx=w/2, cy=h/2;
-                        ctx.clearRect(0,0,w,h);
-                        const speaking = isAtlasSpeaking();
-                        talkAmp += ((speaking ? 1.0 : 0.0) - talkAmp) * 0.14;
-                        ph += 0.020 + talkAmp * 0.045;
-                        for(const s of stars){
-                          const tw = 0.65 + 0.35*Math.sin(ph*1.5+s.tw);
-                          ctx.fillStyle=`rgba(226,232,240,${(s.o*tw).toFixed(2)})`;
-                          ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
-                        }
-                        const g = ctx.createRadialGradient(cx,cy,14,cx,cy,210);
-                        g.addColorStop(0,"rgba(56,189,248,0.22)");
-                        g.addColorStop(0.45,"rgba(37,99,235,0.08)");
-                        g.addColorStop(1,"rgba(7,10,15,0)");
-                        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,215,0,Math.PI*2); ctx.fill();
-
-                        ctx.strokeStyle="rgba(255,255,255,0.12)"; ctx.lineWidth=1.1;
-                        ctx.beginPath(); ctx.arc(cx,cy,210,0,Math.PI*2); ctx.stroke();
-
-                        ctx.save(); ctx.setLineDash([2,9]);
-                        ctx.strokeStyle="rgba(255,255,255,0.22)"; ctx.lineWidth=1.3;
-                        ctx.beginPath(); ctx.arc(cx,cy,172,0,Math.PI*2); ctx.stroke();
-                        ctx.restore();
-
-                        const sats=[
-                          {r:210,sp:0.42,off:0.5,sz:4.8},{r:210,sp:0.42,off:3.6,sz:3.4},
-                          {r:172,sp:-0.58,off:1.9,sz:5.2},{r:172,sp:-0.58,off:5.0,sz:3.2}
-                        ];
-                        for(const sat of sats){
-                          const a=ph*sat.sp+sat.off, sx=cx+Math.cos(a)*sat.r, sy=cy+Math.sin(a)*sat.r;
-                          const sg=ctx.createRadialGradient(sx,sy,0.5,sx,sy,sat.sz*3.6);
-                          sg.addColorStop(0,"#FFFFFF"); sg.addColorStop(0.38,"rgba(56,189,248,0.55)"); sg.addColorStop(1,"rgba(255,255,255,0)");
-                          ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sx,sy,sat.sz*3.6,0,Math.PI*2); ctx.fill();
-                          ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.arc(sx,sy,sat.sz,0,Math.PI*2); ctx.fill();
-                        }
-
-                        const bars=84, eqR=110 + talkAmp*4*Math.sin(ph*4.5);
-                        for(let i=0;i<bars;i++){
-                          const ang=(i/bars)*Math.PI*2 - Math.PI/2;
-                          const bv=0.18 + (0.36 + talkAmp*0.58)*Math.abs(Math.sin(ph*(2.3+talkAmp*2.8)+i*0.35));
-                          const spk=5 + bv*(22 + talkAmp*26);
-                          const x1=cx+Math.cos(ang)*eqR, y1=cy+Math.sin(ang)*eqR;
-                          const x2=cx+Math.cos(ang)*(eqR+spk), y2=cy+Math.sin(ang)*(eqR+spk);
-                          ctx.strokeStyle=talkAmp > 0.15 ? `rgba(56,189,248,${(0.40+bv*0.58).toFixed(2)})` : `rgba(255,255,255,${(0.28+bv*0.52).toFixed(2)})`;
-                          ctx.lineWidth=1.7 + talkAmp*1.1; ctx.lineCap="round";
-                          ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
-                          if(bv>0.32){
-                            ctx.fillStyle=talkAmp > 0.15 ? "#10E88A" : "#FFFFFF"; ctx.beginPath(); ctx.arc(x2,y2,1.8+talkAmp*0.8,0,Math.PI*2); ctx.fill();
-                          }
-                        }
-
-                        const sr=76 + talkAmp*5*Math.sin(ph*3.8), ry=ph*0.75, rx=Math.sin(ph*0.4)*0.32;
-                        const cy2=Math.cos(ry), sy2=Math.sin(ry), cx2=Math.cos(rx), sx2=Math.sin(rx);
-                        for(const p of pts){
-                          const x1=p.x*cy2 - p.z*sy2, z1=p.x*sy2 + p.z*cy2;
-                          const y2=p.y*cx2 - z1*sx2, z2=p.y*sx2 + z1*cx2;
-                          const d=(z2+1.2)/2.2, px=cx+x1*sr, py=cy+y2*sr;
-                          ctx.fillStyle=`rgba(248,250,252,${(0.16+d*0.80).toFixed(2)})`;
-                          ctx.beginPath(); ctx.arc(px,py,1.1+d*1.5,0,Math.PI*2); ctx.fill();
-                        }
-                      }
-                      loop();
-                    })();
-                    </script>
-                    """,
-                    height=222,
-                )
+                if greet_audio_txt and st.session_state.get("voice_auto", True):
+                    speak_atlas(greet_audio_txt, autoplay=True, force=True, show_orb=True)
+                else:
+                    # Esfera única en reposo idéntica (con mismo estilo Obsidian y clic para hablar/escuchar)
+                    replay_txt = st.session_state.get("_hero_last_spoken_txt") or "¡ATLAS aquí! Listo para conversar contigo."
+                    components.html(
+                        f"""
+                        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(circle at 50% 44%, rgba(30,41,59,0.42) 0%, #050608 65%, #020305 100%);border:1px solid rgba(255,255,255,0.09);border-radius:22px;padding:10px 16px 12px 16px;box-shadow:0 18px 48px rgba(0,0,0,0.72);font-family:Inter,-apple-system,sans-serif;">
+                          <canvas id="hero_idle_orb" width="460" height="460" style="width:210px;height:210px;display:block;"></canvas>
+                          <div style="font-size:13px;color:#94A3B8;text-align:center;">ATLAS en espera · escribe abajo para conversar</div>
+                        </div>
+                        <script>
+                        (function(){{
+                          const cv=document.getElementById("hero_idle_orb"), ctx=cv.getContext("2d");
+                          const N=190, pts=[], ga=Math.PI*(3-Math.sqrt(5));
+                          for(let i=0;i<N;i++){{const y=1-(i/(N-1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=ga*i;pts.push({{x:Math.cos(th)*r,y:y,z:Math.sin(th)*r}});}}
+                          const stars=Array.from({{length:55}},()=>({{x:Math.random()*460,y:Math.random()*460,r:0.6+Math.random()*1.1,o:0.12+Math.random()*0.35,tw:Math.random()*6.28}}));
+                          let ph=0;
+                          function loop(){{
+                            requestAnimationFrame(loop);
+                            const w=cv.width,h=cv.height,cx=w/2,cy=h/2;
+                            ctx.clearRect(0,0,w,h); ph+=0.012;
+                            for(const s of stars){{const tw=0.65+0.35*Math.sin(ph*1.4+s.tw);ctx.fillStyle=`rgba(226,232,240,${{(s.o*tw).toFixed(2)}})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();}}
+                            const g=ctx.createRadialGradient(cx,cy,12,cx,cy,180);g.addColorStop(0,"rgba(255,255,255,0.08)");g.addColorStop(1,"rgba(5,6,8,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,185,0,Math.PI*2);ctx.fill();
+                            ctx.strokeStyle="rgba(255,255,255,0.10)";ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,186,0,Math.PI*2);ctx.stroke();
+                            ctx.save();ctx.setLineDash([2,8]);ctx.strokeStyle="rgba(255,255,255,0.18)";ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(cx,cy,154,0,Math.PI*2);ctx.stroke();ctx.restore();
+                            const sats=[{{r:186,sp:0.38,off:0.4,sz:4.2}},{{r:186,sp:0.38,off:3.55,sz:3.2}},{{r:154,sp:-0.52,off:1.7,sz:4.8}},{{r:154,sp:-0.52,off:4.9,sz:2.8}}];
+                            for(const sat of sats){{const a=ph*sat.sp+sat.off,sx=cx+Math.cos(a)*sat.r,sy=cy+Math.sin(a)*sat.r;ctx.fillStyle="#FFFFFF";ctx.beginPath();ctx.arc(sx,sy,sat.sz,0,Math.PI*2);ctx.fill();}}
+                            const bars=84,eqR=102;
+                            for(let i=0;i<bars;i++){{const ang=(i/bars)*Math.PI*2-Math.PI/2,bv=0.14+0.18*Math.abs(Math.sin(ph*2+i*0.35)),spk=4+bv*14;ctx.strokeStyle="rgba(255,255,255,0.35)";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(cx+Math.cos(ang)*eqR,cy+Math.sin(ang)*eqR);ctx.lineTo(cx+Math.cos(ang)*(eqR+spk),cy+Math.sin(ang)*(eqR+spk));ctx.stroke();}}
+                            const sr=70,ry=ph*0.7,rx=Math.sin(ph*0.4)*0.3,cy2=Math.cos(ry),sy2=Math.sin(ry),cx2=Math.cos(rx),sx2=Math.sin(rx);
+                            for(const p of pts){{const x1=p.x*cy2-p.z*sy2,z1=p.x*sy2+p.z*cy2,y2=p.y*cx2-z1*sx2,z2=p.y*sx2+z1*cx2,d=(z2+1.2)/2.2;ctx.fillStyle=`rgba(248,250,252,${{(0.16+d*0.8).toFixed(2)}})`;ctx.beginPath();ctx.arc(cx+x1*sr,cy+y2*sr,1+d*1.4,0,Math.PI*2);ctx.fill();}}
+                          }}
+                          loop();
+                        }})();
+                        </script>
+                        """,
+                        height=268,
+                    )
 
                 st.markdown('<div class="ag-stage" style="padding-top:0.95rem;"><div class="ag-comet"></div>', unsafe_allow_html=True)
 
@@ -2043,33 +2011,7 @@ if st.session_state["user"] is None:
 
                 st.markdown("</div>", unsafe_allow_html=True)
 
-
-
-            pending_hero_q = st.session_state.pop("_pending_hero_q", None)
-            pending_has_file = st.session_state.pop("_pending_hero_has_file", False)
-            if pending_hero_q is not None and (pending_hero_q or (pending_has_file and hero_file is not None)):
-                st.session_state["_atlas_greeted"] = True
-                with st.spinner("ATLAS está pensando e investigando en libros del mundo y la web..."):
-                    ans_h, srcs_h = ask_atlas_mind(
-                        question=pending_hero_q,
-                        user_name="amigo",
-                        uploaded_file=hero_file,
-                        use_web_knowledge=st.session_state.get("web_knowledge", True),
-                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
-                        chat_history=st.session_state["public_chat_history"],
-                        ai_mode=st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon"),
-                    )
-                full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
-                u_lbl = pending_hero_q or hero_file.name
-                add_memory("public@atlas", "Conversación ATLAS", u_lbl[:120], ans_h[:500], outcome="Aprendido", is_global=True)
-                st.session_state["public_chat_history"].append({"role": "user", "content": u_lbl})
-                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
-                _save_public_chat(st.session_state["public_chat_history"])
-                st.session_state["_hero_speak_now"] = ans_h
-
             with hero_r:
-                speak_now_txt = st.session_state.pop("_hero_speak_now", None)
-                announced_vg = st.session_state.pop("_announce_voice_change", None)
                 last_assistant = next(
                     (m["content"] for m in reversed(st.session_state.get("public_chat_history", [])) if m["role"] == "assistant"),
                     "¡ATLAS aquí! Pregúntame sobre trading institucional, física, matemáticas, programación o libros del mundo y te respondo al instante aquí mismo.",
@@ -2086,25 +2028,6 @@ if st.session_state["user"] is None:
                     unsafe_allow_html=True,
                 )
                 st.markdown(last_assistant)
-
-                if speak_now_txt and st.session_state.get("voice_auto", True):
-                    speak_atlas(speak_now_txt, autoplay=True, force=True, show_orb=False)
-                elif announced_vg and st.session_state.get("voice_auto", True):
-                    msg_vg = (
-                        "Voz de hombre activada. ATLAS aquí, listo para ayudarte."
-                        if announced_vg == "Hombre"
-                        else "Voz de mujer activada. ATLAS aquí, lista para ayudarte."
-                    )
-                    speak_atlas(msg_vg, autoplay=True, force=True, show_orb=False)
-                elif not st.session_state.get("_atlas_greeted", False):
-                    st.session_state["_atlas_greeted"] = True
-                    if st.session_state.get("voice_auto", True):
-                        speak_atlas(
-                            "¡ATLAS aquí! Ya estoy lista para conversar contigo sobre mecánica, física, educación, libros del mundo o mercados en dólares. ¿En qué te ayudo?",
-                            autoplay=True,
-                            force=True,
-                            show_orb=False,
-                        )
 
                 if len(st.session_state.get("public_chat_history", [])) > 2:
                     with st.expander(f"💬 Historial ({len(st.session_state['public_chat_history'])//2})", expanded=False):
