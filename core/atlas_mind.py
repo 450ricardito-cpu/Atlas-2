@@ -46,14 +46,13 @@ _NOISE_PATTERNS = re.compile(
 _ASSET_ALIASES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\b(bitcoin|btc|btcusd|btc/usd)\b", re.I), "BTC-USD", "Bitcoin (BTC/USD)"),
     (re.compile(r"\b(ethereum|eth|ethusd|eth/usd)\b", re.I), "ETH-USD", "Ethereum (ETH/USD)"),
-    (re.compile(r"\b(solana|sol|solusd|sol/usd)\b", re.I), "SOL-USD", "Solana (SOL/USD)"),
+    (re.compile(r"\b(solana|solusd|sol/usd)\b", re.I), "SOL-USD", "Solana (SOL/USD)"),
     (re.compile(r"\b(bnb|binance\s*coin)\b", re.I), "BNB-USD", "BNB (BNB/USD)"),
     (re.compile(r"\b(xrp|ripple)\b", re.I), "XRP-USD", "XRP (XRP/USD)"),
     (re.compile(r"\b(cardano|ada)\b", re.I), "ADA-USD", "Cardano (ADA/USD)"),
     (re.compile(r"\b(dogecoin|doge)\b", re.I), "DOGE-USD", "Dogecoin (DOGE/USD)"),
     (re.compile(r"\b(avalanche|avax)\b", re.I), "AVAX-USD", "Avalanche (AVAX/USD)"),
-    (re.compile(r"\b(chainlink|link)\b", re.I), "LINK-USD", "Chainlink (LINK/USD)"),
-    (re.compile(r"\b(sui)\b", re.I), "SUI20947-USD", "Sui (SUI/USD)"),
+    (re.compile(r"\b(chainlink)\b", re.I), "LINK-USD", "Chainlink (LINK/USD)"),
     (re.compile(r"\b(oro|gold|xauusd|xau/usd|xau)\b", re.I), "GC=F", "Oro Futuros (GC=F / XAU)"),
     (re.compile(r"\b(plata|silver|xagusd|xag)\b", re.I), "SI=F", "Plata Futuros (SI=F / XAG)"),
     (re.compile(r"\b(petr[óo]leo|wti|crude\s*oil|brent|oil)\b", re.I), "CL=F", "Petróleo Crudo WTI (CL=F)"),
@@ -74,7 +73,7 @@ _ASSET_ALIASES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\b(tesla|tsla)\b", re.I), "TSLA", "Tesla (TSLA)"),
     (re.compile(r"\b(amazon|amzn)\b", re.I), "AMZN", "Amazon (AMZN)"),
     (re.compile(r"\b(google|alphabet|googl)\b", re.I), "GOOGL", "Alphabet / Google (GOOGL)"),
-    (re.compile(r"\b(meta|facebook)\b", re.I), "META", "Meta Platforms (META)"),
+    (re.compile(r"\b(meta\s+platforms|facebook)\b", re.I), "META", "Meta Platforms (META)"),
     (re.compile(r"\b(amd)\b", re.I), "AMD", "AMD (AMD)"),
     (re.compile(r"\b(coinbase|coin)\b", re.I), "COIN", "Coinbase (COIN)"),
     (re.compile(r"\b(microstrategy|strategy|mstr)\b", re.I), "MSTR", "MicroStrategy (MSTR)"),
@@ -219,7 +218,17 @@ def _detect_tickers_in_query(query: str) -> list[tuple[str, str]]:
         if pattern.search(query) and ticker not in seen_tickers:
             seen_tickers.add(ticker)
             found.append((ticker, label))
-    if not found and _TRADING_CONTEXT_RE.search(query):
+    if _TRADING_CONTEXT_RE.search(query):
+        ambiguous_trading = [
+            (re.compile(r"\bsol\b", re.I), "SOL-USD", "Solana (SOL/USD)"),
+            (re.compile(r"\blink\b", re.I), "LINK-USD", "Chainlink (LINK/USD)"),
+            (re.compile(r"\bsui\b", re.I), "SUI20947-USD", "Sui (SUI/USD)"),
+            (re.compile(r"\bmeta\b", re.I), "META", "Meta Platforms (META)"),
+        ]
+        for pat, tk, lbl in ambiguous_trading:
+            if pat.search(query) and tk not in seen_tickers:
+                seen_tickers.add(tk)
+                found.append((tk, lbl))
         # Detectar tickers explícitos tipo $NVDA o AAPL
         for m in re.finditer(r"\$([A-Z]{1,5})\b", query):
             tk = m.group(1)
@@ -342,18 +351,22 @@ def _format_live_market_block(metrics: dict[str, Any]) -> str:
     hi_str = _format_price(metrics["swing_high_20"])
     lo_str = _format_price(metrics["swing_low_20"])
 
+    dir_txt = "subió" if metrics["chg_1d"] >= 0 else "bajó"
+    spoken_intro = (
+        f"**{metrics['label']}** cotiza ahora mismo en **{p_str} dólares**, y {dir_txt} un **{abs(metrics['chg_1d']):.2f}%** en el último día. "
+        f"El mercado muestra **{metrics['regime'].lower()}**, con un soporte clave cerca de **{lo_str} dólares** y resistencia en **{hi_str} dólares**. "
+        f"La recomendación actual es: **{metrics['action'].lower()}**."
+    )
     lines = [
-        f"### Telemetría en Vivo: {metrics['label']} [`{metrics['ticker']}`] (última vela: {metrics['last_bar_date']})",
-        f"- **Precio actual:** {p_str} | **1D:** {metrics['chg_1d']:+.2f}% | **5D:** {metrics['chg_5d']:+.2f}%",
-        f"- **Estructura EMA (1D):** EMA20={e20_str} | EMA50={e50_str} | EMA200={e200_str}",
-        f"- **Momentum & Fuerza:** RSI(14)={metrics['rsi14']:.1f} | ADX(14)={metrics['adx14']:.1f} | Hist. MACD={metrics['macd_hist']:+.4f}",
-        f"- **Volatilidad & Liquidez (20D):** ATR(14)={_format_price(metrics['atr14'])} ({metrics['atr_pct']:.2f}%) | Resistencia/BSL={hi_str} | Soporte/SSL={lo_str}",
-        f"- **Régimen:** {metrics['regime']}" + (f" | {metrics['h1_note']}" if metrics["h1_note"] else ""),
-        f"- **Criterio Institucional (1:1.85 R:R):** {metrics['action']}",
+        spoken_intro,
+        "",
+        f"- **Estructura EMA (1D):** EMA20={e20_str} USD | EMA50={e50_str} USD | EMA200={e200_str}",
+        f"- **Momentum y Fuerza:** RSI(14)={metrics['rsi14']:.1f} | ADX(14)={metrics['adx14']:.1f} | Hist. MACD={metrics['macd_hist']:+.4f}",
+        f"- **Volatilidad (20D):** ATR(14)={_format_price(metrics['atr14'])} USD ({metrics['atr_pct']:.2f}%)" + (f" | {metrics['h1_note']}" if metrics["h1_note"] else ""),
     ]
     if metrics["sl_price"] is not None and metrics["tp_price"] is not None:
         lines.append(
-            f"- **Niveles cuantitativos de referencia:** Stop Loss={_format_price(metrics['sl_price'])} | Take Profit (1:1.85)={_format_price(metrics['tp_price'])}"
+            f"- **Niveles de referencia (1:1.85):** Stop Loss={_format_price(metrics['sl_price'])} USD | Take Profit={_format_price(metrics['tp_price'])} USD"
         )
     return "\n".join(lines)
 
@@ -404,6 +417,84 @@ def _match_economics_trading_knowledge(query_low: str) -> str:
     return "\n\n".join(blocks)
 
 
+
+
+def _match_universal_knowledge(query_low: str) -> str:
+    """Base de conocimiento multidisciplinaria (mecánica, física, educación, matemáticas, ciencia y tecnología)."""
+    blocks: list[str] = []
+
+    # Mecánica automotriz e industrial
+    if any(k in query_low for k in ["motor", "4 tiempos", "cuatro tiempos", "pistón", "piston", "bujía", "bujia", "cilindro", "combustión", "combustion", "cigüeñal", "ciguenal"]):
+        blocks.append(
+            "Un motor de cuatro tiempos funciona en cuatro fases por ciclo: primero entra la mezcla de aire y combustible en la admisión; "
+            "luego el pistón sube y la comprime; después la bujía o la compresión enciende la mezcla generando la explosión que empuja el pistón hacia abajo; "
+            "y finalmente el pistón vuelve a subir para expulsar los gases quemados por el escape. Dos vueltas completas del cigüeñal completan un ciclo."
+        )
+    if any(k in query_low for k in ["torque", "par motor", "caballos de fuerza", "potencia mecánica", "potencia mecanica", "rpm", "transmisión", "transmision", "embrague", "caja de cambios"]):
+        blocks.append(
+            "En mecánica, el torque o par motor es la fuerza de giro que produce el eje (se mide en Newton-metro o libras-pie) y es lo que permite mover peso desde cero o subir pendientes. "
+            "La potencia es la rapidez con la que se aplica ese torque según las revoluciones por minuto: Potencia = Torque × velocidad angular. "
+            "La caja de cambios multiplica el torque en marchas bajas para arrancar y prioriza velocidad con menos esfuerzo del motor en marchas altas."
+        )
+    if any(k in query_low for k in ["alternador", "batería", "bateria", "freno", "frenos", "abs", "radiador", "refrigeración", "refrigeracion", "suspensión", "suspension", "inyector", "mecánica", "mecanica"]):
+        if not blocks:
+            blocks.append(
+                "En mecánica automotriz e industrial, cada sistema cumple una función directa: el alternador transforma energía mecánica del motor en electricidad para recargar la batería y alimentar los sistemas; "
+                "los frenos hidráulicos usan el principio de Pascal multiplicando la presión del pedal mediante líquido incompresible (y el ABS evita el bloqueo pulsando la presión); "
+                "y el sistema de refrigeración mantiene el motor cerca de 90 °C circulando refrigerante hacia el radiador."
+            )
+
+    # Física
+    if any(k in query_low for k in ["newton", "inercia", "fuerza", "aceleración", "aceleracion", "gravedad", "caída libre", "caida libre", "cinemática", "cinematica"]):
+        blocks.append(
+            "Las tres leyes de Newton explican el movimiento: la primera (inercia) dice que un cuerpo mantiene su reposo o movimiento recto uniforme si no actúa una fuerza neta; "
+            "la segunda establece que la fuerza es igual a la masa por la aceleración (F = m × a); "
+            "y la tercera indica que toda acción genera una reacción de igual magnitud y sentido opuesto. "
+            "En la Tierra, la gravedad acelera los cuerpos en caída libre a unos 9.81 metros por segundo al cuadrado."
+        )
+    if any(k in query_low for k in ["termodinámica", "termodinamica", "entropía", "entropia", "calor", "energía", "energia", "conservación", "conservacion", "trabajo mecánico", "trabajo mecanico"]):
+        blocks.append(
+            "En física, la energía no se crea ni se destruye, solo se transforma (primera ley de la termodinámica). "
+            "La energía cinética depende del movimiento (½·m·v²) y la potencial depende de la altura (m·g·h). "
+            "La segunda ley de la termodinámica establece que en todo proceso real parte de la energía útil se dispersa en calor y aumenta la entropía del sistema, por eso ninguna máquina tiene 100% de eficiencia."
+        )
+    if any(k in query_low for k in ["ohm", "voltaje", "corriente", "amperio", "resistencia eléctrica", "resistencia electrica", "electricidad", "circuito", "magnetismo", "electromagnetismo", "watt", "vatio"]):
+        blocks.append(
+            "En electricidad y física aplicada, la Ley de Ohm relaciona voltaje, corriente y resistencia: Voltaje = Corriente × Resistencia (V = I × R). "
+            "El voltaje es la presión eléctrica (voltios), la corriente es el flujo de electrones (amperios) y la resistencia es la oposición al paso (ohmios). "
+            "La potencia eléctrica consumida o entregada se calcula multiplicando voltaje por corriente (P = V × I, en vatios)."
+        )
+    if any(k in query_low for k in ["relatividad", "einstein", "cuántica", "cuantica", "velocidad de la luz", "fotón", "foton", "átomo", "atomo", "física", "fisica"]):
+        if not blocks:
+            blocks.append(
+                "La física estudia las leyes fundamentales de la materia, la energía, el espacio y el tiempo: desde la mecánica clásica de Newton para objetos cotidianos, "
+                "el electromagnetismo de Maxwell para luz y electricidad, hasta la relatividad (E = m·c², que vincula masa y energía) y la mecánica cuántica a escala atómica."
+            )
+
+    # Educación y Pedagogía
+    if any(k in query_low for k in ["estudiar", "aprendizaje", "pedagogía", "pedagogia", "enseñar", "ensenar", "educación", "educacion", "didáctica", "didactica", "feynman", "pomodoro", "memorizar", "constructivismo", "bloom"]):
+        blocks.append(
+            "En educación y aprendizaje efectivo, los métodos con mayor respaldo científico son la recuperación activa (autoevaluarte sin mirar apuntes), "
+            "la repetición espaciada (repasar en intervalos crecientes de 1, 3, 7 y 21 días) y la técnica Feynman (explicar un concepto complejo con palabras simples hasta detectar qué parte no dominas). "
+            "En pedagogía, el constructivismo propone que el estudiante construye conocimiento conectando lo nuevo con lo que ya sabe, pasando desde recordar y comprender hasta aplicar, analizar y crear."
+        )
+
+    # Biología, Química y Programación básica
+    if any(k in query_low for k in ["fotosíntesis", "fotosintesis", "célula", "celula", "adn", "mitocondria", "biología", "biologia"]):
+        blocks.append(
+            "En biología, la célula es la unidad básica de la vida: las mitocondrias producen energía química (ATP) y el ADN guarda las instrucciones genéticas. "
+            "En las plantas, la fotosíntesis utiliza luz solar, agua y dióxido de carbono para fabricar glucosa y liberar oxígeno."
+        )
+    if any(k in query_low for k in ["programación", "programacion", "python", "algoritmo", "base de datos", "sql", "api", "variable", "función", "funcion", "bucle"]):
+        blocks.append(
+            "En programación, un algoritmo es una secuencia ordenada y finita de pasos para resolver un problema. "
+            "Los programas combinan variables (para guardar datos), condicionales (para tomar decisiones), bucles (para repetir tareas) y funciones (bloques reutilizables), "
+            "conectándose con otros sistemas mediante APIs y guardando información persistente en bases de datos."
+        )
+
+    return "\n\n".join(blocks)
+
+
 def search_duckduckgo_instant(query: str) -> dict[str, str]:
     q = urllib.parse.quote_plus(query)
     url = f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1&skip_disambig=1"
@@ -438,7 +529,7 @@ def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[
             t_enc = urllib.parse.quote(title)
             extract_api = (
                 f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
-                f"&explaintext=1&exintro=1&titles={t_enc}&format=json"
+                f"&explaintext=1&exchars=2200&titles={t_enc}&format=json"
             )
             data = json.loads(_http_get(extract_api, timeout=6))
             pages = (data.get("query") or {}).get("pages") or {}
@@ -623,8 +714,9 @@ def ask_atlas_mind(
         live_market_blocks.insert(0, market_context.strip())
     live_market_text = "\n\n".join(live_market_blocks)
 
-    # 2. Base de conocimiento profundo en Economía y Trading
+    # 2. Base de conocimiento multidisciplinaria (Economía/Trading + Ciencia/Mecánica/Física/Educación)
     econ_trading_kb = _match_economics_trading_knowledge(q_low)
+    universal_kb = _match_universal_knowledge(q_low)
 
     # 3. Investigación paralela en la web y enciclopedias (todas las materias)
     web_hits: list[dict[str, str]] = []
@@ -638,7 +730,9 @@ def ask_atlas_mind(
 
     if use_web_knowledge and q and not is_greeting_only:
         clean_q = re.sub(
-            r"^(que es|qué es|quien es|quién es|explicame|explícame|dime sobre|hablame de|háblame de|investiga sobre|cuentame de|cuéntame de|analiza|como esta|cómo está)\s+",
+            r"^(que es|qué es|quien es|quién es|explicame|explícame|enseñame|enséñame|dime sobre|dime que es|dime qué es|"
+            r"hablame de|háblame de|investiga sobre|cuentame de|cuéntame de|como funciona|cómo funciona|como se calcula|cómo se calcula|"
+            r"cual es|cuál es|para que sirve|para qué sirve|analiza|como esta|cómo está)\s+(un |una |el |la |los |las )?",
             "",
             q_low,
         ).strip(" ?¿!¡")
@@ -671,12 +765,12 @@ def ask_atlas_mind(
 
             client = genai.Client(api_key=gemini_key)
             system_instruction = (
-                f"Eres ATLAS, la inteligencia artificial analítica, pensativa y cuantitativa creada por Rojas Corporation, conversando en español con {user_name}.\n"
-                "REGLAS ESTRICTAS DE PENSAMIENTO Y PRECISIÓN:\n"
-                "1. CERO ALUCINACIONES: Nunca inventes precios, cifras, fechas, citas, eventos ni resultados. Si un dato no está verificado en la telemetría en vivo o fuentes adjuntas, dilo con total honestidad.\n"
-                "2. RESPUESTAS CONCRETAS Y PENSADAS: Razona paso a paso internamente y entrega conclusiones directas, bien estructuradas, con números y criterios claros, sin relleno ni divagaciones.\n"
-                "3. MAESTRÍA EN ECONOMÍA Y TRADING: Cuando el tema involucre mercados, finanzas o trading, apóyate en la telemetría real inyectada (precios, EMAs, RSI, ADX, ATR, liquidez 20D), exige confluencia y gestión de riesgo mínima 1:1.85 R:R, e indica cuándo es mejor NO operar.\n"
-                "4. DOMINIO MULTIDISCIPLINARIO: En cualquier materia (ciencia, física, programación, medicina, historia, ingeniería, leyes, matemáticas, filosofía), responde con rigor técnico, claridad pedagógica y precisión verificable."
+                f"Eres ATLAS, la inteligencia artificial universal y conversacional creada por Rojas Corporation, hablando en español con {user_name}.\n"
+                "REGLAS DE ESTILO Y PRECISIÓN:\n"
+                "1. ESTILO HABLADO, FLUIDO Y DIRECTO: Responde de forma natural, clara y directa, como un experto conversando de tú a tú. Ve al grano desde la primera frase, sin saludos repetitivos ni listas robóticas innecesarias.\n"
+                "2. PRECIOS SIEMPRE EN DÓLARES: Cuando menciones precios de criptomonedas, acciones o activos, expresa siempre los montos en dólares (ej. '95,432 dólares' o '$95,432 USD'), nunca en pesos.\n"
+                "3. CERO ALUCINACIONES: Nunca inventes precios en vivo, fechas ni cifras que no estén verificadas. Si falta un dato en tiempo real, dilo con naturalidad.\n"
+                "4. DOMINIO UNIVERSAL: Respondes con el mismo nivel de maestría sobre mecánica automotriz e industrial, física, matemáticas, educación y pedagogía, medicina general, historia, programación, leyes, cocina, ciencia o trading y economía."
             )
 
             ctx_parts: list[str] = []
@@ -684,6 +778,8 @@ def ask_atlas_mind(
                 ctx_parts.append(f"DATOS DE MERCADO EN VIVO (VERIFICADOS):\n{live_market_text}")
             if econ_trading_kb:
                 ctx_parts.append(f"MARCO TÉCNICO Y ECONÓMICO DE REFERENCIA:\n{econ_trading_kb}")
+            if universal_kb:
+                ctx_parts.append(f"CONOCIMIENTO BASE MULTIDISCIPLINARIO:\n{universal_kb}")
             if mem_ctx and "Sin recuerdos" not in mem_ctx:
                 ctx_parts.append(f"Memoria aprendida en la Nube Global:\n{mem_ctx}")
             if chat_history:
@@ -732,32 +828,35 @@ def ask_atlas_mind(
     if econ_trading_kb:
         sections.append(econ_trading_kb)
 
-    if wiki_hits:
-        clean_wiki = _clean_summary_sentences(wiki_hits[0]["content"], max_sentences=5, max_chars=1100)
-        sections.append(f"**Síntesis verificada sobre {wiki_hits[0]['title']}:**\n{clean_wiki}")
+    if universal_kb:
+        sections.append(universal_kb)
 
-    if web_hits:
-        web_bullets: list[str] = []
-        for idx, wh in enumerate(web_hits[:3], 1):
-            snippet = _clean_summary_sentences(wh["content"], max_sentences=3, max_chars=480)
+    if wiki_hits:
+        clean_wiki = _clean_summary_sentences(wiki_hits[0]["content"], max_sentences=4, max_chars=820)
+        if clean_wiki:
+            sections.append(clean_wiki)
+
+    if web_hits and not universal_kb and not wiki_hits:
+        web_snips: list[str] = []
+        for wh in web_hits[:2]:
+            snippet = _clean_summary_sentences(wh["content"], max_sentences=2, max_chars=360)
             if snippet:
-                web_bullets.append(f"- **{wh['title'][:80]}:** {snippet}")
-        if web_bullets:
-            sections.append("**Datos contrastados en la web:**\n" + "\n".join(web_bullets))
-    elif ddg_hit and ddg_hit.get("text"):
-        sections.append(f"**Referencia directa:** {ddg_hit['text']}")
+                web_snips.append(snippet)
+        if web_snips:
+            sections.append(" ".join(web_snips))
+    elif ddg_hit and ddg_hit.get("text") and not wiki_hits:
+        sections.append(ddg_hit["text"])
 
     if not sections:
         if is_greeting_only or any(g in q_low for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches"]):
             sections.append(
-                f"¡Hola {user_name}! Estoy conectada y lista para analizar.\n\n"
-                "Puedo revisar **mercados reales en vivo** (Bitcoin, Oro, EUR/USD, Nasdaq, acciones), calcular niveles institucionales con gestión 1:1.85, "
-                "o investigar con rigor cualquier tema de **economía, ciencia, tecnología, programación o historia**."
+                f"¡Hola {user_name}! Ya estoy lista. Puedes preguntarme lo que necesites: desde cómo funciona un motor o una ley de la física, "
+                "técnicas de estudio y educación, programación, hasta precios y análisis de criptomonedas o mercados en dólares."
             )
         else:
             sections.append(
-                f"Analicé tu consulta sobre **\"{q}\"**, pero no encontré datos verificables suficientes con esa formulación exacta y prefiero no inventar información.\n\n"
-                "Indícame el activo concreto (ej. `BTC`, `Oro`, `EUR/USD`, `NVDA`) o especifica el concepto o área que deseas estudiar para darte un análisis exacto."
+                f"No logré traer suficientes datos en línea sobre '{q}' en este instante. "
+                "Si me das un poco más de contexto o el término específico, lo buscamos y te lo explico directo al punto."
             )
 
     return "\n\n".join(sections), sources

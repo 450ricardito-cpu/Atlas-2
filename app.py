@@ -639,8 +639,37 @@ def _clean_display_text(raw: str) -> str:
 
 def _clean_speech_text(raw: str) -> str:
     t = _clean_display_text(raw)
-    t = t.replace("%", " por ciento").replace("OTC", "o te ce").replace("RSI", "erre ese i").replace("MACD", "mac de")
-    t = t.replace("USDT", "u ese de te").replace("/", " contra ").replace("|", ", ").replace("•", ", ")
+    # Quitar emojis y símbolos decorativos para lectura fluida
+    t = re.sub(r"[🌐📊📈📉⚡🚀✅⚠️🎯🛡️📌💬🧹🎙️🔇📎✨🔥💡🎓🔧]+", " ", t)
+    # Quitar comas de miles estilo inglés (95,432.50 -> 95432.50) para que la voz lea el número completo
+    t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t)
+    # Convertir precios con $ / US$ / USD / USDT siempre a dólares (nunca pesos)
+    t = re.sub(r"(?:US|USD)?\$\s*1(?![\d.])\b(?:\s*(?:USD|USDT|USDC|dólares|dolar))?", "1 dólar", t, flags=re.I)
+    t = re.sub(r"(?:US|USD)?\$\s*(\d+(?:\.\d+)?)(?:\s*(?:USD|USDT|USDC|dólares|dolares))?", r"\1 dólares", t, flags=re.I)
+    t = t.replace("$", " dólares ")
+    t = re.sub(r"\b(USDT|USDC|BUSD|USD)\b", "dólares", t, flags=re.I)
+    t = re.sub(r"dólares\s+dólares", "dólares", t, flags=re.I)
+    # Porcentajes con signo natural
+    t = re.sub(r"\+(\d+(?:\.\d+)?)\s*%", r"más \1 por ciento", t)
+    t = re.sub(r"-(\d+(?:\.\d+)?)\s*%", r"menos \1 por ciento", t)
+    t = t.replace("%", " por ciento")
+    # Ratios y términos técnicos a lenguaje hablado natural
+    t = re.sub(r"\b1\s*:\s*(\d+(?:\.\d+)?)\b", r"uno a \1", t)
+    t = re.sub(r"\bR\s*:\s*R\b", "riesgo beneficio", t, flags=re.I)
+    t = re.sub(r"\bEMA\s*200\b", "media de 200", t, flags=re.I)
+    t = re.sub(r"\bEMA\s*50\b", "media de 50", t, flags=re.I)
+    t = re.sub(r"\bEMA\s*20\b", "media de 20", t, flags=re.I)
+    t = re.sub(r"\bRSI\s*\(14\)", "R S I", t, flags=re.I)
+    t = re.sub(r"\bADX\s*\(14\)", "A D X", t, flags=re.I)
+    t = re.sub(r"\bATR\s*\(14\)", "A T R", t, flags=re.I)
+    t = re.sub(r"\bOTC\b", "O T C", t)
+    t = re.sub(r"\bSMC\b", "Smart Money", t)
+    t = re.sub(r"\b1D\b", "en gráfico diario", t)
+    t = re.sub(r"\b4H\b", "en cuatro horas", t)
+    t = re.sub(r"\b1H\b", "en una hora", t)
+    t = t.replace("/", " contra ").replace("|", ". ").replace("•", ". ").replace("=", " en ")
+    t = re.sub(r"\s*[;]+\s*", ". ", t)
+    t = re.sub(r"\.{2,}", ".", t)
     return " ".join(t.split())
 
 
@@ -980,16 +1009,33 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
 
     try:
         import edge_tts
+        from concurrent.futures import ThreadPoolExecutor
 
-        async def _gen_edge() -> bytes:
-            communicate = edge_tts.Communicate(speech_text, "es-VE-PaolaNeural", rate="+10%")
+        async def _gen_edge_voice(voice_name: str) -> bytes:
+            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+5%", pitch="+0Hz")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
                     audio_chunks.extend(chunk["data"])
             return bytes(audio_chunks)
 
-        audio_bytes = asyncio.run(_gen_edge())
+        def _run_edge_sync() -> bytes:
+            for v_name in ("es-VE-PaolaNeural", "es-CO-SalomeNeural", "es-MX-DaliaNeural"):
+                try:
+                    data = asyncio.run(_gen_edge_voice(v_name))
+                    if data:
+                        return data
+                except Exception:
+                    continue
+            return b""
+
+        try:
+            asyncio.get_running_loop()
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                audio_bytes = pool.submit(_run_edge_sync).result(timeout=20)
+        except RuntimeError:
+            audio_bytes = _run_edge_sync()
+
         if audio_bytes:
             _render_voice_wave(audio_bytes, spoken_text=display_text, autoplay=autoplay)
             return
