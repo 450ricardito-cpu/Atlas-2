@@ -1421,23 +1421,79 @@ if st.session_state["user"] is None:
                     display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 1.5rem;
                     font-size: 0.84rem; color: #94A3B8;
                 }
-                .prompt-capsule-anchor + div[data-testid="stVerticalBlock"],
-                div[data-testid="stVerticalBlock"]:has(> div > div > .prompt-capsule-anchor) {
-                    background: rgba(16, 20, 29, 0.90) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.14) !important;
-                    border-radius: 24px !important;
-                    padding: 0.9rem 1.15rem 0.85rem 1.15rem !important;
-                    max-width: 780px !important;
-                    margin: 1.5rem 0 0 0 !important;
-                    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55) !important;
+                .st-key-gemini_prompt_box {
+                    background: rgba(22, 25, 34, 0.92) !important;
+                    backdrop-filter: blur(22px) !important;
+                    -webkit-backdrop-filter: blur(22px) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.13) !important;
+                    border-radius: 28px !important;
+                    padding: 0.75rem 1.1rem 0.65rem 1.1rem !important;
+                    max-width: 820px !important;
+                    margin: 1.2rem auto 0 auto !important;
+                    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62) !important;
+                    transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
                 }
-                .prompt-capsule-input div[data-baseweb="input"] > div {
-                    background: transparent !important; border: none !important; box-shadow: none !important; padding-left: 0 !important;
+                .st-key-gemini_prompt_box:focus-within {
+                    border-color: rgba(16, 232, 138, 0.55) !important;
+                    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(16, 232, 138, 0.22) !important;
+                }
+                .st-key-gemini_prompt_box div[data-baseweb="input"],
+                .st-key-gemini_prompt_box div[data-baseweb="input"] > div,
+                .st-key-gemini_prompt_box div[data-baseweb="base-input"] {
+                    background: transparent !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                    padding-left: 0 !important;
+                }
+                .st-key-gemini_prompt_box input {
+                    color: #F8FAFC !important;
+                    font-size: 1.04rem !important;
+                    font-weight: 400 !important;
+                    padding: 0.45rem 0.2rem !important;
+                }
+                .st-key-gemini_prompt_box input::placeholder {
+                    color: #94A3B8 !important;
+                }
+                .st-key-gemini_prompt_box [data-testid="stPopover"] > button,
+                .st-key-gemini_prompt_box .stButton > button[kind="secondary"] {
+                    background: rgba(255, 255, 255, 0.06) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+                    border-radius: 999px !important;
+                    color: #E2E8F0 !important;
+                    min-height: 36px !important;
+                    height: 36px !important;
+                    padding: 0 0.7rem !important;
+                    font-size: 0.92rem !important;
+                    box-shadow: none !important;
+                    transition: background 0.18s ease, border-color 0.18s ease !important;
+                }
+                .st-key-gemini_prompt_box [data-testid="stPopover"] > button:hover,
+                .st-key-gemini_prompt_box .stButton > button[kind="secondary"]:hover {
+                    background: rgba(255, 255, 255, 0.14) !important;
+                    border-color: rgba(255, 255, 255, 0.24) !important;
+                }
+                .st-key-hero_send_btn button {
+                    background: #FFFFFF !important;
+                    border: none !important;
+                    border-radius: 999px !important;
+                    color: #070A0F !important;
+                    min-height: 36px !important;
+                    height: 36px !important;
+                    font-weight: 800 !important;
+                    box-shadow: 0 4px 14px rgba(255, 255, 255, 0.18) !important;
+                    transition: transform 0.15s ease, background 0.15s ease !important;
+                }
+                .st-key-hero_send_btn button:hover {
+                    background: #10E88A !important;
+                    transform: scale(1.04) !important;
+                }
+                .st-key-hero_send_btn button * {
+                    color: #070A0F !important;
                 }
                 .prompt-chip {
                     display:inline-flex;align-items:center;gap:6px;
-                    background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
-                    border-radius:999px;padding:0.32rem 0.75rem;font-size:0.78rem;font-weight:700;color:#E5E7EB !important;margin-top:4px;
+                    background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);
+                    border-radius:999px;padding:0.30rem 0.78rem;font-size:0.78rem;font-weight:600;color:#CBD5E1 !important;margin-top:3px;
                 }
                 @media (max-width: 768px) {
                     .eq-split, .eq-bento, .eq-work-grid, .eq-two-grid, .eq-footer { grid-template-columns: 1fr; }
@@ -1560,20 +1616,16 @@ if st.session_state["user"] is None:
                     height=295,
                 )
 
-            with st.container():
-                st.markdown('<div class="prompt-capsule-anchor"></div>', unsafe_allow_html=True)
-                st.markdown('<div class="prompt-capsule-input">', unsafe_allow_html=True)
+            with st.container(key="gemini_prompt_box"):
                 hero_q = st.text_input(
                     "Pregúntale a ATLAS",
-                    placeholder="Pregúntale lo que quieras a ATLAS o adjunta un gráfico...",
+                    placeholder="Pregunta a ATLAS sobre mercados, OTC o cualquier tema...",
                     key="hero_atlas_q",
                     label_visibility="collapsed",
                 )
-                st.markdown('</div>', unsafe_allow_html=True)
-
-                b1, b2, b3, b4, b5 = st.columns([0.11, 0.44, 0.15, 0.16, 0.14])
+                b1, b2, b_sp, b3, b4, b5 = st.columns([0.09, 0.42, 0.19, 0.09, 0.09, 0.12], vertical_alignment="center")
                 with b1:
-                    with st.popover("➕", help="Adjuntar imagen o archivo"):
+                    with st.popover("＋", help="Adjuntar imagen o archivo"):
                         hero_file = st.file_uploader(
                             "Imagen o archivo",
                             type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
@@ -1582,9 +1634,9 @@ if st.session_state["user"] is None:
                 with b2:
                     file_badge = f" · 📎 {hero_file.name[:14]}" if hero_file is not None else ""
                     st.markdown(
-                        f'<div style="display:flex;gap:6px;flex-wrap:wrap;">'
-                        f'<span class="prompt-chip">🌐 ATLAS 2.0</span>'
-                        f'<span class="prompt-chip">🔎 Multi-Web{file_badge}</span>'
+                        f'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">'
+                        f'<span class="prompt-chip">✨ ATLAS 2.0</span>'
+                        f'<span class="prompt-chip">🌐 Multi-Web{file_badge}</span>'
                         f'</div>',
                         unsafe_allow_html=True,
                     )
