@@ -21,7 +21,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image
 
-from core.atlas_brain import institutional_trade_brain
+from core.atlas_brain import _fmt_p, institutional_trade_brain
 from core.atlas_mind import ask_atlas_mind
 from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
 from core.memory import add_memory, get_global_memories, get_global_stats, get_memories, get_memory_context_text, init_memory_db, update_memory_outcome
@@ -87,7 +87,7 @@ st.markdown(
 
 # --- CATÁLOGO GLOBAL DE ACTIVOS ---
 SPOT_CATALOG = {
-    "🌐 Todas las Criptos del Mundo (CCXT)": {},
+    "🌐 Todas las Criptos del Mundo (Binance / CCXT)": {},
     "Criptomonedas Top": {
         "BTC-USD": "Bitcoin",
         "ETH-USD": "Ethereum",
@@ -160,12 +160,34 @@ SPOT_CATALOG = {
 }
 
 FUTURES_CATALOG = {
-    "🌐 Todos los Futuros Cripto del Mundo (CCXT)": {},
-    "Índices Bursátiles": {
-        "ES=F": "Futuro S&P 500",
-        "NQ=F": "Futuro Nasdaq 100",
-        "YM=F": "Futuro Dow Jones",
+    "🌐 Todos los Futuros Binance / Mundo (CCXT)": {},
+    "Cripto Futuros Binance Top (USDT-M)": {
+        "BTC/USDT:USDT": "Bitcoin Perpetuo Binance",
+        "ETH/USDT:USDT": "Ethereum Perpetuo Binance",
+        "SOL/USDT:USDT": "Solana Perpetuo Binance",
+        "BNB/USDT:USDT": "BNB Perpetuo Binance",
+        "XRP/USDT:USDT": "XRP Perpetuo Binance",
+        "DOGE/USDT:USDT": "Dogecoin Perpetuo Binance",
+        "ADA/USDT:USDT": "Cardano Perpetuo Binance",
+        "AVAX/USDT:USDT": "Avalanche Perpetuo Binance",
+        "LINK/USDT:USDT": "Chainlink Perpetuo Binance",
+        "SUI/USDT:USDT": "Sui Perpetuo Binance",
+        "PEPE/USDT:USDT": "Pepe Perpetuo Binance",
+        "TON/USDT:USDT": "Toncoin Perpetuo Binance",
+        "TRX/USDT:USDT": "TRON Perpetuo Binance",
+        "NEAR/USDT:USDT": "NEAR Perpetuo Binance",
+        "WIF/USDT:USDT": "dogwifhat Perpetuo Binance",
+        "LTC/USDT:USDT": "Litecoin Perpetuo Binance",
+    },
+    "Índices Bursátiles Mundiales": {
+        "ES=F": "Futuro S&P 500 (EE.UU.)",
+        "NQ=F": "Futuro Nasdaq 100 (EE.UU.)",
+        "YM=F": "Futuro Dow Jones (EE.UU.)",
         "RTY=F": "Futuro Russell 2000",
+        "^GDAXI": "DAX 40 (Alemania)",
+        "^FTSE": "FTSE 100 (Reino Unido)",
+        "^N225": "Nikkei 225 (Japón)",
+        "^HSI": "Hang Seng (Hong Kong)",
     },
     "Metales y Energía": {
         "GC=F": "Oro",
@@ -623,23 +645,21 @@ def _clean_speech_text(raw: str) -> str:
 
 
 def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool = True):
-    """Renderiza el orbe luminoso animado a la izquierda y el texto sincronizado en vivo a la derecha."""
+    """Visualizador orbital 3D de partículas idéntico al estilo Obsidian LARP: esfera 3D de puntos, órbitas con satélites luminosos, picos radiales reactivos a la voz y subtítulo centrado."""
     import json as _json
     b64 = base64.b64encode(audio_bytes).decode("ascii")
     uid = f"orb_{abs(hash(b64[:48] + spoken_text[:24]))}"
     auto_attr = "autoplay" if autoplay else ""
     safe_words = _json.dumps(spoken_text.split() if spoken_text else ["ATLAS", "hablando..."])
     html_orb = f"""
-    <div id="box_{uid}" style="display:flex;align-items:center;gap:14px;background:rgba(13,17,28,0.92);border:1px solid rgba(56,189,248,0.30);border-radius:18px;padding:10px 16px;min-height:68px;box-sizing:border-box;box-shadow:0 8px 26px rgba(0,0,0,0.42);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;">
-      <button id="btn_{uid}" onclick="toggle_{uid}()" title="Reproducir / Pausar voz de ATLAS" style="background:transparent;border:none;padding:0;margin:0;cursor:pointer;flex-shrink:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;position:relative;outline:none;">
-        <canvas id="cv_{uid}" width="108" height="108" style="width:54px;height:54px;display:block;"></canvas>
+    <div id="box_{uid}" style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(circle at 50% 44%, rgba(30,41,59,0.42) 0%, #050608 65%, #020305 100%);border:1px solid rgba(255,255,255,0.09);border-radius:22px;padding:12px 18px 16px 18px;box-sizing:border-box;box-shadow:0 18px 48px rgba(0,0,0,0.72);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;overflow:hidden;">
+      <button id="btn_{uid}" onclick="toggle_{uid}()" title="Toca para pausar o repetir a ATLAS" style="background:transparent;border:none;padding:0;margin:0;cursor:pointer;width:230px;height:230px;display:flex;align-items:center;justify-content:center;outline:none;">
+        <canvas id="cv_{uid}" width="460" height="460" style="width:230px;height:230px;display:block;"></canvas>
       </button>
-      <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;">
-        <div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:#60A5FA;">
-          <span id="dot_{uid}" style="width:7px;height:7px;border-radius:50%;background:#38BDF8;box-shadow:0 0 8px #38BDF8;display:inline-block;"></span>
-          <span id="st_{uid}">ATLAS · Hablando</span>
-        </div>
-        <div id="txt_{uid}" style="font-size:14.5px;font-weight:600;color:#F8FAFC;line-height:1.38;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"></div>
+      <div id="txt_{uid}" style="font-size:14px;font-weight:400;color:#CBD5E1;line-height:1.45;text-align:center;max-width:90%;min-height:40px;letter-spacing:0.15px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"></div>
+      <div style="position:absolute;top:11px;right:15px;display:flex;align-items:center;gap:6px;font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:#64748B;">
+        <span id="dot_{uid}" style="width:6px;height:6px;border-radius:50%;background:#10E88A;box-shadow:0 0 8px #10E88A;display:inline-block;"></span>
+        <span id="st_{uid}">ATLAS</span>
       </div>
       <audio id="au_{uid}" {auto_attr} style="display:none;">
         <source src="data:audio/mp3;base64,{b64}" type="audio/mpeg">
@@ -656,22 +676,46 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
       const words = {safe_words};
       let actx = null, analyser = null, dataArr = null, wired = false;
 
+      // Esfera 3D de puntos (distribución Fibonacci)
+      const N_SPHERE = 190;
+      const spherePts = [];
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < N_SPHERE; i++) {{
+        const y = 1 - (i / (N_SPHERE - 1)) * 2;
+        const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = goldenAngle * i;
+        spherePts.push({{
+          x: Math.cos(theta) * radiusAtY,
+          y: y,
+          z: Math.sin(theta) * radiusAtY
+        }});
+      }}
+
+      // Estrellas lejanas sutiles en el fondo oscuro
+      const stars = Array.from({{length: 55}}, () => ({{
+        x: Math.random() * 460,
+        y: Math.random() * 460,
+        r: 0.6 + Math.random() * 1.1,
+        o: 0.12 + Math.random() * 0.35,
+        tw: Math.random() * Math.PI * 2
+      }}));
+
       function updateSubtitle() {{
         if (!words || !words.length) return;
         const dur = (audio.duration && isFinite(audio.duration) && audio.duration > 0) ? audio.duration : Math.max(2.5, words.length * 0.36);
         const cur = audio.currentTime || 0;
         const ratio = Math.min(1, Math.max(0, cur / dur));
         const idx = Math.min(words.length - 1, Math.floor(ratio * words.length));
-        const winSize = 11;
+        const winSize = 13;
         const start = Math.max(0, Math.floor(idx / winSize) * winSize);
         const end = Math.min(words.length, start + winSize);
         const slice = words.slice(start, end);
         const rel = idx - start;
         txtEl.innerHTML = slice.map((w, i) => {{
           if (i === rel && !audio.paused && !audio.ended) {{
-            return `<span style="color:#FFFFFF;text-shadow:0 0 10px rgba(56,189,248,0.65);">${{w}}</span>`;
+            return `<span style="color:#FFFFFF;font-weight:600;text-shadow:0 0 12px rgba(255,255,255,0.7);">${{w}}</span>`;
           }} else if (i < rel) {{
-            return `<span style="color:#CBD5E1;">${{w}}</span>`;
+            return `<span style="color:#E2E8F0;">${{w}}</span>`;
           }}
           return `<span style="color:#64748B;">${{w}}</span>`;
         }}).join(" ");
@@ -684,7 +728,8 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
           actx = new AudioCtx();
           const srcNode = actx.createMediaElementSource(audio);
           analyser = actx.createAnalyser();
-          analyser.fftSize = 64;
+          analyser.fftSize = 128;
+          analyser.smoothingTimeConstant = 0.76;
           srcNode.connect(analyser);
           analyser.connect(actx.destination);
           dataArr = new Uint8Array(analyser.frequencyBinCount);
@@ -716,26 +761,27 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
           }});
         }} catch(e) {{}}
       }}
+
       audio.addEventListener("play", () => {{
         stopOtherAudios();
         wireAudio();
         if (actx && actx.state === "suspended") actx.resume();
-        stEl.textContent = "ATLAS · Hablando";
-        dotEl.style.background = "#38BDF8";
-        dotEl.style.boxShadow = "0 0 10px #38BDF8";
+        stEl.textContent = "HABLANDO";
+        dotEl.style.background = "#10E88A";
+        dotEl.style.boxShadow = "0 0 10px #10E88A";
       }});
       audio.addEventListener("pause", () => {{
         if (!audio.ended) {{
-          stEl.textContent = "ATLAS · En pausa (toca el orbe)";
+          stEl.textContent = "PAUSA";
           dotEl.style.background = "#94A3B8";
           dotEl.style.boxShadow = "none";
         }}
       }});
       audio.addEventListener("ended", () => {{
-        stEl.textContent = "ATLAS · Listo (toca el orbe para repetir)";
-        dotEl.style.background = "#10E88A";
-        dotEl.style.boxShadow = "0 0 8px #10E88A";
-        txtEl.innerHTML = `<span style="color:#E2E8F0;">${{words.slice(-11).join(" ")}}</span>`;
+        stEl.textContent = "LISTO";
+        dotEl.style.background = "#E2E8F0";
+        dotEl.style.boxShadow = "0 0 8px rgba(255,255,255,0.5)";
+        txtEl.innerHTML = `<span style="color:#CBD5E1;">${{words.slice(-13).join(" ")}}</span>`;
       }});
       audio.addEventListener("timeupdate", updateSubtitle);
 
@@ -745,44 +791,146 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
         const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
         ctx.clearRect(0, 0, w, h);
         const playing = !audio.paused && !audio.ended;
+
         let amp = 0.0;
         if (wired && analyser && playing) {{
           analyser.getByteFrequencyData(dataArr);
           let sum = 0;
           for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
-          amp = Math.min(1.0, (sum / (dataArr.length * 140)));
+          amp = Math.min(1.0, sum / (dataArr.length * 105));
         }} else if (playing) {{
-          amp = 0.35 + 0.25 * Math.sin(phase * 2.3);
+          amp = 0.42 + 0.30 * Math.abs(Math.sin(phase * 2.2));
         }}
-        phase += playing ? 0.09 : 0.03;
+        phase += playing ? 0.042 : 0.011;
 
-        const baseR = 26 + amp * 9 + Math.sin(phase) * (playing ? 2.5 : 1.0);
-        // Halo exterior
-        const halo = ctx.createRadialGradient(cx, cy, baseR * 0.4, cx, cy, baseR + 18);
-        halo.addColorStop(0, playing ? "rgba(56,189,248,0.65)" : "rgba(59,130,246,0.32)");
-        halo.addColorStop(0.55, playing ? "rgba(37,99,235,0.28)" : "rgba(37,99,235,0.10)");
-        halo.addColorStop(1, "rgba(15,23,42,0)");
-        ctx.fillStyle = halo;
+        // Estrellas suaves de fondo
+        for (const s of stars) {{
+          const tw = 0.65 + 0.35 * Math.sin(phase * 1.4 + s.tw);
+          ctx.fillStyle = `rgba(226,232,240,${{(s.o * tw).toFixed(2)}})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }}
+
+        // Resplandor difuso detrás de la esfera
+        const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, 180);
+        glow.addColorStop(0, playing ? `rgba(255,255,255,${{(0.16 + amp * 0.18).toFixed(2)}})` : "rgba(255,255,255,0.07)");
+        glow.addColorStop(0.5, "rgba(148,163,184,0.04)");
+        glow.addColorStop(1, "rgba(5,6,8,0)");
+        ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(cx, cy, baseR + 18, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 185, 0, Math.PI * 2);
         ctx.fill();
 
-        // Esfera 3D luminosa
-        const orb = ctx.createRadialGradient(cx - baseR * 0.28, cy - baseR * 0.28, baseR * 0.12, cx, cy, baseR);
-        orb.addColorStop(0, "#E0F2FE");
-        orb.addColorStop(0.32, "#38BDF8");
-        orb.addColorStop(0.75, "#2563EB");
-        orb.addColorStop(1, "#0F172A");
-        ctx.fillStyle = orb;
+        // Órbita exterior 1 (anillo fino + satélites luminosos)
+        ctx.strokeStyle = "rgba(255,255,255,0.10)";
+        ctx.lineWidth = 1.0;
         ctx.beginPath();
-        ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(cx, cy, 186 + amp * 6, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Órbita media punteada
+        ctx.save();
+        ctx.setLineDash([2, 8]);
+        ctx.strokeStyle = "rgba(255,255,255,0.18)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 154 + amp * 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Satélites brillantes en las órbitas (como en el video)
+        const sats = [
+          {{r: 186 + amp * 6, sp: 0.38, off: 0.4, sz: 4.2}},
+          {{r: 186 + amp * 6, sp: 0.38, off: 3.55, sz: 3.2}},
+          {{r: 154 + amp * 5, sp: -0.52, off: 1.7, sz: 4.8}},
+          {{r: 154 + amp * 5, sp: -0.52, off: 4.9, sz: 2.8}},
+        ];
+        for (const sat of sats) {{
+          const a = phase * sat.sp + sat.off;
+          const sx = cx + Math.cos(a) * sat.r;
+          const sy = cy + Math.sin(a) * sat.r;
+          const sg = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, sat.sz * 3.4);
+          sg.addColorStop(0, "#FFFFFF");
+          sg.addColorStop(0.35, "rgba(255,255,255,0.55)");
+          sg.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sat.sz * 3.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.beginPath();
+          ctx.arc(sx, sy, sat.sz, 0, Math.PI * 2);
+          ctx.fill();
+        }}
+
+        // Anillo ecualizador radial con picos luminosos reactivos a la voz
+        const bars = 84;
+        const eqBaseR = 96 + amp * 7;
+        for (let i = 0; i < bars; i++) {{
+          const ang = (i / bars) * Math.PI * 2 - Math.PI / 2;
+          let binVal = 0.0;
+          if (wired && analyser && playing && dataArr) {{
+            const bIdx = Math.floor(((i % 42) / 42) * (dataArr.length * 0.75));
+            binVal = dataArr[bIdx] / 255.0;
+          }} else if (playing) {{
+            binVal = 0.25 + 0.62 * Math.abs(Math.sin(phase * 3.8 + i * 0.38)) * (0.6 + 0.4 * Math.cos(i * 0.22 - phase * 2));
+          }} else {{
+            binVal = 0.06 + 0.05 * Math.sin(phase * 1.8 + i * 0.3);
+          }}
+          const spike = playing ? (6 + binVal * 46) : (3 + binVal * 5);
+          const x1 = cx + Math.cos(ang) * (eqBaseR - 3);
+          const y1 = cy + Math.sin(ang) * (eqBaseR - 3);
+          const x2 = cx + Math.cos(ang) * (eqBaseR + spike);
+          const y2 = cy + Math.sin(ang) * (eqBaseR + spike);
+
+          const alpha = playing ? (0.35 + binVal * 0.65) : 0.28;
+          ctx.strokeStyle = `rgba(255,255,255,${{alpha.toFixed(2)}})`;
+          ctx.lineWidth = playing ? 2.1 : 1.4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          if (playing && binVal > 0.28) {{
+            ctx.fillStyle = "#FFFFFF";
+            ctx.beginPath();
+            ctx.arc(x2, y2, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }}
+        }}
+
+        // Esfera 3D giratoria de puntos Fibonacci en el centro
+        const sphereR = 64 + amp * 6;
+        const rotY = phase * 0.65;
+        const rotX = Math.sin(phase * 0.35) * 0.32;
+        const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+        for (const p of spherePts) {{
+          // Rotación 3D
+          const x1 = p.x * cosY - p.z * sinY;
+          const z1 = p.x * sinY + p.z * cosY;
+          const y2 = p.y * cosX - z1 * sinX;
+          const z2 = p.y * sinX + z1 * cosX;
+
+          const depth = (z2 + 1.2) / 2.2; // 0..1
+          const px = cx + x1 * sphereR;
+          const py = cy + y2 * sphereR;
+          const dotSz = 1.0 + depth * 1.45;
+          const op = (0.14 + depth * 0.78) * (playing ? 1.0 : 0.85);
+          ctx.fillStyle = `rgba(248,250,252,${{op.toFixed(2)}})`;
+          ctx.beginPath();
+          ctx.arc(px, py, dotSz, 0, Math.PI * 2);
+          ctx.fill();
+        }}
       }}
       updateSubtitle();
       draw();
       if ({str(autoplay).lower()}) {{
         audio.play().catch(() => {{
-          stEl.textContent = "Toca el orbe para escuchar";
+          stEl.textContent = "TOCA PARA OÍR";
           dotEl.style.background = "#FBBF24";
           dotEl.style.boxShadow = "0 0 8px #FBBF24";
         }});
@@ -790,7 +938,7 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
     }})();
     </script>
     """
-    components.html(html_orb, height=82)
+    components.html(html_orb, height=312)
 
 
 def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
@@ -1229,6 +1377,7 @@ if st.session_state["user"] is None:
                 .eq-hero-title {
                     font-size: clamp(2.5rem, 5.2vw, 4.25rem); font-weight: 800; line-height: 1.03;
                     letter-spacing: -2px; color: #FFFFFF; margin: 0 0 1.1rem 0;
+                    text-shadow: 0 10px 40px rgba(16, 232, 138, 0.12);
                 }
                 .eq-hero-sub {
                     font-size: 1.05rem; color: #94A3B8; line-height: 1.6; max-width: 560px; margin-bottom: 1.5rem;
@@ -1250,7 +1399,7 @@ if st.session_state["user"] is None:
                     display: flex; flex-direction: column; justify-content: space-between;
                     transition: transform 0.22s ease, border-color 0.22s ease;
                 }
-                .eq-bento-c:hover { transform: translateY(-4px); border-color: #10E88A; }
+                .eq-bento-c:hover { transform: translateY(-4px); border-color: rgba(16, 232, 138, 0.55); box-shadow: 0 18px 42px rgba(16, 232, 138, 0.08); }
                 .eq-bento-c.tall {
                     grid-row: span 2;
                     background: linear-gradient(160deg, rgba(16,232,138,0.14) 0%, rgba(14,18,26,0.94) 68%);
@@ -3072,7 +3221,12 @@ else:
     with per_col:
         period = st.selectbox("Historial", options=["6mo", "1y", "2y", "3y"], index=2, key=f"per_{active_tab}")
     with int_col:
-        interval = st.selectbox("Velas", options=["1d", "1h", "15m"], index=0, key=f"int_{active_tab}")
+        interval = st.selectbox(
+            "Temporalidad (Binance / Mundo)",
+            options=["15m", "1h", "4h", "1d", "1m", "3m", "5m", "30m", "2h", "6h", "8h", "12h", "3d", "1w", "1M"],
+            index=1,
+            key=f"int_{active_tab}",
+        )
     with goal_col:
         goal = st.selectbox(
             "Objetivo",
@@ -3104,7 +3258,7 @@ else:
 <div class="bento-kpi-grid">
 <div class="bento-kpi-white">
 <div class="bento-kpi-top"><span class="bento-kpi-lbl">Precio Real ({ticker})</span><span class="bento-kpi-ico">💲</span></div>
-<div class="bento-kpi-val">${last_price:,.2f}</div>
+<div class="bento-kpi-val">{_fmt_p(last_price)}</div>
 <span class="bento-kpi-delta">{interval} en vivo</span>
 </div>
 <div class="bento-kpi-white">
@@ -3114,8 +3268,8 @@ else:
 </div>
 <div class="bento-kpi-white">
 <div class="bento-kpi-top"><span class="bento-kpi-lbl">Soporte (20v)</span><span class="bento-kpi-ico">🛡️</span></div>
-<div class="bento-kpi-val">${support_20:,.2f}</div>
-<span class="bento-kpi-delta">Techo ${resist_20:,.2f}</span>
+<div class="bento-kpi-val">{_fmt_p(support_20)}</div>
+<span class="bento-kpi-delta">Techo {_fmt_p(resist_20)}</span>
 </div>
 <div class="bento-kpi-white">
 <div class="bento-kpi-top"><span class="bento-kpi-lbl">Retorno (20v)</span><span class="bento-kpi-ico">⚡</span></div>

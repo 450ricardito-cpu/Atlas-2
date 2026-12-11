@@ -1,13 +1,24 @@
 """Motor Cuantitativo Institucional y Conciencia Crítica de ATLAS.
 Evalúa estructura de mercado (BOS/CHoCH), tendencia mayor (EMA 20/50/200),
-fuerza real (ADX 14), momentum (RSI 14 + MACD), volatilidad (ATR 14) y ratio R:R
-para minimizar falsas señales y proteger el capital.
+fuerza real (ADX 14), momentum (RSI 14 + MACD), Bandas de Bollinger,
+zonas Discount/Premium, volatilidad (ATR 14) y ratio R:R >= 1:1.85.
+Siempre entrega un plan operativo concreto (Entrada Directa o Gatillo Táctico).
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+
+
+def _fmt_p(val: float) -> str:
+    if val >= 1000:
+        return f"${val:,.2f}"
+    if val >= 1:
+        return f"${val:,.4f}".rstrip("0").rstrip(".")
+    if val >= 0.001:
+        return f"${val:.5f}".rstrip("0").rstrip(".")
+    return f"${val:.8f}".rstrip("0").rstrip(".")
 
 
 def _compute_adx(df: pd.DataFrame, length: int = 14) -> float:
@@ -52,130 +63,212 @@ def institutional_trade_brain(
     next_window: str,
     is_welcome: bool = False,
 ) -> dict:
-    """Evalúa confluencia multi-factor con filtro anti-error y genera diagnóstico humano."""
-    last_price = float(df["Close"].iloc[-1])
+    """Evalúa confluencia multi-factor y siempre genera la mejor operación ejecutable (Directa o Táctica)."""
+    close_s = df["Close"].astype(float)
+    last_price = float(close_s.iloc[-1])
     adx_val = _compute_adx(df, length=14)
-    ema200_series = df["Close"].astype(float).ewm(span=min(200, len(df)), adjust=False).mean()
+    ema200_series = close_s.ewm(span=min(200, len(df)), adjust=False).mean()
     ema200_now = float(ema200_series.iloc[-1])
 
-    # Estructura reciente (últimas 10 velas vs 10 anteriores)
-    hi_recent = float(df["High"].tail(10).max())
-    hi_prev = float(df["High"].iloc[-20:-10].max()) if len(df) >= 20 else hi_recent
-    lo_recent = float(df["Low"].tail(10).min())
-    lo_prev = float(df["Low"].iloc[-20:-10].min()) if len(df) >= 20 else lo_recent
+    # Bandas de Bollinger (20, 2) y Equilibrium (50% del rango de 20 velas)
+    sma20 = float(close_s.tail(20).mean())
+    std20 = float(close_s.tail(20).std()) if len(close_s) >= 20 else atr_val
+    bb_upper = sma20 + 2.0 * std20
+    bb_lower = sma20 - 2.0 * std20
+    bb_pos = (last_price - bb_lower) / max(1e-9, bb_upper - bb_lower)
 
-    bos_bull = last_price > hi_prev and lo_recent >= lo_prev * 0.997
-    bos_bear = last_price < lo_prev and hi_recent <= hi_prev * 1.003
+    hi_recent = float(df["High"].tail(12).max())
+    lo_recent = float(df["Low"].tail(12).min())
+    hi_20 = float(df["High"].tail(20).max())
+    lo_20 = float(df["Low"].tail(20).min())
+    eq_50 = (hi_20 + lo_20) * 0.5
+    in_discount = last_price <= eq_50
+
+    hi_prev = float(df["High"].iloc[-24:-12].max()) if len(df) >= 24 else hi_recent
+    lo_prev = float(df["Low"].iloc[-24:-12].min()) if len(df) >= 24 else lo_recent
+
+    bos_bull = last_price > hi_prev and lo_recent >= lo_prev * 0.996
+    bos_bear = last_price < lo_prev and hi_recent <= hi_prev * 1.004
 
     bull_score = 0
     bear_score = 0
 
     # 1. Tendencia institucional
     if last_price > ema20_now > ema50_now:
-        bull_score += 25
+        bull_score += 24
     elif last_price < ema20_now < ema50_now:
-        bear_score += 25
+        bear_score += 24
+    elif last_price > ema20_now:
+        bull_score += 12
+    else:
+        bear_score += 12
 
     if last_price > ema200_now:
-        bull_score += 15
+        bull_score += 14
     else:
-        bear_score += 15
+        bear_score += 14
 
-    # 2. Estructura (BOS)
+    # 2. Estructura (BOS) y zona Discount/Premium
     if bos_bull:
         bull_score += 20
     elif bos_bear:
         bear_score += 20
 
+    if in_discount and rsi_now < 48:
+        bull_score += 10
+    elif (not in_discount) and rsi_now > 52:
+        bear_score += 10
+
     # 3. Momentum (RSI + MACD)
-    if 48 <= rsi_now <= 66 and macd_hist > 0:
-        bull_score += 20
-    elif 34 <= rsi_now <= 52 and macd_hist < 0:
-        bear_score += 20
+    if 46 <= rsi_now <= 68 and macd_hist > 0:
+        bull_score += 18
+    elif 32 <= rsi_now <= 54 and macd_hist < 0:
+        bear_score += 18
+    elif macd_hist > 0:
+        bull_score += 8
+    elif macd_hist < 0:
+        bear_score += 8
 
     # 4. Estrategia ganadora + volumen
     if bool(winner.get("last_entry", False)):
         bull_score += 12
     if bool(winner.get("last_exit", False)):
         bear_score += 12
-    if vol_ratio >= 1.15:
-        if bull_score > bear_score:
+    if vol_ratio >= 1.12:
+        if bull_score >= bear_score:
             bull_score += 8
-        elif bear_score > bull_score:
+        else:
             bear_score += 8
 
     asset_spoken = ticker.split(":")[0].replace("/USDT", "").replace("-USD", "").replace("=X", "").replace("=F", "")
-    sl_dist = max(atr_val * 1.5, last_price * 0.004)
+    sl_dist = max(atr_val * 1.45, last_price * 0.004)
     tp_dist = sl_dist * 1.85  # Ratio R:R institucional >= 1:1.85
+    atr_pct = (atr_val / max(1e-9, last_price)) * 100.0
+    lev_rec = "3x–5x" if atr_pct >= 2.2 else ("5x–8x" if atr_pct >= 0.9 else "8x–12x")
 
-    # Filtro anti-error: mercado sin fuerza (ADX < 18) o sobrecompra/sobreventa extrema
-    if rsi_now >= 74:
-        decision = "ESPERAR"
-        sig_cls = "sig-badge-sell"
-        sig_txt = f"● SOBRECOMPRA EXTREMA ({ticker}) — No comprar arriba, esperar retroceso"
-        sig_voice = "esperar retroceso por sobrecompra"
-        buy_pct = 62
-        human_msg = (
-            f"Ojo {first_name}: aunque {asset_spoken} viene subiendo, el RSI ya alcanzó {rsi_now:.0f} puntos. "
-            "Entrar en compra aquí arriba tiene alto riesgo de atraparte en un retroceso; es mejor esperar que respire hacia la EMA 20."
-        )
-    elif rsi_now <= 26:
-        decision = "ESPERAR"
-        sig_cls = "sig-badge-wait"
-        sig_txt = f"● SOBREVENTA EXTREMA ({ticker}) — Vigilar rebote en {next_window}"
-        sig_voice = "vigilar posible rebote en zona de sobreventa"
-        buy_pct = 38
-        human_msg = (
-            f"{asset_spoken} cayó con fuerza y su RSI está en {rsi_now:.0f}. "
-            "No persigas ventas en el piso; vigila si deja mecha de rechazo para un posible rebote técnico."
-        )
-    elif adx_val < 17.5 and max(bull_score, bear_score) < 75:
-        decision = "ESPERAR"
-        sig_cls = "sig-badge-wait"
-        sig_txt = f"● NO HAY OPERACIÓN CLARA ({ticker}) — Rango lateral (ADX {adx_val:.1f})"
-        sig_voice = "no hay operación clara, mercado lateral"
-        buy_pct = 50
-        human_msg = (
-            f"Prefiero proteger tu capital en {asset_spoken}. La fuerza direccional está muy baja, con un ADX de {adx_val:.0f}, "
-            "lo que indica un rango sucio donde las señales falsas abundan. Esperemos una ruptura limpia."
-        )
-    elif bull_score >= 65 and bull_score >= bear_score + 18:
+    # Caso 1: Entrada Directa Alcista Confirmada
+    if rsi_now < 73 and bull_score >= 56 and bull_score >= bear_score + 10 and adx_val >= 16.5:
         decision = "COMPRAR"
-        sl_p = last_price - sl_dist
-        tp_p = last_price + tp_dist
+        entry_p = last_price
+        sl_p = entry_p - sl_dist
+        tp_p = entry_p + tp_dist
         sig_cls = "sig-badge-buy"
-        sig_txt = f"● COMPRAR ({ticker}) — Ventana {next_window} | SL: ${sl_p:,.2f} | TP: ${tp_p:,.2f} (R:R 1:1.85)"
-        sig_voice = f"comprar alrededor de las {next_window}"
-        buy_pct = min(92, max(66, bull_score))
-        human_msg = (
-            f"Tenemos confluencia institucional alcista en {asset_spoken} con {bull_score} puntos de confirmación, "
-            f"ADX en {adx_val:.0f} y la estrategia {winner['strategy']} respaldando el movimiento. "
-            f"Te sugiero buscar compra alrededor de las {next_window}, con Stop en {sl_p:,.2f} y objetivo en {tp_p:,.2f}."
+        sig_txt = (
+            f"● LONG DIRECTO ({ticker}) · {lev_rec} | Entrada: {_fmt_p(entry_p)} | "
+            f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
         )
-    elif bear_score >= 65 and bear_score >= bull_score + 18:
+        sig_voice = f"entrada en compra directa en {asset_spoken} alrededor de las {next_window}"
+        buy_pct = min(94, max(66, bull_score))
+        human_msg = (
+            f"Confluencia alcista confirmada en {asset_spoken} ({bull_score} pts, ADX {adx_val:.0f}). "
+            f"Operación recomendada: LONG directo en {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+        )
+
+    # Caso 2: Entrada Directa Bajista Confirmada
+    elif rsi_now > 27 and bear_score >= 56 and bear_score >= bull_score + 10 and adx_val >= 16.5:
         decision = "VENDER"
-        sl_p = last_price + sl_dist
-        tp_p = last_price - tp_dist
+        entry_p = last_price
+        sl_p = entry_p + sl_dist
+        tp_p = entry_p - tp_dist
         sig_cls = "sig-badge-sell"
-        sig_txt = f"● VENDER ({ticker}) — Ventana {next_window} | SL: ${sl_p:,.2f} | TP: ${tp_p:,.2f} (R:R 1:1.85)"
-        sig_voice = f"vender alrededor de las {next_window}"
-        buy_pct = max(8, min(34, 100 - bear_score))
-        human_msg = (
-            f"El flujo institucional en {asset_spoken} marca presión bajista clara con {bear_score} puntos de confluencia "
-            f"y ruptura de estructura a la baja. "
-            f"Te recomiendo vender o proteger capital cerca de las {next_window}, con Stop en {sl_p:,.2f} y toma de ganancia en {tp_p:,.2f}."
+        sig_txt = (
+            f"● SHORT DIRECTO ({ticker}) · {lev_rec} | Entrada: {_fmt_p(entry_p)} | "
+            f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
         )
+        sig_voice = f"entrada en venta directa en {asset_spoken} alrededor de las {next_window}"
+        buy_pct = max(6, min(34, 100 - bear_score))
+        human_msg = (
+            f"Presión bajista confirmada en {asset_spoken} ({bear_score} pts, ADX {adx_val:.0f}). "
+            f"Operación recomendada: SHORT directo en {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+        )
+
+    # Caso 3: Setup Táctico de Alta Precisión (en sobrecompra/sobreventa/rango/mixto — SIEMPRE da operación ejecutable)
     else:
-        decision = "ESPERAR"
-        sig_cls = "sig-badge-wait"
-        sig_txt = f"● NO HAY OPERACIÓN VISIBLE ({ticker}) — Confluencia mixta ({bull_score} vs {bear_score})"
-        sig_voice = "no hay operación visible, señales divididas"
-        buy_pct = 50 + int((bull_score - bear_score) * 0.4)
-        human_msg = (
-            f"En {asset_spoken} los compradores y vendedores están divididos en este instante, "
-            f"con el RSI en {rsi_now:.0f} y régimen {regime['regime_label']}. "
-            "No hay margen seguro para arriesgar capital; mejor esperamos confirmación de la próxima vela."
-        )
+        if rsi_now >= 73:
+            # Sobrecompra extrema: esperar retroceso a EMA20 para LONG o rechazar techo para SHORT táctico
+            decision = "COMPRAR"
+            entry_p = max(lo_recent, ema20_now)
+            sl_p = entry_p - sl_dist
+            tp_p = entry_p + tp_dist
+            sig_cls = "sig-badge-buy"
+            sig_txt = (
+                f"● LONG EN RETROCESO ({ticker}) · {lev_rec} | Orden Límite: {_fmt_p(entry_p)} (EMA20) | "
+                f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
+            )
+            sig_voice = f"orden límite en compra en {asset_spoken} esperando retroceso a {_fmt_p(entry_p)}"
+            buy_pct = 62
+            human_msg = (
+                f"{asset_spoken} está extendido al alza (RSI {rsi_now:.0f}). Para no entrar tarde, la operación óptima es "
+                f"LONG límite en retroceso hacia {_fmt_p(entry_p)}, con Stop en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+            )
+        elif rsi_now <= 27 or (in_discount and bb_pos <= 0.35):
+            # Zona Discount / Soporte / Sobreventa -> LONG táctico en soporte
+            decision = "COMPRAR"
+            entry_p = max(lo_20, last_price - atr_val * 0.25)
+            sl_p = entry_p - sl_dist
+            tp_p = entry_p + tp_dist
+            sig_cls = "sig-badge-buy"
+            sig_txt = (
+                f"● LONG TÁCTICO EN SOPORTE ({ticker}) · {lev_rec} | Zona: {_fmt_p(entry_p)} | "
+                f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
+            )
+            sig_voice = f"compra táctica en soporte de {asset_spoken} cerca de {_fmt_p(entry_p)}"
+            buy_pct = max(56, min(72, 55 + (bull_score - bear_score) // 2))
+            human_msg = (
+                f"{asset_spoken} está en zona Discount/soporte (RSI {rsi_now:.0f}, rango bajo {_fmt_p(lo_20)}). "
+                f"Operación táctica: LONG cerca de {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y objetivo en {_fmt_p(tp_p)}."
+            )
+        elif (not in_discount and bb_pos >= 0.65) or bear_score > bull_score:
+            # Zona Premium / Resistencia -> SHORT táctico en resistencia o ruptura
+            decision = "VENDER"
+            entry_p = min(hi_20, last_price + atr_val * 0.25) if not in_discount else last_price
+            sl_p = entry_p + sl_dist
+            tp_p = entry_p - tp_dist
+            sig_cls = "sig-badge-sell"
+            sig_txt = (
+                f"● SHORT TÁCTICO EN RESISTENCIA ({ticker}) · {lev_rec} | Zona: {_fmt_p(entry_p)} | "
+                f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
+            )
+            sig_voice = f"venta táctica en resistencia de {asset_spoken} cerca de {_fmt_p(entry_p)}"
+            buy_pct = min(44, max(28, 45 - (bear_score - bull_score) // 2))
+            human_msg = (
+                f"{asset_spoken} cotiza en zona Premium/resistencia (RSI {rsi_now:.0f}, techo {_fmt_p(hi_20)}). "
+                f"Operación táctica: SHORT cerca de {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y objetivo en {_fmt_p(tp_p)}."
+            )
+        else:
+            # Ruptura táctica siguiendo el sesgo dominante
+            if bull_score >= bear_score:
+                decision = "COMPRAR"
+                entry_p = max(last_price, ema20_now)
+                sl_p = entry_p - sl_dist
+                tp_p = entry_p + tp_dist
+                sig_cls = "sig-badge-buy"
+                sig_txt = (
+                    f"● LONG TÁCTICO ({ticker}) · {lev_rec} | Gatillo: {_fmt_p(entry_p)} | "
+                    f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
+                )
+                sig_voice = f"compra táctica en {asset_spoken} desde {_fmt_p(entry_p)}"
+                buy_pct = max(56, min(68, bull_score))
+                human_msg = (
+                    f"En {asset_spoken} el sesgo dominante favorece compras ({bull_score} vs {bear_score} pts). "
+                    f"Setup táctico: LONG en {_fmt_p(entry_p)} ({lev_rec}), Stop en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+                )
+            else:
+                decision = "VENDER"
+                entry_p = min(last_price, ema20_now)
+                sl_p = entry_p + sl_dist
+                tp_p = entry_p - tp_dist
+                sig_cls = "sig-badge-sell"
+                sig_txt = (
+                    f"● SHORT TÁCTICO ({ticker}) · {lev_rec} | Gatillo: {_fmt_p(entry_p)} | "
+                    f"SL: {_fmt_p(sl_p)} | TP: {_fmt_p(tp_p)} (R:R 1:1.85)"
+                )
+                sig_voice = f"venta táctica en {asset_spoken} desde {_fmt_p(entry_p)}"
+                buy_pct = min(44, max(32, 100 - bear_score))
+                human_msg = (
+                    f"En {asset_spoken} el sesgo dominante favorece ventas ({bear_score} vs {bull_score} pts). "
+                    f"Setup táctico: SHORT en {_fmt_p(entry_p)} ({lev_rec}), Stop en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+                )
 
     if is_welcome:
         spoken_summary = f"Hola {first_name}, qué bueno verte en ATLAS. Ya tengo todos los mercados sincronizados. {human_msg}"
