@@ -1680,61 +1680,80 @@ if st.session_state["user"] is None:
                     border-color: rgba(96, 165, 250, 0.72) !important;
                     box-shadow: 0 26px 70px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.35), 0 0 46px rgba(37, 99, 235, 0.36) !important;
                 }
-                .st-key-gemini_prompt_box div[data-baseweb="input"],
-                .st-key-gemini_prompt_box div[data-baseweb="input"] > div,
-                .st-key-gemini_prompt_box div[data-baseweb="base-input"] {
+                .st-key-gemini_prompt_box [data-baseweb="input"],
+                .st-key-gemini_prompt_box [data-baseweb="input"] > div,
+                .st-key-gemini_prompt_box [data-baseweb="base-input"],
+                .st-key-gemini_prompt_box [data-testid="stTextInput"] > div,
+                .st-key-gemini_prompt_box [data-testid="stTextInput"] > div > div {
                     background: transparent !important;
+                    background-color: transparent !important;
                     border: none !important;
                     box-shadow: none !important;
+                    outline: none !important;
                     padding-left: 0 !important;
                 }
                 .st-key-gemini_prompt_box input {
                     color: #F8FAFC !important;
-                    font-size: 1.04rem !important;
+                    font-size: 1.08rem !important;
                     font-weight: 400 !important;
-                    padding: 0.45rem 0.2rem !important;
+                    padding: 0.42rem 0.15rem 0.85rem 0.15rem !important;
+                    border: none !important;
+                    box-shadow: none !important;
                 }
                 .st-key-gemini_prompt_box input::placeholder {
-                    color: #94A3B8 !important;
+                    color: #CBD5E1 !important;
+                    opacity: 0.92 !important;
                 }
-                .st-key-gemini_prompt_box [data-testid="stPopover"] > button,
-                .st-key-gemini_prompt_box .stButton > button[kind="secondary"] {
-                    background: rgba(255, 255, 255, 0.06) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-                    border-radius: 999px !important;
-                    color: #E2E8F0 !important;
-                    min-height: 36px !important;
-                    height: 36px !important;
-                    padding: 0 0.72rem !important;
+                .st-key-gemini_prompt_box [data-testid="stPopover"] > button {
+                    background: transparent !important;
+                    border: none !important;
+                    border-radius: 10px !important;
+                    color: #CBD5E1 !important;
+                    min-height: 34px !important;
+                    height: 34px !important;
+                    padding: 0 0.45rem !important;
                     white-space: nowrap !important;
                     font-size: 0.92rem !important;
+                    font-weight: 500 !important;
                     box-shadow: none !important;
-                    transition: background 0.18s ease, border-color 0.18s ease !important;
                 }
-                .st-key-gemini_prompt_box [data-testid="stPopover"] > button:hover,
-                .st-key-gemini_prompt_box .stButton > button[kind="secondary"]:hover {
-                    background: rgba(255, 255, 255, 0.14) !important;
-                    border-color: rgba(255, 255, 255, 0.24) !important;
-                }
-                .st-key-hero_send_btn button {
-                    background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%) !important;
-                    border: 1px solid rgba(147, 197, 253, 0.45) !important;
-                    border-radius: 12px !important;
+                .st-key-gemini_prompt_box [data-testid="stPopover"] > button:hover {
+                    background: rgba(255, 255, 255, 0.08) !important;
                     color: #FFFFFF !important;
-                    min-height: 36px !important;
-                    height: 36px !important;
+                }
+                .st-key-ag_plus_pop [data-testid="stPopover"] > button {
+                    font-size: 1.35rem !important;
+                    font-weight: 400 !important;
+                    color: #CBD5E1 !important;
+                    padding: 0 0.35rem !important;
+                }
+                .st-key-ag_plus_pop [data-testid="stPopover"] > button svg {
+                    display: none !important;
+                }
+                .st-key-hero_send_btn button,
+                .st-key-hero_send_btn button[kind="primary"] {
+                    background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%) !important;
+                    background-color: #2563EB !important;
+                    border: 1px solid rgba(147, 197, 253, 0.45) !important;
+                    border-radius: 11px !important;
+                    color: #FFFFFF !important;
+                    min-height: 38px !important;
+                    height: 38px !important;
+                    width: 42px !important;
                     font-weight: 900 !important;
-                    font-size: 1.05rem !important;
-                    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45) !important;
-                    transition: transform 0.15s ease, background 0.15s ease !important;
+                    font-size: 1.15rem !important;
+                    box-shadow: 0 0 22px rgba(59, 130, 246, 0.55) !important;
+                    transition: transform 0.15s ease, filter 0.15s ease !important;
                 }
-                .st-key-hero_send_btn button:hover {
-                    background: #D9FF00 !important;
-                    color: #050507 !important;
+                .st-key-hero_send_btn button *,
+                .st-key-hero_send_btn button[kind="primary"] * {
+                    color: #FFFFFF !important;
+                }
+                .st-key-hero_send_btn button:hover,
+                .st-key-hero_send_btn button[kind="primary"]:hover {
+                    background: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%) !important;
+                    filter: brightness(1.08) !important;
                     transform: scale(1.04) !important;
-                }
-                .st-key-hero_send_btn button:hover * {
-                    color: #050507 !important;
                 }
                 .st-key-ag_pills_row .stButton > button {
                     background: rgba(16, 20, 30, 0.85) !important;
@@ -1818,50 +1837,50 @@ if st.session_state["user"] is None:
                 with st.container(key="gemini_prompt_box"):
                     hero_q = st.text_input(
                         "Pregúntale a ATLAS",
-                        placeholder="¿Por qué ATLAS es tan preciso hoy? Pregúntale lo que sea...",
+                        placeholder="¿Por qué ATLAS es tan preciso? Pregúntale lo que sea...",
                         key="hero_atlas_q",
                         label_visibility="collapsed",
                         on_change=_queue_hero_submit,
                     )
-                    b1, b2, b_vox, b3, b4, b_mod, b5 = st.columns([0.08, 0.19, 0.24, 0.08, 0.08, 0.22, 0.11], vertical_alignment="center")
+                    b1, b_sp, b_mod, b5 = st.columns([0.10, 0.44, 0.34, 0.12], vertical_alignment="center")
                     with b1:
-                        with st.popover("＋", help="Adjuntar imagen o archivo"):
-                            hero_file = st.file_uploader(
-                                "Imagen o archivo",
-                                type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
-                                key="hero_atlas_file",
-                            )
-                    with b2:
+                        with st.container(key="ag_plus_pop"):
+                            with st.popover("+", help="Adjuntar archivo y opciones de voz"):
+                                hero_file = st.file_uploader(
+                                    "Adjuntar imagen o archivo",
+                                    type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
+                                    key="hero_atlas_file",
+                                )
+                                prev_vg = st.session_state.get("voice_gender", "Mujer")
+                                is_male_sw = st.toggle(
+                                    "👨 Voz Hombre" if prev_vg == "Hombre" else "👩 Voz Mujer",
+                                    value=(prev_vg == "Hombre"),
+                                    key="hero_vox_switch",
+                                )
+                                new_vg = "Hombre" if is_male_sw else "Mujer"
+                                if new_vg != prev_vg:
+                                    st.session_state["voice_gender"] = new_vg
+                                    st.session_state["_announce_voice_change"] = new_vg
+                                    st.rerun()
+                                vc1, vc2 = st.columns(2)
+                                with vc1:
+                                    if st.button("🎙️ Voz ON" if st.session_state.get("voice_auto", True) else "🔇 Voz OFF", key="hero_mic_btn", use_container_width=True):
+                                        st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
+                                        st.rerun()
+                                with vc2:
+                                    if st.button("🧹 Limpiar", key="hero_clr_btn", use_container_width=True):
+                                        st.session_state["public_chat_history"] = []
+                                        _save_public_chat([])
+                                        st.rerun()
+                    with b_sp:
                         if hero_file is not None:
                             st.markdown(
-                                f'<span class="prompt-chip">📎 {hero_file.name[:13]}</span>',
+                                f'<span class="prompt-chip">📎 {hero_file.name[:18]}</span>',
                                 unsafe_allow_html=True,
                             )
-                    with b_vox:
-                        prev_vg = st.session_state.get("voice_gender", "Mujer")
-                        is_male_sw = st.toggle(
-                            "👨 Hombre" if prev_vg == "Hombre" else "👩 Mujer",
-                            value=(prev_vg == "Hombre"),
-                            key="hero_vox_switch",
-                            help="Switch de voz: Apagado = Mujer · Encendido = Hombre",
-                        )
-                        new_vg = "Hombre" if is_male_sw else "Mujer"
-                        if new_vg != prev_vg:
-                            st.session_state["voice_gender"] = new_vg
-                            st.session_state["_announce_voice_change"] = new_vg
-                            st.rerun()
-                    with b3:
-                        if st.button("🎙️" if st.session_state.get("voice_auto", True) else "🔇", key="hero_mic_btn", help="Voz automática", use_container_width=True):
-                            st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
-                            st.rerun()
-                    with b4:
-                        if st.button("🧹", key="hero_clr_btn", help="Limpiar chat", use_container_width=True):
-                            st.session_state["public_chat_history"] = []
-                            _save_public_chat([])
-                            st.rerun()
                     with b_mod:
                         cur_mode = st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon")
-                        with st.popover(f"{cur_mode} ▾", use_container_width=True):
+                        with st.popover(cur_mode, use_container_width=True):
                             for m_opt, m_desc in [
                                 ("ATLAS 4 Carbon", "Máxima potencia cuantitativa"),
                                 ("ATLAS 4 Neon", "Rápido para agentes y mercado"),
