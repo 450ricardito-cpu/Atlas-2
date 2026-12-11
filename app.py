@@ -1074,8 +1074,32 @@ if "gemini_key" not in st.session_state:
     st.session_state["gemini_key"] = _get_secret("GEMINI_API_KEY")
 if "web_knowledge" not in st.session_state:
     st.session_state["web_knowledge"] = True
+PUBLIC_CHAT_PATH = os.path.join(DATA_DIR, "public_chat_history.json")
+
+
+def _load_public_chat() -> list[dict[str, str]]:
+    try:
+        if os.path.exists(PUBLIC_CHAT_PATH):
+            with open(PUBLIC_CHAT_PATH, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, list):
+                return [m for m in data if isinstance(m, dict) and "role" in m and "content" in m][-40:]
+    except Exception:
+        pass
+    return []
+
+
+def _save_public_chat(history: list[dict[str, str]]) -> None:
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(PUBLIC_CHAT_PATH, "w", encoding="utf-8") as fh:
+            json.dump(history[-40:], fh, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
 if "public_chat_history" not in st.session_state:
-    st.session_state["public_chat_history"] = []
+    st.session_state["public_chat_history"] = _load_public_chat()
 if "_sid" not in st.session_state:
     st.session_state["_sid"] = f"s_{random.randint(10000000, 99999999)}"
 
@@ -1662,12 +1686,22 @@ if st.session_state["user"] is None:
                     height=295,
                 )
 
+            if st.session_state.pop("_clear_hero_q", False):
+                st.session_state["hero_atlas_q"] = ""
+
+            def _queue_hero_submit():
+                txt_q = (st.session_state.get("hero_atlas_q") or "").strip()
+                if txt_q:
+                    st.session_state["_pending_hero_q"] = txt_q
+                    st.session_state["_clear_hero_q"] = True
+
             with st.container(key="gemini_prompt_box"):
                 hero_q = st.text_input(
                     "Pregúntale a ATLAS",
-                    placeholder="Pregunta a ATLAS sobre mercados, OTC o cualquier tema...",
+                    placeholder="Pregunta a ATLAS sobre mecánica, física, educación, Wikipedia o mercados...",
                     key="hero_atlas_q",
                     label_visibility="collapsed",
+                    on_change=_queue_hero_submit,
                 )
                 b1, b2, b_sp, b3, b4, b5 = st.columns([0.09, 0.42, 0.19, 0.09, 0.09, 0.12], vertical_alignment="center")
                 with b1:
@@ -1693,14 +1727,24 @@ if st.session_state["user"] is None:
                 with b4:
                     if st.button("🧹", key="hero_clr_btn", help="Limpiar chat", use_container_width=True):
                         st.session_state["public_chat_history"] = []
+                        _save_public_chat([])
                         st.rerun()
                 with b5:
                     hero_send = st.button("➤", key="hero_send_btn", type="primary", use_container_width=True)
 
             if hero_send and (hero_q.strip() or hero_file is not None):
-                with st.spinner("ATLAS está investigando en múltiples fuentes de la web..."):
+                st.session_state["_pending_hero_q"] = hero_q.strip()
+                st.session_state["_pending_hero_has_file"] = hero_file is not None
+                st.session_state["_clear_hero_q"] = True
+                st.rerun()
+
+            pending_hero_q = st.session_state.pop("_pending_hero_q", None)
+            pending_has_file = st.session_state.pop("_pending_hero_has_file", False)
+            if pending_hero_q is not None and (pending_hero_q or (pending_has_file and hero_file is not None)):
+                st.session_state["_atlas_greeted"] = True
+                with st.spinner("ATLAS está pensando e investigando en Wikipedia y la web..."):
                     ans_h, srcs_h = ask_atlas_mind(
-                        question=hero_q,
+                        question=pending_hero_q,
                         user_name="amigo",
                         uploaded_file=hero_file,
                         use_web_knowledge=st.session_state.get("web_knowledge", True),
@@ -1708,18 +1752,28 @@ if st.session_state["user"] is None:
                         chat_history=st.session_state["public_chat_history"],
                     )
                 full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
-                st.session_state["public_chat_history"].append({"role": "user", "content": hero_q.strip() or hero_file.name})
+                st.session_state["public_chat_history"].append({"role": "user", "content": pending_hero_q or hero_file.name})
                 st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
+                _save_public_chat(st.session_state["public_chat_history"])
                 if st.session_state.get("voice_auto", True):
                     speak_atlas(ans_h, autoplay=True, force=True)
                 else:
                     with st.chat_message("assistant", avatar="🌐"):
                         st.markdown(full_h)
-            elif st.session_state.get("public_chat_history"):
-                with st.expander(f"💬 Conversación con ATLAS ({len(st.session_state['public_chat_history'])//2})", expanded=False):
-                    for msg_h in st.session_state["public_chat_history"][-6:]:
-                        with st.chat_message(msg_h["role"], avatar="🌐" if msg_h["role"] == "assistant" else "👤"):
-                            st.markdown(msg_h["content"])
+            else:
+                if not st.session_state.get("_atlas_greeted", False):
+                    st.session_state["_atlas_greeted"] = True
+                    if st.session_state.get("voice_auto", True):
+                        speak_atlas(
+                            "¡ATLAS aquí! Ya estoy lista para conversar contigo sobre mecánica, física, educación, datos de Wikipedia o mercados en dólares. ¿En qué te ayudo?",
+                            autoplay=True,
+                            force=True,
+                        )
+                if st.session_state.get("public_chat_history"):
+                    with st.expander(f"💬 Conversación con ATLAS ({len(st.session_state['public_chat_history'])//2})", expanded=False):
+                        for msg_h in st.session_state["public_chat_history"][-8:]:
+                            with st.chat_message(msg_h["role"], avatar="🌐" if msg_h["role"] == "assistant" else "👤"):
+                                st.markdown(msg_h["content"])
 
             st.markdown(
                 """
@@ -1838,11 +1892,15 @@ if st.session_state["user"] is None:
             with pub_c2:
                 if st.button("🧹 Limpiar chat", key="pub_clear_chat", use_container_width=True):
                     st.session_state["public_chat_history"] = []
+                    _save_public_chat([])
                     st.rerun()
 
-            for msg_p in st.session_state["public_chat_history"][-10:]:
+            for msg_p in st.session_state["public_chat_history"][-12:]:
                 with st.chat_message(msg_p["role"], avatar="🌐" if msg_p["role"] == "assistant" else "👤"):
                     st.markdown(msg_p["content"])
+
+            if st.session_state.pop("_clear_pub_q", False):
+                st.session_state["pub_atlas_input"] = ""
 
             pub_file = st.file_uploader(
                 "📎 Adjuntar imagen o archivo (opcional)",
@@ -1861,11 +1919,18 @@ if st.session_state["user"] is None:
                 send_pub = st.button("Enviar ➤", key="pub_atlas_send", type="primary", use_container_width=True)
 
             if send_pub and (pub_q.strip() or pub_file is not None):
-                user_msg_txt = pub_q.strip() or f"Analiza el archivo adjunto: {pub_file.name}"
-                st.session_state["public_chat_history"].append({"role": "user", "content": user_msg_txt})
-                with st.spinner("ATLAS está investigando en la web y sintetizando la respuesta..."):
+                st.session_state["_pending_pub_q"] = pub_q.strip()
+                st.session_state["_pending_pub_has_file"] = pub_file is not None
+                st.session_state["_clear_pub_q"] = True
+                st.rerun()
+
+            pending_pub_q = st.session_state.pop("_pending_pub_q", None)
+            pending_pub_file = st.session_state.pop("_pending_pub_has_file", False)
+            if pending_pub_q is not None and (pending_pub_q or (pending_pub_file and pub_file is not None)):
+                user_msg_txt = pending_pub_q or f"Analiza el archivo adjunto: {pub_file.name}"
+                with st.spinner("ATLAS está investigando en Wikipedia y la web..."):
                     ans_txt, ans_srcs = ask_atlas_mind(
-                        question=pub_q,
+                        question=pending_pub_q,
                         user_name="amigo",
                         uploaded_file=pub_file,
                         use_web_knowledge=st.session_state.get("web_knowledge", True),
@@ -1874,11 +1939,14 @@ if st.session_state["user"] is None:
                     )
                 full_ans = ans_txt + ("\n\n**Fuentes consultadas:** " + " · ".join(ans_srcs) if ans_srcs else "")
                 add_memory("public@atlas", "Consulta Pública", user_msg_txt[:100], ans_txt[:350], outcome="Aprendido", is_global=True)
+                st.session_state["public_chat_history"].append({"role": "user", "content": user_msg_txt})
                 st.session_state["public_chat_history"].append({"role": "assistant", "content": full_ans})
-                with st.chat_message("assistant", avatar="🌐"):
-                    st.markdown(full_ans)
+                _save_public_chat(st.session_state["public_chat_history"])
                 if st.session_state.get("voice_auto", True):
                     speak_atlas(ans_txt, autoplay=True, force=True)
+                else:
+                    with st.chat_message("assistant", avatar="🌐"):
+                        st.markdown(full_ans)
 
         # --- VISTA 3: GLASSY LOGIN V2 (EXACTO AL VIDEO CON .st-key-*) ---
         elif cur_lt in {"login", "register"}:

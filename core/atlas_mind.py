@@ -492,6 +492,31 @@ def _match_universal_knowledge(query_low: str) -> str:
             "conectándose con otros sistemas mediante APIs y guardando información persistente en bases de datos."
         )
 
+
+    # Matemáticas
+    if any(k in query_low for k in ["derivada", "integral", "pitágoras", "pitagoras", "cuadrática", "cuadratica", "regla de tres", "porcentaje", "probabilidad", "matemática", "matematica"]):
+        blocks.append(
+            "En matemáticas, la derivada mide qué tan rápido cambia una función en un punto exacto (como la velocidad instantánea), mientras que la integral calcula el área o acumulación total bajo una curva. "
+            "El teorema de Pitágoras relaciona los lados de un triángulo rectángulo: a² + b² = c². "
+            "Y para calcular un porcentaje rápido o una regla de tres, multiplicas los valores cruzados conocidos y divides entre el dato restante."
+        )
+    # Química y Sistema Solar
+    if any(k in query_low for k in ["átomo", "atomo", "tabla periódica", "tabla periodica", "enlace químico", "enlace quimico", "molécula", "molecula", "química", "quimica"]):
+        blocks.append(
+            "En química, toda la materia está formada por átomos compuestos de protones (carga positiva) y neutrones en el núcleo, rodeados de electrones (carga negativa). "
+            "Cuando los átomos comparten o transfieren electrones forman enlaces covalentes o iónicos para crear moléculas estables como el agua (H₂O)."
+        )
+    if any(k in query_low for k in ["sol ", "el sol", "planeta", "sistema solar", "luna", "tierra", "marte", "júpiter", "jupiter", "universo", "galaxia"]):
+        blocks.append(
+            "El Sol es una estrella enana amarilla en el centro del Sistema Solar; genera su energía mediante fusión nuclear convirtiendo hidrógeno en helio y está a unos 150 millones de kilómetros de la Tierra (la luz tarda unos 8 minutos y 20 segundos en llegar). "
+            "Alrededor giran ocho planetas: Mercurio, Venus, Tierra, Marte, Júpiter, Saturno, Urano y Neptuno."
+        )
+    # Inteligencia Artificial y Tecnología
+    if any(k in query_low for k in ["inteligencia artificial", "red neuronal", "redes neuronales", "machine learning", "chatgpt", "gemini", "internet"]):
+        blocks.append(
+            "La inteligencia artificial moderna se basa en redes neuronales entrenadas con enormes volúmenes de texto, imágenes y datos para reconocer patrones, razonar sobre contexto y generar respuestas útiles. "
+            "Combinada con búsqueda en vivo en fuentes como Wikipedia y datos de mercado, permite responder con precisión y sin inventar cifras."
+        )
     return "\n\n".join(blocks)
 
 
@@ -517,6 +542,13 @@ def search_duckduckgo_instant(query: str) -> dict[str, str]:
     return {}
 
 
+def _clean_wiki_extract(text: str) -> str:
+    t = re.sub(r"\[\d+\]", "", text)
+    t = re.sub(r"==+[^=]+==+", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+
+
 def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[dict[str, str]]:
     q = urllib.parse.quote_plus(query)
     api = f"https://{lang}.wikipedia.org/w/api.php?action=opensearch&search={q}&limit={limit}&namespace=0&format=json"
@@ -529,12 +561,12 @@ def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[
             t_enc = urllib.parse.quote(title)
             extract_api = (
                 f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
-                f"&explaintext=1&exchars=2200&titles={t_enc}&format=json"
+                f"&explaintext=1&exchars=2800&titles={t_enc}&format=json"
             )
             data = json.loads(_http_get(extract_api, timeout=6))
             pages = (data.get("query") or {}).get("pages") or {}
             for page in pages.values():
-                extract = (page.get("extract") or "").strip()
+                extract = _clean_wiki_extract(page.get("extract") or "")
                 if extract:
                     results.append(
                         {
@@ -697,8 +729,34 @@ def ask_atlas_mind(
         )
         return reply, sources
 
+    q_stripped = q_low.strip("!¡?¿., ")
+    is_greeting_only = q_stripped in {
+        "hola", "hola atlas", "buenos dias", "buenos días", "buenas tardes", "buenas noches",
+        "como estas", "cómo estás", "qué tal", "que tal", "hey", "buenas", "atlas",
+    }
+    is_thanks_or_ack = q_stripped in {
+        "gracias", "muchas gracias", "perfecto", "excelente", "genial", "ok", "vale", "listo", "super", "súper", "chevere", "chévere", "bien",
+    }
+
+    if is_thanks_or_ack:
+        return (
+            f"¡Con mucho gusto, {user_name}! Aquí sigo pendiente. ¿Seguimos con ese tema o quieres que revisemos algo nuevo?"
+        ), sources
+
+    # Resolver preguntas de seguimiento usando el historial de conversación
+    effective_q = q
+    followup_cues = (
+        "por qué", "por que", "y eso", "explícame más", "explicame mas", "cuéntame más", "cuentame mas",
+        "dame un ejemplo", "ejemplo", "y cómo", "y como", "qué más", "que mas", "no entendí", "no entendi", "resúmelo", "resumelo",
+    )
+    if chat_history and len(q.split()) <= 7 and any(cue in q_low for cue in followup_cues):
+        prev_user_msgs = [m["content"] for m in chat_history if m.get("role") == "user" and m.get("content")]
+        if prev_user_msgs:
+            effective_q = f"{prev_user_msgs[-1]} {q}"
+    eff_low = effective_q.lower()
+
     # 1. Detección y lectura en vivo de mercados reales mencionados en la pregunta
-    detected_assets = _detect_tickers_in_query(q)
+    detected_assets = _detect_tickers_in_query(effective_q)
     live_assets_metrics: list[dict[str, Any]] = []
     if detected_assets:
         with ThreadPoolExecutor(max_workers=len(detected_assets)) as pool:
@@ -715,30 +773,25 @@ def ask_atlas_mind(
     live_market_text = "\n\n".join(live_market_blocks)
 
     # 2. Base de conocimiento multidisciplinaria (Economía/Trading + Ciencia/Mecánica/Física/Educación)
-    econ_trading_kb = _match_economics_trading_knowledge(q_low)
-    universal_kb = _match_universal_knowledge(q_low)
+    econ_trading_kb = _match_economics_trading_knowledge(eff_low)
+    universal_kb = _match_universal_knowledge(eff_low)
 
     # 3. Investigación paralela en la web y enciclopedias (todas las materias)
     web_hits: list[dict[str, str]] = []
     wiki_hits: list[dict[str, str]] = []
     ddg_hit: dict[str, str] = {}
 
-    is_greeting_only = any(
-        q_low.strip("!¡?¿. ") == g
-        for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches", "como estas", "cómo estás", "qué tal", "que tal"]
-    )
-
     if use_web_knowledge and q and not is_greeting_only:
         clean_q = re.sub(
-            r"^(que es|qué es|quien es|quién es|explicame|explícame|enseñame|enséñame|dime sobre|dime que es|dime qué es|"
+            r"^(oye |atlas |por favor )?(que es|qué es|quien es|quién es|explicame|explícame|enseñame|enséñame|dime sobre|dime que es|dime qué es|"
             r"hablame de|háblame de|investiga sobre|cuentame de|cuéntame de|como funciona|cómo funciona|como se calcula|cómo se calcula|"
             r"cual es|cuál es|para que sirve|para qué sirve|analiza|como esta|cómo está)\s+(un |una |el |la |los |las )?",
             "",
-            q_low,
+            effective_q.lower(),
         ).strip(" ?¿!¡")
-        search_term = clean_q or q
+        search_term = clean_q or effective_q
         with ThreadPoolExecutor(max_workers=3) as pool:
-            f_web = pool.submit(search_web_sources, q, 4)
+            f_web = pool.submit(search_web_sources, effective_q, 4)
             f_wiki = pool.submit(search_wikipedia_deep, search_term, "es", 2)
             f_ddg = pool.submit(search_duckduckgo_instant, search_term)
             web_hits = f_web.result()
@@ -783,7 +836,7 @@ def ask_atlas_mind(
             if mem_ctx and "Sin recuerdos" not in mem_ctx:
                 ctx_parts.append(f"Memoria aprendida en la Nube Global:\n{mem_ctx}")
             if chat_history:
-                ctx_parts.append("Historial reciente:\n" + "\n".join(f"{m['role']}: {m['content'][:300]}" for m in chat_history[-6:]))
+                ctx_parts.append("Historial reciente de conversación (recuerda todo el contexto):\n" + "\n".join(f"{m['role']}: {m['content'][:650]}" for m in chat_history[-12:]))
             if wiki_hits:
                 ctx_parts.append("Enciclopedia (Wikipedia):\n" + "\n\n".join(f"### {w['title']}\n{w['content'][:1600]}" for w in wiki_hits))
             if web_hits:
@@ -850,8 +903,8 @@ def ask_atlas_mind(
     if not sections:
         if is_greeting_only or any(g in q_low for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches"]):
             sections.append(
-                f"¡Hola {user_name}! Ya estoy lista. Puedes preguntarme lo que necesites: desde cómo funciona un motor o una ley de la física, "
-                "técnicas de estudio y educación, programación, hasta precios y análisis de criptomonedas o mercados en dólares."
+                f"¡Hola {user_name}, ATLAS aquí! Qué bueno conversar contigo. Cuéntame, ¿qué quieres explorar hoy? "
+                "Podemos hablar de mecánica, física, educación, cualquier dato de Wikipedia o revisar cómo van los mercados en dólares."
             )
         else:
             sections.append(
