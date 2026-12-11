@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from email.message import EmailMessage
 import hashlib
 import io
+import json
 import os
 import random
 import smtplib
@@ -1074,14 +1075,13 @@ if "gemini_key" not in st.session_state:
     st.session_state["gemini_key"] = _get_secret("GEMINI_API_KEY")
 if "web_knowledge" not in st.session_state:
     st.session_state["web_knowledge"] = True
-PUBLIC_CHAT_PATH = os.path.join(DATA_DIR, "public_chat_history.json")
+PUBLIC_CHAT_PATH = DB_PATH.parent / "public_chat_history.json"
 
 
 def _load_public_chat() -> list[dict[str, str]]:
     try:
-        if os.path.exists(PUBLIC_CHAT_PATH):
-            with open(PUBLIC_CHAT_PATH, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
+        if PUBLIC_CHAT_PATH.exists():
+            data = json.loads(PUBLIC_CHAT_PATH.read_text(encoding="utf-8"))
             if isinstance(data, list):
                 return [m for m in data if isinstance(m, dict) and "role" in m and "content" in m][-40:]
     except Exception:
@@ -1091,9 +1091,8 @@ def _load_public_chat() -> list[dict[str, str]]:
 
 def _save_public_chat(history: list[dict[str, str]]) -> None:
     try:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        with open(PUBLIC_CHAT_PATH, "w", encoding="utf-8") as fh:
-            json.dump(history[-40:], fh, ensure_ascii=False, indent=2)
+        PUBLIC_CHAT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        PUBLIC_CHAT_PATH.write_text(json.dumps(history[-40:], ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
         pass
 
