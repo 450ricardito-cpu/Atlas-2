@@ -1286,7 +1286,7 @@ if st.session_state["user"] is None:
                 font-weight: 700 !important;
             }
             .stButton > button[kind="primary"] {
-                background: #10E88A !important; border-color: #10E88A !important;
+                background: #D9FF00 !important; border-color: #10E88A !important;
                 color: #062819 !important; font-weight: 800 !important;
             }
             .stButton > button[kind="primary"] * { color: #062819 !important; }
@@ -1415,45 +1415,97 @@ if st.session_state["user"] is None:
             """,
             unsafe_allow_html=True,
         )
-        nav_c = st.columns([1.8, 0.85, 1.05, 1.95, 1.15])
-        with nav_c[0]:
-            st.markdown(
-                '<div style="display:flex;align-items:center;gap:9px;padding-top:4px;">'
-                '<svg viewBox="0 0 120 120" width="28" height="28" xmlns="http://www.w3.org/2000/svg" style="border-radius:7px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>'
-                '<span style="font-weight:800;font-size:1.0rem;letter-spacing:0.5px;color:#FFFFFF;">ATLAS</span></div>',
-                unsafe_allow_html=True,
-            )
+        st.markdown(
+            """
+            <style>
+            .st-key-glassy_navbar {
+                max-width: 920px !important;
+                margin: 0.35rem auto 1.5rem auto !important;
+                background: linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(15,16,22,0.72) 100%) !important;
+                backdrop-filter: blur(22px) saturate(160%) !important;
+                -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+                border: 1px solid rgba(255, 255, 255, 0.16) !important;
+                border-radius: 999px !important;
+                padding: 0.38rem 0.7rem !important;
+                box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 18px 46px rgba(0,0,0,0.82) !important;
+            }
+            .st-key-glassy_navbar .stButton > button {
+                border-radius: 999px !important;
+                min-height: 36px !important;
+                height: 36px !important;
+                font-size: 0.86rem !important;
+                transition: all 0.2s ease !important;
+            }
+            .st-key-glassy_navbar .stButton > button[kind="primary"] {
+                background: rgba(255, 255, 255, 0.14) !important;
+                border: 1px solid rgba(255, 255, 255, 0.24) !important;
+                color: #FFFFFF !important;
+                box-shadow: inset 0 1px 0 rgba(255,255,255,0.20) !important;
+            }
+            .st-key-glassy_navbar .stButton > button[kind="secondary"] {
+                background: transparent !important;
+                border: 1px solid transparent !important;
+                color: #94A3B8 !important;
+            }
+            .st-key-glassy_navbar .stButton > button[kind="secondary"]:hover {
+                background: rgba(255, 255, 255, 0.06) !important;
+                color: #FFFFFF !important;
+            }
+            .st-key-top_nav_login button {
+                background: rgba(255, 255, 255, 0.08) !important;
+                border: 1px solid rgba(255, 255, 255, 0.20) !important;
+                color: #FFFFFF !important;
+            }
+            .st-key-top_nav_login button:hover {
+                background: #D9FF00 !important;
+                border-color: #D9FF00 !important;
+                color: #050507 !important;
+            }
+            .st-key-top_nav_login button:hover * {
+                color: #050507 !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
         cur_lt = st.session_state.get("landing_tab", "inicio")
         if cur_lt in {"habla", "capturas"}:
             cur_lt = "inicio"
             st.session_state["landing_tab"] = "inicio"
-        with nav_c[1]:
-            if st.button("Inicio", key="top_nav_inicio", use_container_width=True, type="primary" if cur_lt == "inicio" else "secondary"):
-                st.session_state["landing_tab"] = "inicio"
-                st.rerun()
-        with nav_c[2]:
-            if st.button("Crear Cuenta", key="top_nav_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
-                st.session_state["landing_tab"] = "register"
-                st.rerun()
-        with nav_c[4]:
-            if st.button("• Iniciar Sesión", key="top_nav_login", use_container_width=True, type="secondary"):
-                st.session_state["landing_tab"] = "login"
-                st.rerun()
+        with st.container(key="glassy_navbar"):
+            nav_c = st.columns([1.45, 0.95, 1.15, 1.2, 1.25], vertical_alignment="center")
+            with nav_c[0]:
+                st.markdown(
+                    '<div style="display:flex;align-items:center;gap:9px;padding-left:8px;">'
+                    '<svg viewBox="0 0 120 120" width="26" height="26" xmlns="http://www.w3.org/2000/svg" style="border-radius:7px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>'
+                    '<span style="font-weight:800;font-size:0.98rem;letter-spacing:0.6px;color:#FFFFFF;">ATLAS</span></div>',
+                    unsafe_allow_html=True,
+                )
+            with nav_c[1]:
+                if st.button("Inicio", key="top_nav_inicio", use_container_width=True, type="primary" if cur_lt == "inicio" else "secondary"):
+                    st.session_state["landing_tab"] = "inicio"
+                    st.rerun()
+            with nav_c[2]:
+                if st.button("Crear Cuenta", key="top_nav_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
+                    st.session_state["landing_tab"] = "register"
+                    st.rerun()
+            with nav_c[4]:
+                if st.button("Iniciar Sesión →", key="top_nav_login", use_container_width=True, type="secondary"):
+                    st.session_state["landing_tab"] = "login"
+                    st.rerun()
 
         # --- VISTA 1: PORTADA EDITORIAL (ESTILO ELOQWNT DEL VIDEO) + CÁPSULA ATLAS ---
         if cur_lt == "inicio":
             st.markdown(
                 """
                 <style>
-                [data-testid="stAppViewContainer"] {
-                    background:
-                        radial-gradient(90% 60% at 75% 22%, rgba(14, 116, 144, 0.24) 0%, rgba(16, 232, 138, 0.08) 38%, transparent 72%),
-                        linear-gradient(180deg, #070A0F 0%, #0A0D14 55%, #07080C 100%) !important;
-                    background-color: #070A0F !important;
+                [data-testid="stAppViewContainer"], .stApp, body {
+                    background: #050507 !important;
+                    background-color: #050507 !important;
                 }
                 .eq-eyebrow {
                     font-size: 0.72rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
-                    color: #10E88A; margin-bottom: 0.9rem;
+                    color: #D9FF00; margin-bottom: 0.9rem;
                 }
                 .eq-hero-title {
                     font-size: clamp(2.5rem, 5.2vw, 4.25rem); font-weight: 800; line-height: 1.03;
@@ -1471,16 +1523,16 @@ if st.session_state["user"] is None:
                     font-size: clamp(2.0rem, 4.2vw, 3.3rem); font-weight: 800; line-height: 1.05;
                     letter-spacing: -1.4px; text-transform: uppercase; color: #FFFFFF; margin-bottom: 1.8rem;
                 }
-                .eq-big-stmt span { color: #10E88A; }
+                .eq-big-stmt span { color: #D9FF00; }
                 .eq-split { display: grid; grid-template-columns: 0.85fr 1.35fr; gap: 2.2rem; align-items: start; }
                 .eq-bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.2rem; }
                 .eq-bento-c {
-                    background: rgba(16, 20, 29, 0.86); border: 1px solid rgba(255,255,255,0.10);
+                    background: #0B0C10; border: 1px solid rgba(255,255,255,0.08);
                     border-radius: 20px; padding: 1.45rem; min-height: 185px;
                     display: flex; flex-direction: column; justify-content: space-between;
                     transition: transform 0.22s ease, border-color 0.22s ease;
                 }
-                .eq-bento-c:hover { transform: translateY(-4px); border-color: rgba(16, 232, 138, 0.55); box-shadow: 0 18px 42px rgba(16, 232, 138, 0.08); }
+                .eq-bento-c:hover { transform: translateY(-4px); border-color: rgba(217, 255, 0, 0.55); box-shadow: 0 18px 42px rgba(217, 255, 0, 0.06); }
                 .eq-bento-c.tall {
                     grid-row: span 2;
                     background: linear-gradient(160deg, rgba(16,232,138,0.14) 0%, rgba(14,18,26,0.94) 68%);
@@ -1503,7 +1555,7 @@ if st.session_state["user"] is None:
                     font-size: 0.84rem; color: #94A3B8;
                 }
                 .st-key-gemini_prompt_box {
-                    background: rgba(22, 25, 34, 0.92) !important;
+                    background: #0B0C10 !important;
                     backdrop-filter: blur(22px) !important;
                     -webkit-backdrop-filter: blur(22px) !important;
                     border: 1px solid rgba(255, 255, 255, 0.13) !important;
@@ -1515,7 +1567,7 @@ if st.session_state["user"] is None:
                     transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
                 }
                 .st-key-gemini_prompt_box:focus-within {
-                    border-color: rgba(16, 232, 138, 0.55) !important;
+                    border-color: rgba(217, 255, 0, 0.55) !important;
                     box-shadow: 0 26px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(16, 232, 138, 0.22) !important;
                 }
                 .st-key-gemini_prompt_box div[data-baseweb="input"],
@@ -1791,86 +1843,127 @@ if st.session_state["user"] is None:
             st.markdown(
                 """
                 <div class="eq-div"></div>
-                <div class="eq-big-stmt">PRECISIÓN EN CADA<br><span>DECISIÓN DEL MERCADO</span></div>
-                <div class="eq-split">
-                  <div class="eq-eyebrow" style="margin-top:0.35rem;">POR QUÉ IMPORTA</div>
-                  <div style="font-size:1.05rem;color:#CBD5E1;line-height:1.65;">
-                    Los mercados cambian en segundos. ATLAS combina estructura institucional (SMC, BOS, EMA 20/50/200, ADX),
-                    gestión estricta de riesgo 1:1.85 y memoria colectiva global para filtrar entradas de baja calidad antes de operar.
+                <div class="eq-eyebrow" style="color:#D9FF00;">UN DASHBOARD · TRES ESTILOS VISUALES · HALFTONE · OUTLINE · SOLID</div>
+                <div class="eq-big-stmt">TELEMETRÍA EN VIVO.<br><span>PRECISIÓN CUANTITATIVA.</span></div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            components.html(
+                """
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;font-family:Inter,-apple-system,sans-serif;color:#FFF;background:#050507;">
+                  <!-- Card 1: Overview 340 / 1,540+ -->
+                  <div style="background:#0B0C10;border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="font-size:11px;font-weight:700;letter-spacing:1.4px;color:#94A3B8;">OVERVIEW · MERCADOS</span>
+                      <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(217,255,0,0.14);color:#D9FF00;">SOLID</span>
+                    </div>
+                    <div style="margin:10px 0 4px 0;">
+                      <span style="font-size:34px;font-weight:900;letter-spacing:-1px;">1,540+</span>
+                      <span style="font-size:12px;color:#D9FF00;font-weight:700;margin-left:6px;">+18.4%</span>
+                    </div>
+                    <canvas id="v2_c1" width="320" height="110" style="width:100%;height:96px;display:block;"></canvas>
+                    <div style="display:flex;justify-content:space-between;font-size:10px;color:#64748B;margin-top:6px;letter-spacing:1px;">
+                      <span>SPOT</span><span>FUTURES</span><span>OTC</span>
+                    </div>
+                  </div>
+
+                  <!-- Card 2: Halftone Dot Matrix -->
+                  <div style="background:#0B0C10;border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="font-size:11px;font-weight:700;letter-spacing:1.4px;color:#94A3B8;">VOLUMEN · CONFLUENCIA</span>
+                      <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);color:#FFF;">HALFTONE</span>
+                    </div>
+                    <div style="margin:10px 0 4px 0;">
+                      <span style="font-size:34px;font-weight:900;letter-spacing:-1px;">74.2%</span>
+                      <span style="font-size:12px;color:#94A3B8;font-weight:600;margin-left:6px;">WIN RATE</span>
+                    </div>
+                    <canvas id="v2_c2" width="320" height="110" style="width:100%;height:96px;display:block;"></canvas>
+                    <div style="display:flex;justify-content:space-between;font-size:10px;color:#64748B;margin-top:6px;letter-spacing:1px;">
+                      <span>EMA 20/50</span><span>ADX 14</span><span>SMC</span>
+                    </div>
+                  </div>
+
+                  <!-- Card 3: Outline Dual Curve -->
+                  <div style="background:#0B0C10;border:1px solid rgba(217,255,0,0.28);border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="font-size:11px;font-weight:700;letter-spacing:1.4px;color:#94A3B8;">RIESGO · BENEFICIO</span>
+                      <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid #D9FF00;color:#D9FF00;">OUTLINE</span>
+                    </div>
+                    <div style="margin:10px 0 4px 0;">
+                      <span style="font-size:34px;font-weight:900;letter-spacing:-1px;color:#D9FF00;">1:1.85</span>
+                      <span style="font-size:12px;color:#94A3B8;font-weight:600;margin-left:6px;">MÍNIMO</span>
+                    </div>
+                    <canvas id="v2_c3" width="320" height="110" style="width:100%;height:96px;display:block;"></canvas>
+                    <div style="display:flex;justify-content:space-between;font-size:10px;color:#64748B;margin-top:6px;letter-spacing:1px;">
+                      <span>BINANCE</span><span>FOREX</span><span>USD</span>
+                    </div>
                   </div>
                 </div>
+                <script>
+                (function(){
+                  // Chart 1: Solid Area + Neon Lime line
+                  const c1=document.getElementById("v2_c1").getContext("2d");
+                  const pts1=[78,66,70,52,58,40,46,28,34,18,22,12];
+                  c1.beginPath(); c1.moveTo(0,110);
+                  pts1.forEach((y,i)=>c1.lineTo(i*(320/(pts1.length-1)), y));
+                  c1.lineTo(320,110); c1.closePath();
+                  const g1=c1.createLinearGradient(0,0,0,110);
+                  g1.addColorStop(0,"rgba(217,255,0,0.32)"); g1.addColorStop(1,"rgba(217,255,0,0.0)");
+                  c1.fillStyle=g1; c1.fill();
+                  c1.beginPath();
+                  pts1.forEach((y,i)=> i===0 ? c1.moveTo(0,y) : c1.lineTo(i*(320/(pts1.length-1)), y));
+                  c1.strokeStyle="#D9FF00"; c1.lineWidth=2.5; c1.stroke();
 
-                <div class="eq-div"></div>
-                <div class="eq-eyebrow">EN CADA PUNTO DE OPERACIÓN</div>
-                <div class="eq-bento">
-                  <div class="eq-bento-c tall">
-                    <div>
-                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">ESCÁNER VISUAL</div>
-                      <div style="font-size:1.25rem;font-weight:800;color:#FFF;margin-bottom:0.5rem;">Visión OTC &amp; Pantalla en Vivo</div>
-                      <div style="font-size:0.88rem;color:#94A3B8;line-height:1.5;">
-                        Lectura automática de velas, mechas, soportes y paridad por OCR desde capturas o pantalla compartida.
-                      </div>
-                    </div>
-                    <div style="font-size:0.82rem;font-weight:700;color:#10E88A;">Multi-Bróker →</div>
-                  </div>
-                  <div class="eq-bento-c">
-                    <div>
-                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">SPOT &amp; CRIPTO</div>
-                      <div style="font-size:1.15rem;font-weight:800;color:#FFF;">1,500+ Pares</div>
-                      <div style="font-size:0.85rem;color:#94A3B8;margin-top:0.3rem;">Datos en vivo con CCXT, Forex mundial, acciones y ETFs.</div>
-                    </div>
-                  </div>
-                  <div class="eq-bento-c">
-                    <div>
-                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">FUTUROS</div>
-                      <div style="font-size:1.15rem;font-weight:800;color:#FFF;">Índices &amp; Materias</div>
-                      <div style="font-size:0.85rem;color:#94A3B8;margin-top:0.3rem;">Nasdaq, S&amp;P 500, Oro, Petróleo y contratos CME.</div>
-                    </div>
-                  </div>
-                  <div class="eq-bento-c">
-                    <div>
-                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">MEMORIA GLOBAL</div>
-                      <div style="font-size:1.15rem;font-weight:800;color:#FFF;">Aprendizaje Compartido</div>
-                      <div style="font-size:0.85rem;color:#94A3B8;margin-top:0.3rem;">Reglas y resultados sincronizados en la nube para toda la comunidad.</div>
-                    </div>
-                  </div>
-                  <div class="eq-bento-c">
-                    <div>
-                      <div class="eq-eyebrow" style="margin-bottom:0.3rem;">VOZ NEURAL</div>
-                      <div style="font-size:1.15rem;font-weight:800;color:#FFF;">Orbe Interactivo</div>
-                      <div style="font-size:0.85rem;color:#94A3B8;margin-top:0.3rem;">Respuestas habladas en español con subtítulos sincronizados.</div>
-                    </div>
-                  </div>
-                </div>
+                  // Chart 2: Halftone Dot-Matrix Bars (exact Video 2 signature)
+                  const c2=document.getElementById("v2_c2").getContext("2d");
+                  const cols=16, rows=7, vals=[3,5,4,6,3,7,5,4,6,7,5,6,4,7,6,5];
+                  for(let x=0;x<cols;x++){
+                    for(let y=0;y<rows;y++){
+                      const active = (rows-1-y) < vals[x];
+                      c2.fillStyle = !active ? "rgba(255,255,255,0.06)" : (x===9||x===13 ? "#D9FF00" : "#E2E8F0");
+                      c2.beginPath();
+                      c2.arc(10 + x*20, 12 + y*14, active ? 3.2 : 2.0, 0, Math.PI*2);
+                      c2.fill();
+                    }
+                  }
 
-                <div class="eq-div"></div>
-                <div class="eq-eyebrow">MÉTRICAS DEL MOTOR</div>
-                <div class="eq-work-grid">
-                  <div class="eq-work-c">
-                    <div><div style="font-weight:800;font-size:1.1rem;color:#FFF;">Mercados Conectados</div><div style="font-size:0.84rem;color:#94A3B8;margin-top:4px;">Spot, Futuros y OTC en tiempo real</div></div>
-                    <div class="eq-work-val">1,500+</div>
-                  </div>
-                  <div class="eq-work-c">
-                    <div><div style="font-weight:800;font-size:1.1rem;color:#FFF;">Filtro Anti-Error</div><div style="font-size:0.84rem;color:#94A3B8;margin-top:4px;">Ratio mínimo de beneficio / riesgo</div></div>
-                    <div class="eq-work-val">1:1.85</div>
-                  </div>
-                </div>
+                  // Chart 3: Outline Dual Curves
+                  const c3=document.getElementById("v2_c3").getContext("2d");
+                  const a=[82,74,78,60,64,46,50,36,40,26,30,16];
+                  const b=[90,88,80,76,72,68,62,56,54,48,46,40];
+                  c3.beginPath(); b.forEach((y,i)=>i===0?c3.moveTo(0,y):c3.lineTo(i*29,y));
+                  c3.strokeStyle="rgba(255,255,255,0.28)"; c3.setLineDash([4,4]); c3.lineWidth=1.8; c3.stroke();
+                  c3.setLineDash([]);
+                  c3.beginPath(); a.forEach((y,i)=>i===0?c3.moveTo(0,y):c3.lineTo(i*29,y));
+                  c3.strokeStyle="#D9FF00"; c3.lineWidth=2.4; c3.stroke();
+                })();
+                </script>
+                """,
+                height=245,
+            )
 
-                <div class="eq-div"></div>
-                <div class="eq-eyebrow">DOS FORMAS DE EMPEZAR</div>
-                <div class="eq-two-grid">
-                  <div class="eq-two-c">
-                    <div style="font-size:0.75rem;color:#10E88A;font-weight:700;margin-bottom:6px;">CONSULTA INMEDIATA</div>
-                    <div style="font-size:1.25rem;font-weight:800;color:#FFF;margin-bottom:6px;">Asistente Público ATLAS</div>
-                    <div style="font-size:0.88rem;color:#94A3B8;line-height:1.5;">Pregunta arriba en la cápsula sobre cualquier activo, noticia o sube una imagen al instante.</div>
-                  </div>
-                  <div class="eq-two-c" style="border-color:rgba(16,232,138,0.32);">
-                    <div style="font-size:0.75rem;color:#10E88A;font-weight:700;margin-bottom:6px;">PLATAFORMA COMPLETA</div>
-                    <div style="font-size:1.25rem;font-weight:800;color:#FFF;margin-bottom:6px;">Cuenta Trader ATLAS</div>
-                    <div style="font-size:0.88rem;color:#94A3B8;line-height:1.5;">Accede al radar multi-mercado, escáner OTC en vivo, calculadora de riesgo y memoria en la nube.</div>
-                  </div>
-                </div>
+            st.markdown(
+                '<div class="eq-div"></div><div class="eq-eyebrow" style="color:#D9FF00;">ASÍ LUCE ATLAS POR DENTRO</div>',
+                unsafe_allow_html=True,
+            )
+            img_r1 = st.columns(2, gap="medium")
+            with img_r1[0]:
+                if Path("assets/real_spot.jpg").exists():
+                    st.image("assets/real_spot.jpg", caption="01 · SPOT & CRIPTO EN VIVO", use_container_width=True)
+            with img_r1[1]:
+                if Path("assets/real_futuros.jpg").exists():
+                    st.image("assets/real_futuros.jpg", caption="02 · FUTUROS BINANCE & CME", use_container_width=True)
+            img_r2 = st.columns(2, gap="medium")
+            with img_r2[0]:
+                if Path("assets/real_otc.jpg").exists():
+                    st.image("assets/real_otc.jpg", caption="03 · ESCÁNER VISUAL OTC", use_container_width=True)
+            with img_r2[1]:
+                if Path("assets/preview_dashboard.jpg").exists():
+                    st.image("assets/preview_dashboard.jpg", caption="04 · PANEL CUANTITATIVO ATLAS", use_container_width=True)
 
+            st.markdown(
+                """
                 <div class="eq-footer">
                   <div>
                     <div style="font-weight:900;font-size:1.15rem;color:#FFF;margin-bottom:6px;">ATLAS</div>
