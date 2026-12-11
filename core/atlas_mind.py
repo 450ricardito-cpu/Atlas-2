@@ -10,6 +10,7 @@ import re
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -723,6 +724,168 @@ def search_web_sources(query: str, max_pages: int = 5) -> list[dict[str, str]]:
     return pages
 
 
+
+_RAG_INDEX_PATH = Path(__file__).resolve().parent.parent / "data" / "atlas_rag_index.json"
+
+_SPANISH_STOPWORDS = {
+    "que", "qué", "como", "cómo", "cual", "cuál", "donde", "dónde", "quien", "quién",
+    "para", "por", "con", "sin", "sobre", "entre", "desde", "hasta", "hacia", "una",
+    "uno", "unos", "unas", "los", "las", "del", "al", "es", "son", "fue", "era",
+    "esta", "está", "este", "esto", "esa", "eso", "mas", "más", "muy", "pero",
+    "porque", "cuando", "cuándo", "todo", "toda", "todos", "todas", "tiene", "tienen",
+    "hacer", "hace", "puede", "pueden", "dime", "explicame", "explícame", "atlas",
+}
+
+_TRUSTED_DOMAINS = (
+    "wikipedia.org", ".edu", ".gov", ".gob", "nasa.gov", "who.int", "rae.es",
+    "khanacademy.org", "britannica.com", "mit.edu", "stanford.edu", "harvard.edu",
+    "arxiv.org", "nature.com", "sciencedirect.com", "scielo.org", "redalyc.org",
+    "investopedia.com", "reuters.com", "bloomberg.com", "binance.com", "python.org",
+    "developer.mozilla.org", "microsoft.com", "google.com", "unam.mx", "csic.es",
+)
+
+
+def _tokenize_rag(text: str) -> list[str]:
+    words = re.findall(r"[a-záéíóúüñ0-9]{3,}", text.lower())
+    return [w for w in words if w not in _SPANISH_STOPWORDS]
+
+
+def _score_domain_authority(url: str) -> float:
+    u = (url or "").lower()
+    score = 1.0
+    for dom in _TRUSTED_DOMAINS:
+        if dom in u:
+            score += 0.65
+            break
+    if "wikipedia.org" in u:
+        score += 0.25
+    return score
+
+
+def _build_pro_subqueries(effective_q: str, search_term: str) -> list[str]:
+    """Búsqueda Pro estilo Perplexity: genera múltiples sub-consultas complementarias."""
+    queries: list[str] = []
+    q_clean = re.sub(r"\s+", " ", effective_q).strip()
+    st_clean = re.sub(r"\s+", " ", search_term).strip()
+    if q_clean:
+        queries.append(q_clean)
+    if st_clean and st_clean.lower() != q_clean.lower():
+        queries.append(st_clean)
+    tokens = _tokenize_rag(st_clean or q_clean)
+    if len(tokens) >= 2:
+        focus_q = " ".join(tokens[:5])
+        if focus_q.lower() not in {x.lower() for x in queries}:
+            queries.append(focus_q)
+    return queries[:3]
+
+
+def _chunk_text_rag(text: str, max_chunk: int = 520) -> list[str]:
+    raw_parts = [re.sub(r"\s+", " ", x).strip() for x in re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ])", text) if x.strip()]
+    chunks: list[str] = []
+    buf = ""
+    for part in raw_parts:
+        if len(part) < 35 or _NOISE_PATTERNS.search(part):
+            continue
+        if len(buf) + len(part) + 1 <= max_chunk:
+            buf = f"{buf} {part}".strip() if buf else part
+        else:
+            if len(buf) >= 70:
+                chunks.append(buf)
+            buf = part[:max_chunk]
+    if len(buf) >= 70:
+        chunks.append(buf)
+    return chunks
+
+
+def _load_rag_index() -> list[dict[str, Any]]:
+    try:
+        if _RAG_INDEX_PATH.exists():
+            data = json.loads(_RAG_INDEX_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return data
+    except Exception:
+        pass
+    return []
+
+
+def _save_rag_index(items: list[dict[str, Any]]) -> None:
+    try:
+        _RAG_INDEX_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _RAG_INDEX_PATH.write_text(json.dumps(items[-350:], ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _rag_index_and_retrieve(
+    query: str,
+    wiki_hits: list[dict[str, str]],
+    web_hits: list[dict[str, str]],
+    top_k: int = 6,
+) -> list[dict[str, Any]]:
+    """Indexa párrafos de alta calidad en el índice propio de ATLAS y recupera los top-k chunks por relevancia (RAG)."""
+    q_tokens = set(_tokenize_rag(query))
+    fresh_chunks: list[dict[str, Any]] = []
+    seen_texts: set[str] = set()
+
+    for src in wiki_hits + web_hits:
+        title = src.get("title", "Fuente")
+        url = src.get("url", "")
+        content = src.get("content", "")
+        auth = _score_domain_authority(url)
+        for ch in _chunk_text_rag(content):
+            sig = ch[:90].lower()
+            if sig in seen_texts:
+                continue
+            seen_texts.add(sig)
+            fresh_chunks.append({"title": title, "url": url, "text": ch, "auth": auth})
+
+    # Cargar índice propio persistente y actualizar con chunks de fuentes confiables
+    index_items = _load_rag_index()
+    existing_sigs = {str(it.get("text", ""))[:90].lower() for it in index_items}
+    added = False
+    for fc in fresh_chunks:
+        sig = fc["text"][:90].lower()
+        if sig not in existing_sigs and fc["auth"] >= 1.0:
+            index_items.append(fc)
+            existing_sigs.add(sig)
+            added = True
+    if added:
+        _save_rag_index(index_items)
+
+    # Puntuar candidatos (frescos + índice propio) estilo RAG
+    pool_candidates = fresh_chunks + [it for it in index_items if str(it.get("text", ""))[:90].lower() not in seen_texts]
+    scored: list[tuple[float, dict[str, Any]]] = []
+    q_low = query.lower()
+    for item in pool_candidates:
+        txt = item.get("text", "")
+        if not txt:
+            continue
+        t_tokens = set(_tokenize_rag(txt + " " + item.get("title", "")))
+        if not q_tokens:
+            overlap = 0.2
+        else:
+            overlap = len(q_tokens & t_tokens) / max(1, len(q_tokens))
+        if overlap <= 0.0 and item not in fresh_chunks:
+            continue
+        phrase_bonus = 0.35 if any(tok in txt.lower() for tok in list(q_tokens)[:3]) else 0.0
+        fresh_bonus = 0.45 if item in fresh_chunks else 0.0
+        score = (overlap * 2.2 + phrase_bonus + fresh_bonus) * float(item.get("auth", 1.0))
+        scored.append((score, item))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    picked: list[dict[str, Any]] = []
+    per_source: dict[str, int] = {}
+    for _, item in scored:
+        src_key = item.get("url") or item.get("title", "")
+        if per_source.get(src_key, 0) >= 2:
+            continue
+        per_source[src_key] = per_source.get(src_key, 0) + 1
+        picked.append(item)
+        if len(picked) >= top_k:
+            break
+    return picked
+
+
 def inspect_uploaded_file(uploaded_file: Any) -> dict[str, Any] | None:
     if uploaded_file is None:
         return None
@@ -885,16 +1048,18 @@ def ask_atlas_mind(
             effective_q.lower(),
         ).strip(" ?¿!¡")
         search_term = clean_q or effective_q
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            f_web = pool.submit(search_web_sources, effective_q, 4)
-            f_wiki = pool.submit(search_wikipedia_deep, search_term, "es", 2)
+        pro_queries = _build_pro_subqueries(effective_q, search_term)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_web_list = [pool.submit(search_web_sources, pq, 4) for pq in pro_queries[:2]]
+            f_wiki = pool.submit(search_wikipedia_deep, search_term, "es", 3)
             f_ddg = pool.submit(search_duckduckgo_instant, search_term)
-            web_hits = f_web.result()
+            for fw in f_web_list:
+                web_hits.extend(fw.result())
             wiki_hits = f_wiki.result()
             ddg_hit = f_ddg.result()
 
         if not wiki_hits:
-            wiki_hits = search_wikipedia_deep(search_term, lang="en", limit=1)
+            wiki_hits = search_wikipedia_deep(search_term, lang="en", limit=2)
 
         for wh in web_hits:
             sources.append(f"[{wh['title'][:65]}]({wh['url']})")
@@ -903,6 +1068,7 @@ def ask_atlas_mind(
         if ddg_hit.get("url"):
             sources.append(f"[{ddg_hit.get('heading') or 'Referencia'}]({ddg_hit['url']})")
 
+    rag_chunks = _rag_index_and_retrieve(effective_q, wiki_hits, web_hits, top_k=6) if (use_web_knowledge and q and not is_greeting_only) else []
     mem_ctx = get_memory_context_text(user_email, max_items=8) if (user_email or q) else ""
 
     # 4. Motor neural principal (Gemini 2.5 Flash con baja temperatura y protocolo anti-alucinación)
@@ -932,10 +1098,11 @@ def ask_atlas_mind(
                 ctx_parts.append(f"Memoria aprendida en la Nube Global:\n{mem_ctx}")
             if chat_history:
                 ctx_parts.append("Historial reciente de conversación (recuerda todo el contexto):\n" + "\n".join(f"{m['role']}: {m['content'][:650]}" for m in chat_history[-12:]))
-            if wiki_hits:
+            if rag_chunks:
+                rag_txt = "\n".join(f"[{i}] ({rc['title']}): {rc['text']}" for i, rc in enumerate(rag_chunks, 1))
+                ctx_parts.append(f"DOCUMENTOS RECUPERADOS POR RAG (Índice de Calidad + Búsqueda Pro):\n{rag_txt}")
+            elif wiki_hits:
                 ctx_parts.append("Enciclopedia (Wikipedia):\n" + "\n\n".join(f"### {w['title']}\n{w['content'][:1600]}" for w in wiki_hits))
-            if web_hits:
-                ctx_parts.append("Fuentes web en vivo:\n" + "\n\n".join(f"### {w['title']} ({w['url']})\n{w['content'][:1400]}" for w in web_hits))
             if ddg_hit and ddg_hit.get("text"):
                 ctx_parts.append(f"Resumen directo: {ddg_hit['text']}")
             if file_info and file_info.get("type") == "document":
@@ -979,19 +1146,18 @@ def ask_atlas_mind(
     if universal_kb:
         sections.append(universal_kb)
 
-    if wiki_hits:
+    if rag_chunks:
+        rag_paras: list[str] = []
+        for rc in rag_chunks[:4]:
+            txt = rc["text"].strip()
+            if txt and txt[:45].lower() not in " ".join(rag_paras).lower():
+                rag_paras.append(txt)
+        if rag_paras:
+            sections.append("\n\n".join(rag_paras[:3]))
+    elif wiki_hits:
         clean_wiki = _clean_summary_sentences(wiki_hits[0]["content"], max_sentences=4, max_chars=820)
         if clean_wiki:
             sections.append(clean_wiki)
-
-    if web_hits:
-        web_snips: list[str] = []
-        for wh in web_hits[:3]:
-            snippet = _clean_summary_sentences(wh["content"], max_sentences=2, max_chars=360)
-            if snippet and snippet[:50].lower() not in " ".join(sections).lower():
-                web_snips.append(snippet)
-        if web_snips:
-            sections.append(" ".join(web_snips[:2]))
     elif ddg_hit and ddg_hit.get("text") and not wiki_hits:
         sections.append(ddg_hit["text"])
 
