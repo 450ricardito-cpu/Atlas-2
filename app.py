@@ -36,6 +36,7 @@ except ImportError:
             return f"${val:.5f}".rstrip("0").rstrip(".")
         return f"${val:.8f}".rstrip("0").rstrip(".")
 from core.atlas_mind import ask_atlas_mind
+from core.supabase_store import is_supabase_configured, sb_delete, sb_insert, sb_select
 from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
 from core.memory import add_memory, get_global_memories, get_global_stats, get_memories, get_memory_context_text, init_memory_db, update_memory_outcome
 from core.otc_vision import analyze_otc_image
@@ -1103,6 +1104,17 @@ PUBLIC_CHAT_PATH = DB_PATH.parent / "public_chat_history.json"
 
 
 def _load_public_chat() -> list[dict[str, str]]:
+    if is_supabase_configured():
+        try:
+            sb_rows = sb_select(
+                "atlas_chat_history",
+                {"session_key": "eq.public@atlas", "order": "id.desc", "limit": "40"},
+            )
+            if sb_rows:
+                sb_rows.reverse()
+                return [{"role": str(r["role"]), "content": str(r["content"])} for r in sb_rows if r.get("role") and r.get("content")]
+        except Exception:
+            pass
     try:
         if PUBLIC_CHAT_PATH.exists():
             data = json.loads(PUBLIC_CHAT_PATH.read_text(encoding="utf-8"))
@@ -1114,6 +1126,18 @@ def _load_public_chat() -> list[dict[str, str]]:
 
 
 def _save_public_chat(history: list[dict[str, str]]) -> None:
+    if is_supabase_configured():
+        try:
+            if not history:
+                sb_delete("atlas_chat_history", {"session_key": "eq.public@atlas"})
+            elif len(history) >= 2:
+                last_two = [
+                    {"session_key": "public@atlas", "role": str(m["role"]), "content": str(m["content"])[:3500]}
+                    for m in history[-2:]
+                ]
+                sb_insert("atlas_chat_history", last_two)
+        except Exception:
+            pass
     try:
         PUBLIC_CHAT_PATH.parent.mkdir(parents=True, exist_ok=True)
         PUBLIC_CHAT_PATH.write_text(json.dumps(history[-40:], ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1795,10 +1819,14 @@ if st.session_state["user"] is None:
                         )
                 with b2:
                     file_badge = f" · 📎 {hero_file.name[:14]}" if hero_file is not None else ""
+                    _gem_ok = bool(st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"))
+                    _sb_ok = is_supabase_configured()
+                    _brain_chip = "🟢 Gemini Pro" if _gem_ok else "✨ ATLAS 2.0"
+                    _db_chip = "☁️ Supabase" if _sb_ok else "🌐 Libros + Web"
                     st.markdown(
                         f'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">'
-                        f'<span class="prompt-chip">✨ ATLAS 2.0</span>'
-                        f'<span class="prompt-chip">🌐 Multi-Web{file_badge}</span>'
+                        f'<span class="prompt-chip">{_brain_chip}</span>'
+                        f'<span class="prompt-chip">{_db_chip}{file_badge}</span>'
                         f'</div>',
                         unsafe_allow_html=True,
                     )

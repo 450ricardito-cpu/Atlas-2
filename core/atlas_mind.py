@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from core.memory import add_memory, get_memory_context_text
+from core.supabase_store import is_supabase_configured, sb_insert, sb_select
 try:
     from core.data_loader import load_market_data
 except Exception:
@@ -926,17 +927,53 @@ def _chunk_text_rag(text: str, max_chunk: int = 520) -> list[str]:
 
 
 def _load_rag_index() -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if is_supabase_configured():
+        try:
+            sb_rows = sb_select("atlas_rag_chunks", {"order": "id.desc", "limit": "500"})
+            if sb_rows:
+                items.extend(
+                    {
+                        "title": str(r.get("title", "Fuente")),
+                        "url": str(r.get("url", "")),
+                        "text": str(r.get("text", "")),
+                        "auth": float(r.get("auth", 1.0)),
+                    }
+                    for r in sb_rows
+                    if r.get("text")
+                )
+        except Exception:
+            pass
     try:
         if _RAG_INDEX_PATH.exists():
             data = json.loads(_RAG_INDEX_PATH.read_text(encoding="utf-8"))
             if isinstance(data, list):
-                return data
+                seen = {str(x.get("text", ""))[:80].lower() for x in items}
+                for d in data:
+                    if str(d.get("text", ""))[:80].lower() not in seen:
+                        items.append(d)
     except Exception:
         pass
-    return []
+    return items
 
 
-def _save_rag_index(items: list[dict[str, Any]]) -> None:
+def _save_rag_index(items: list[dict[str, Any]], new_items: list[dict[str, Any]] | None = None) -> None:
+    if is_supabase_configured() and new_items:
+        try:
+            batch = [
+                {
+                    "title": str(it.get("title", "Fuente"))[:140],
+                    "url": str(it.get("url", ""))[:300],
+                    "text": str(it.get("text", ""))[:1000],
+                    "auth": float(it.get("auth", 1.0)),
+                }
+                for it in new_items[:12]
+                if it.get("text")
+            ]
+            if batch:
+                sb_insert("atlas_rag_chunks", batch)
+        except Exception:
+            pass
     try:
         _RAG_INDEX_PATH.parent.mkdir(parents=True, exist_ok=True)
         _RAG_INDEX_PATH.write_text(json.dumps(items[-2000:], ensure_ascii=False), encoding="utf-8")
@@ -970,15 +1007,15 @@ def _rag_index_and_retrieve(
     # Cargar índice propio persistente y actualizar con chunks de fuentes confiables
     index_items = _load_rag_index()
     existing_sigs = {str(it.get("text", ""))[:90].lower() for it in index_items}
-    added = False
+    new_items: list[dict[str, Any]] = []
     for fc in fresh_chunks:
         sig = fc["text"][:90].lower()
         if sig not in existing_sigs and fc["auth"] >= 1.0:
             index_items.append(fc)
+            new_items.append(fc)
             existing_sigs.add(sig)
-            added = True
-    if added:
-        _save_rag_index(index_items)
+    if new_items:
+        _save_rag_index(index_items, new_items=new_items)
 
     # Puntuar candidatos (frescos + índice propio) estilo RAG
     pool_candidates = fresh_chunks + [it for it in index_items if str(it.get("text", ""))[:90].lower() not in seen_texts]
