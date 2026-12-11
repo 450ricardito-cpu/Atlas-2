@@ -516,7 +516,7 @@ def _match_universal_knowledge(query_low: str) -> str:
     if any(k in query_low for k in ["inteligencia artificial", "red neuronal", "redes neuronales", "machine learning", "chatgpt", "gemini", "internet"]):
         blocks.append(
             "La inteligencia artificial moderna se basa en redes neuronales entrenadas con enormes volúmenes de texto, imágenes y datos para reconocer patrones, razonar sobre contexto y generar respuestas útiles. "
-            "Combinada con búsqueda en vivo en fuentes como Wikipedia y datos de mercado, permite responder con precisión y sin inventar cifras."
+            "Combinada con búsqueda en vivo en fuentes como libros del mundo y datos de mercado, permite responder con precisión y sin inventar cifras."
         )
 
     # Fluidos, Presión y Óptica (Física)
@@ -555,30 +555,105 @@ _NEWS_INTENT_RE = re.compile(
 )
 
 
-def _search_wiktionary(term: str, lang: str = "es") -> dict[str, str]:
-    """Obtiene definición directa de diccionario/enciclopedia desde Wiktionary."""
-    clean = re.sub(r"[^a-záéíóúüñ0-9\s-]", "", term.lower()).strip()
-    if not clean or len(clean.split()) > 3:
-        return {}
-    url = f"https://{lang}.wiktionary.org/api/rest_v1/page/definition/{urllib.parse.quote(clean)}"
+def _reconstruct_openalex_abstract(inv: dict[str, list[int]] | None) -> str:
+    if not isinstance(inv, dict) or not inv:
+        return ""
+    pos_words: list[tuple[int, str]] = []
+    for word, positions in inv.items():
+        for pos in positions:
+            pos_words.append((pos, word))
+    pos_words.sort(key=lambda x: x[0])
+    return " ".join(w for _, w in pos_words)[:1400]
+
+
+def _search_openlibrary_books(query: str, max_results: int = 4) -> list[dict[str, str]]:
+    """Busca en Open Library (30+ millones de libros del mundo)."""
+    q = urllib.parse.quote_plus(query)
+    url = f"https://openlibrary.org/search.json?q={q}&limit={max_results}"
+    items: list[dict[str, str]] = []
     try:
-        data = json.loads(_http_get(url, timeout=5))
-        entries = data.get(lang) or data.get("es") or []
-        defs: list[str] = []
-        for entry in entries[:2]:
-            for d in (entry.get("definitions") or [])[:2]:
-                raw_def = re.sub(r"<[^>]+>", "", html.unescape(d.get("definition") or "")).strip()
-                if len(raw_def) > 15:
-                    defs.append(raw_def)
-        if defs:
-            return {
-                "title": f"Definición de {clean} (Wikcionario)",
-                "url": f"https://{lang}.wiktionary.org/wiki/{urllib.parse.quote(clean)}",
-                "content": " ".join(defs[:2]),
-            }
+        data = json.loads(_http_get(url, timeout=6))
+        for doc in data.get("docs") or []:
+            title = (doc.get("title") or "").strip()
+            authors = ", ".join((doc.get("author_name") or [])[:2])
+            first_sent = doc.get("first_sentence")
+            if isinstance(first_sent, list):
+                first_sent = " ".join(str(x) for x in first_sent)
+            subjects = ", ".join((doc.get("subject") or [])[:6])
+            key = (doc.get("key") or "").strip()
+            link = f"https://openlibrary.org{key}" if key else "https://openlibrary.org"
+            parts = []
+            if first_sent:
+                parts.append(str(first_sent).strip())
+            if subjects:
+                parts.append(f"Temas tratados en el libro: {subjects}.")
+            if authors:
+                parts.append(f"Autor: {authors}.")
+            content = " ".join(parts).strip()
+            if title and len(content) > 25:
+                items.append({"title": f"{title} (Open Library)", "url": link, "content": content[:1400]})
     except Exception:
         pass
-    return {}
+    return items
+
+
+def _search_gutenberg_books(query: str, max_results: int = 3) -> list[dict[str, str]]:
+    """Busca en Project Gutenberg / Gutendex (70,000+ libros clásicos y científicos)."""
+    q = urllib.parse.quote_plus(query)
+    url = f"https://gutendex.com/books/?search={q}"
+    items: list[dict[str, str]] = []
+    try:
+        data = json.loads(_http_get(url, timeout=6))
+        for b in (data.get("results") or [])[:max_results]:
+            title = (b.get("title") or "").strip()
+            authors = ", ".join((a.get("name") or "") for a in (b.get("authors") or [])[:2])
+            summaries = " ".join(b.get("summaries") or []).strip()
+            subjects = ", ".join((b.get("subjects") or [])[:5])
+            bid = b.get("id")
+            link = f"https://www.gutenberg.org/ebooks/{bid}" if bid else "https://www.gutenberg.org"
+            content = summaries or (f"Libro clásico de {authors}. Temas: {subjects}." if subjects else "")
+            if title and len(content) > 30:
+                items.append({"title": f"{title} (Gutenberg)", "url": link, "content": content[:1400]})
+    except Exception:
+        pass
+    return items
+
+
+def _search_openalex_books(query: str, max_results: int = 4) -> list[dict[str, str]]:
+    """Busca en OpenAlex (250M+ libros, textos académicos y publicaciones científicas del mundo)."""
+    q = urllib.parse.quote_plus(query)
+    url = f"https://api.openalex.org/works?search={q}&per-page={max_results}"
+    items: list[dict[str, str]] = []
+    try:
+        data = json.loads(_http_get(url, timeout=6))
+        for w in data.get("results") or []:
+            title = (w.get("title") or "").strip()
+            abstract = _reconstruct_openalex_abstract(w.get("abstract_inverted_index"))
+            link = (w.get("doi") or w.get("id") or "https://openalex.org").strip()
+            if title and len(abstract) > 60:
+                items.append({"title": f"{title} (Texto Académico)", "url": link, "content": abstract})
+    except Exception:
+        pass
+    return items
+
+
+def search_world_books(query: str, max_per_source: int = 4) -> list[dict[str, str]]:
+    """Consulta en paralelo las bibliotecas de libros más grandes del mundo (Google Books, Open Library, Gutenberg y OpenAlex)."""
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        f_gb_es = pool.submit(_search_google_books, query, max_per_source, "es")
+        f_gb_all = pool.submit(_search_google_books, query, 3, "")
+        f_ol = pool.submit(_search_openlibrary_books, query, max_per_source)
+        f_gut = pool.submit(_search_gutenberg_books, query, 2)
+        f_oa = pool.submit(_search_openalex_books, query, 3)
+        res = f_gb_es.result() + f_gb_all.result() + f_ol.result() + f_gut.result() + f_oa.result()
+    seen: set[str] = set()
+    unique: list[dict[str, str]] = []
+    for item in res:
+        k = item.get("title", "").lower()[:60]
+        if k and k not in seen:
+            seen.add(k)
+            unique.append(item)
+    return unique
 
 
 def search_duckduckgo_instant(query: str) -> dict[str, str]:
@@ -589,7 +664,7 @@ def search_duckduckgo_instant(query: str) -> dict[str, str]:
         abstract = (data.get("AbstractText") or "").strip()
         heading = (data.get("Heading") or "").strip()
         abs_url = (data.get("AbstractURL") or "").strip()
-        if abstract:
+        if abstract and "wikipedia" not in abs_url.lower():
             return {"heading": heading, "text": abstract, "url": abs_url}
         for topic in data.get("RelatedTopics", [])[:3]:
             if isinstance(topic, dict) and topic.get("Text"):
@@ -603,63 +678,6 @@ def search_duckduckgo_instant(query: str) -> dict[str, str]:
     return {}
 
 
-def _clean_wiki_extract(text: str) -> str:
-    t = re.sub(r"\[\d+\]", "", text)
-    t = re.sub(r"==+[^=]+==+", " ", t)
-    t = re.sub(r"\s+", " ", t).strip()
-    return t
-
-
-def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[dict[str, str]]:
-    """Búsqueda full-text + opensearch en Wikipedia (estilo Perplexity) para preguntas naturales."""
-    q = urllib.parse.quote_plus(query)
-    titles_urls: list[tuple[str, str]] = []
-    try:
-        # 1. Full-text search (encuentra artículos aunque la pregunta sea en lenguaje natural)
-        ft_api = (
-            f"https://{lang}.wikipedia.org/w/api.php?action=query&list=search"
-            f"&srsearch={q}&srlimit={limit}&utf8=1&format=json"
-        )
-        ft_data = json.loads(_http_get(ft_api, timeout=6))
-        for item in (ft_data.get("query") or {}).get("search") or []:
-            t = (item.get("title") or "").strip()
-            if t:
-                u = f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(t.replace(' ', '_'))}"
-                titles_urls.append((t, u))
-    except Exception:
-        pass
-
-    if not titles_urls:
-        try:
-            os_api = f"https://{lang}.wikipedia.org/w/api.php?action=opensearch&search={q}&limit={limit}&namespace=0&format=json"
-            arr = json.loads(_http_get(os_api, timeout=6))
-            titles = arr[1] if len(arr) > 1 else []
-            urls = arr[3] if len(arr) > 3 else []
-            titles_urls = list(zip(titles[:limit], urls[:limit]))
-        except Exception:
-            pass
-
-    results: list[dict[str, str]] = []
-    for title, page_url in titles_urls[:limit]:
-        try:
-            t_enc = urllib.parse.quote(title)
-            extract_api = (
-                f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
-                f"&explaintext=1&exchars=3000&titles={t_enc}&format=json"
-            )
-            data = json.loads(_http_get(extract_api, timeout=6))
-            pages = (data.get("query") or {}).get("pages") or {}
-            for page in pages.values():
-                extract = _clean_wiki_extract(page.get("extract") or "")
-                if extract:
-                    results.append({"title": title, "url": page_url, "content": extract[:3200]})
-        except Exception:
-            continue
-    return results
-
-
-
-
 def _search_google_web(query: str, max_results: int = 5) -> list[tuple[str, str, str]]:
     """Consulta directa a Google Search (modo HTML básico gbv=1) para extraer enlaces y snippets."""
     q = urllib.parse.quote_plus(query)
@@ -669,7 +687,7 @@ def _search_google_web(query: str, max_results: int = 5) -> list[tuple[str, str,
         raw = _http_get(url, timeout=7)
         for m in re.finditer(r'<a[^>]+href="/url\?q=(https?://[^"&]+)[^"]*"[^>]*>(.*?)</a>', raw, flags=re.S | re.I):
             href = urllib.parse.unquote(m.group(1))
-            if any(bad in href for bad in ("google.com", "gstatic.com", "youtube.com/signin", "accounts.google")):
+            if any(bad in href for bad in ("google.com", "gstatic.com", "youtube.com/signin", "accounts.google", "wikipedia.org", "wiktionary.org")):
                 continue
             title = re.sub(r"<[^>]+>", "", html.unescape(m.group(2))).strip()
             if not title or len(title) < 4:
@@ -687,20 +705,25 @@ def _search_google_web(query: str, max_results: int = 5) -> list[tuple[str, str,
     return items
 
 
-def _search_google_books(query: str, max_results: int = 3) -> list[dict[str, str]]:
-    """Consulta oficial a Google Books API (sin API key) para definiciones técnicas, educación, física y mecánica."""
+def _search_google_books(query: str, max_results: int = 4, lang_restrict: str = "es") -> list[dict[str, str]]:
+    """Consulta oficial a Google Books API (millones de libros del mundo, sin API key)."""
     q = urllib.parse.quote_plus(query)
-    url = f"https://www.googleapis.com/books/v1/volumes?q={q}&langRestrict=es&maxResults={max_results}"
+    lang_param = f"&langRestrict={lang_restrict}" if lang_restrict else ""
+    url = f"https://www.googleapis.com/books/v1/volumes?q={q}{lang_param}&maxResults={max_results}"
     items: list[dict[str, str]] = []
     try:
         data = json.loads(_http_get(url, timeout=6))
         for vol in data.get("items") or []:
             info = vol.get("volumeInfo") or {}
+            s_info = vol.get("searchInfo") or {}
             title = (info.get("title") or "").strip()
-            desc = (info.get("description") or "").strip()
+            authors = ", ".join((info.get("authors") or [])[:2])
+            desc = (info.get("description") or s_info.get("textSnippet") or "").strip()
+            desc = re.sub(r"<[^>]+>", "", html.unescape(desc)).strip()
             link = (info.get("infoLink") or info.get("previewLink") or "https://books.google.com").strip()
-            if title and desc and len(desc) > 50:
-                items.append({"title": f"{title} (Google Books)", "url": link, "content": desc[:1400]})
+            if title and desc and len(desc) > 35:
+                full_c = f"{desc} (Autor: {authors})." if authors else desc
+                items.append({"title": f"{title} (Google Books)", "url": link, "content": full_c[:1600]})
     except Exception:
         pass
     return items
@@ -720,7 +743,7 @@ def _search_bing_web(query: str, max_results: int = 4) -> list[tuple[str, str, s
             title = re.sub(r"<[^>]+>", "", html.unescape(m_link.group(2))).strip()
             m_snip = re.search(r'<p[^>]*>(.*?)</p>', blk, flags=re.S | re.I)
             snip = re.sub(r"<[^>]+>", "", html.unescape(m_snip.group(1))).strip() if m_snip else ""
-            if href.startswith("http") and "bing.com" not in href:
+            if href.startswith("http") and "bing.com" not in href and "wikipedia.org" not in href:
                 items.append((title or href, href, snip))
             if len(items) >= max_results:
                 break
@@ -753,7 +776,7 @@ def _search_ddg_web(query: str, max_results: int = 4) -> list[tuple[str, str, st
                     if "uddg" in parsed and parsed["uddg"]:
                         real_url = parsed["uddg"][0]
                 snip = re.sub(r"<[^>]+>", "", html.unescape(snippets[idx])).strip() if idx < len(snippets) else ""
-                if real_url.startswith("http") and "duckduckgo.com" not in real_url:
+                if real_url.startswith("http") and "duckduckgo.com" not in real_url and "wikipedia.org" not in real_url:
                     items.append((title or real_url, real_url, snip))
                 if len(items) >= max_results:
                     break
@@ -850,7 +873,8 @@ _SPANISH_STOPWORDS = {
 }
 
 _TRUSTED_DOMAINS = (
-    "wikipedia.org", ".edu", ".gov", ".gob", "nasa.gov", "who.int", "rae.es",
+    "books.google.com", "openlibrary.org", "gutenberg.org", "openalex.org",
+    ".edu", ".gov", ".gob", "nasa.gov", "who.int", "rae.es",
     "khanacademy.org", "britannica.com", "mit.edu", "stanford.edu", "harvard.edu",
     "arxiv.org", "nature.com", "sciencedirect.com", "scielo.org", "redalyc.org",
     "investopedia.com", "reuters.com", "bloomberg.com", "binance.com", "python.org",
@@ -870,8 +894,8 @@ def _score_domain_authority(url: str) -> float:
         if dom in u:
             score += 0.65
             break
-    if "wikipedia.org" in u:
-        score += 0.25
+    if any(b in u for b in ("books.google.com", "openlibrary.org", "gutenberg.org", "openalex.org")):
+        score += 0.45
     return score
 
 
@@ -1149,7 +1173,7 @@ def ask_atlas_mind(
 
     # 3. Investigación paralela en la web y enciclopedias (todas las materias)
     web_hits: list[dict[str, str]] = []
-    wiki_hits: list[dict[str, str]] = []
+    book_hits: list[dict[str, str]] = []
     ddg_hit: dict[str, str] = {}
 
     if use_web_knowledge and q and not is_greeting_only:
@@ -1163,31 +1187,23 @@ def ask_atlas_mind(
         search_term = clean_q or effective_q
         wants_news = bool(_NEWS_INTENT_RE.search(effective_q))
         pro_queries = _build_pro_subqueries(effective_q, search_term)
-        wikt_hit: dict[str, str] = {}
-        with ThreadPoolExecutor(max_workers=5) as pool:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_books = pool.submit(search_world_books, search_term, 4)
             f_web_list = [pool.submit(search_web_sources, pq, 5, wants_news) for pq in pro_queries[:2]]
-            f_wiki = pool.submit(search_wikipedia_deep, search_term, "es", 3)
             f_ddg = pool.submit(search_duckduckgo_instant, search_term)
-            f_wikt = pool.submit(_search_wiktionary, search_term, "es")
+            book_hits = f_books.result()
             for fw in f_web_list:
                 web_hits.extend(fw.result())
-            wiki_hits = f_wiki.result()
             ddg_hit = f_ddg.result()
-            wikt_hit = f_wikt.result()
-        if wikt_hit:
-            web_hits.insert(0, wikt_hit)
 
-        if not wiki_hits:
-            wiki_hits = search_wikipedia_deep(search_term, lang="en", limit=2)
-
-        for wh in web_hits:
+        for bk in book_hits[:5]:
+            sources.append(f"[{bk['title'][:65]}]({bk['url']})")
+        for wh in web_hits[:5]:
             sources.append(f"[{wh['title'][:65]}]({wh['url']})")
-        for wk in wiki_hits:
-            sources.append(f"[{wk['title']} (Wikipedia)]({wk['url']})")
         if ddg_hit.get("url"):
             sources.append(f"[{ddg_hit.get('heading') or 'Referencia'}]({ddg_hit['url']})")
 
-    rag_chunks = _rag_index_and_retrieve(effective_q, wiki_hits, web_hits, top_k=6) if (use_web_knowledge and q and not is_greeting_only) else []
+    rag_chunks = _rag_index_and_retrieve(effective_q, book_hits, web_hits, top_k=6) if (use_web_knowledge and q and not is_greeting_only) else []
     if any(k in q_low for k in ("recuerda que", "aprende que", "aprende esto", "guarda esto", "anota que")):
         try:
             add_memory(user_email or "public@atlas", "Conocimiento Guardado", q[:120], q, outcome="Aprendido", is_global=True)
@@ -1225,8 +1241,8 @@ def ask_atlas_mind(
             if rag_chunks:
                 rag_txt = "\n".join(f"[{i}] ({rc['title']}): {rc['text']}" for i, rc in enumerate(rag_chunks, 1))
                 ctx_parts.append(f"DOCUMENTOS RECUPERADOS POR RAG (Índice de Calidad + Búsqueda Pro):\n{rag_txt}")
-            elif wiki_hits:
-                ctx_parts.append("Enciclopedia (Wikipedia):\n" + "\n\n".join(f"### {w['title']}\n{w['content'][:1600]}" for w in wiki_hits))
+            elif book_hits:
+                ctx_parts.append("Libros del Mundo:\n" + "\n\n".join(f"### {b['title']}\n{b['content'][:1600]}" for b in book_hits))
             if ddg_hit and ddg_hit.get("text"):
                 ctx_parts.append(f"Resumen directo: {ddg_hit['text']}")
             if file_info and file_info.get("type") == "document":
@@ -1293,12 +1309,12 @@ def ask_atlas_mind(
     if universal_kb:
         sections.append(universal_kb)
 
-    # Priorizar definición clara primero (Wikipedia intro / Wikcionario / DDG) y luego profundización RAG
+    # Priorizar definición clara primero (libros del mundo intro / Wikcionario / DDG) y luego profundización RAG
     def_parts: list[str] = []
-    if wiki_hits:
-        intro_wiki = _clean_summary_sentences(wiki_hits[0]["content"], max_sentences=3, max_chars=650)
-        if intro_wiki:
-            def_parts.append(intro_wiki)
+    if book_hits:
+        intro_book = _clean_summary_sentences(book_hits[0]["content"], max_sentences=3, max_chars=650)
+        if intro_book:
+            def_parts.append(intro_book)
     elif ddg_hit and ddg_hit.get("text"):
         def_parts.append(ddg_hit["text"])
 
@@ -1319,7 +1335,7 @@ def ask_atlas_mind(
         if is_greeting_only or any(g in q_low for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches"]):
             sections.append(
                 f"¡Hola {user_name}, ATLAS aquí! Qué bueno conversar contigo. Cuéntame, ¿qué quieres explorar hoy? "
-                "Podemos hablar de mecánica, física, educación, cualquier dato de Wikipedia o revisar cómo van los mercados en dólares."
+                "Podemos hablar de mecánica, física, educación, cualquier dato de libros del mundo o revisar cómo van los mercados en dólares."
             )
         else:
             sections.append(

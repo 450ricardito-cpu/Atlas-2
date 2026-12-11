@@ -641,7 +641,9 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
     return True, "Contraseña actualizada. Ya puedes iniciar sesión."
 
 
-ELEVENLABS_VOICE_ID = "ByzPpv6d6pT90CCpgb7k"
+ELEVENLABS_VOICE_FEMALE = "ByzPpv6d6pT90CCpgb7k"
+ELEVENLABS_VOICE_MALE = "x5jKBpAQmZ4pPWHh3xl6"
+ELEVENLABS_VOICE_ID = ELEVENLABS_VOICE_FEMALE
 
 
 def _clean_display_text(raw: str) -> str:
@@ -997,7 +999,9 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
     el_key = st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY")
     if el_key:
         try:
-            url = f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}"
+            v_gender = st.session_state.get("voice_gender", "Mujer")
+            active_el_voice = ELEVENLABS_VOICE_MALE if v_gender == "Hombre" else ELEVENLABS_VOICE_FEMALE
+            url = f"https://api.elevenlabs.io/v1/text-to-speech/{active_el_voice}"
             headers = {
                 "xi-api-key": el_key.strip(),
                 "Content-Type": "application/json",
@@ -1033,7 +1037,13 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False):
             return bytes(audio_chunks)
 
         def _run_edge_sync() -> bytes:
-            for v_name in ("es-VE-PaolaNeural", "es-CO-SalomeNeural", "es-MX-DaliaNeural"):
+            v_gender = st.session_state.get("voice_gender", "Mujer")
+            voice_pool = (
+                ("es-VE-SebastianNeural", "es-CO-GonzaloNeural", "es-MX-JorgeNeural")
+                if v_gender == "Hombre"
+                else ("es-VE-PaolaNeural", "es-CO-SalomeNeural", "es-MX-DaliaNeural")
+            )
+            for v_name in voice_pool:
                 try:
                     data = asyncio.run(_gen_edge_voice(v_name))
                     if data:
@@ -1077,6 +1087,8 @@ if "active_view" not in st.session_state:
     st.session_state["active_view"] = "dashboard"
 if "voice_auto" not in st.session_state:
     st.session_state["voice_auto"] = True
+if "voice_gender" not in st.session_state:
+    st.session_state["voice_gender"] = "Mujer"
 if "otc_tf" not in st.session_state:
     st.session_state["otc_tf"] = "1min"
 if "dock_open" not in st.session_state:
@@ -1595,7 +1607,8 @@ if st.session_state["user"] is None:
                     color: #E2E8F0 !important;
                     min-height: 36px !important;
                     height: 36px !important;
-                    padding: 0 0.7rem !important;
+                    padding: 0 0.72rem !important;
+                    white-space: nowrap !important;
                     font-size: 0.92rem !important;
                     box-shadow: none !important;
                     transition: background 0.18s ease, border-color 0.18s ease !important;
@@ -1761,12 +1774,12 @@ if st.session_state["user"] is None:
             with st.container(key="gemini_prompt_box"):
                 hero_q = st.text_input(
                     "Pregúntale a ATLAS",
-                    placeholder="Pregunta a ATLAS sobre mecánica, física, educación, Wikipedia o mercados...",
+                    placeholder="Pregunta a ATLAS sobre mecánica, física, educación, libros del mundo o mercados...",
                     key="hero_atlas_q",
                     label_visibility="collapsed",
                     on_change=_queue_hero_submit,
                 )
-                b1, b2, b_sp, b3, b4, b5 = st.columns([0.09, 0.42, 0.19, 0.09, 0.09, 0.12], vertical_alignment="center")
+                b1, b2, b_vox, b3, b4, b5 = st.columns([0.09, 0.38, 0.23, 0.09, 0.09, 0.12], vertical_alignment="center")
                 with b1:
                     with st.popover("＋", help="Adjuntar imagen o archivo"):
                         hero_file = st.file_uploader(
@@ -1783,6 +1796,14 @@ if st.session_state["user"] is None:
                         f'</div>',
                         unsafe_allow_html=True,
                     )
+                with b_vox:
+                    cur_vg = st.session_state.get("voice_gender", "Mujer")
+                    vox_lbl = "👩 Mujer" if cur_vg == "Mujer" else "👨 Hombre"
+                    if st.button(vox_lbl, key="hero_vox_gender_btn", help="Cambiar entre voz de mujer y voz de hombre", use_container_width=True):
+                        new_vg = "Hombre" if cur_vg == "Mujer" else "Mujer"
+                        st.session_state["voice_gender"] = new_vg
+                        st.session_state["_announce_voice_change"] = new_vg
+                        st.rerun()
                 with b3:
                     if st.button("🎙️" if st.session_state.get("voice_auto", True) else "🔇", key="hero_mic_btn", help="Voz automática", use_container_width=True):
                         st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
@@ -1805,7 +1826,7 @@ if st.session_state["user"] is None:
             pending_has_file = st.session_state.pop("_pending_hero_has_file", False)
             if pending_hero_q is not None and (pending_hero_q or (pending_has_file and hero_file is not None)):
                 st.session_state["_atlas_greeted"] = True
-                with st.spinner("ATLAS está pensando e investigando en Wikipedia y la web..."):
+                with st.spinner("ATLAS está pensando e investigando en libros del mundo y la web..."):
                     ans_h, srcs_h = ask_atlas_mind(
                         question=pending_hero_q,
                         user_name="amigo",
@@ -1826,11 +1847,19 @@ if st.session_state["user"] is None:
                     with st.chat_message("assistant", avatar="🌐"):
                         st.markdown(full_h)
             else:
-                if not st.session_state.get("_atlas_greeted", False):
+                announced_vg = st.session_state.pop("_announce_voice_change", None)
+                if announced_vg and st.session_state.get("voice_auto", True):
+                    msg_vg = (
+                        "Voz de hombre activada. ATLAS aquí, listo para ayudarte."
+                        if announced_vg == "Hombre"
+                        else "Voz de mujer activada. ATLAS aquí, lista para ayudarte."
+                    )
+                    speak_atlas(msg_vg, autoplay=True, force=True)
+                elif not st.session_state.get("_atlas_greeted", False):
                     st.session_state["_atlas_greeted"] = True
                     if st.session_state.get("voice_auto", True):
                         speak_atlas(
-                            "¡ATLAS aquí! Ya estoy lista para conversar contigo sobre mecánica, física, educación, datos de Wikipedia o mercados en dólares. ¿En qué te ayudo?",
+                            "¡ATLAS aquí! Ya estoy lista para conversar contigo sobre mecánica, física, educación, libros del mundo o mercados en dólares. ¿En qué te ayudo?",
                             autoplay=True,
                             force=True,
                         )
@@ -2034,7 +2063,7 @@ if st.session_state["user"] is None:
             pending_pub_file = st.session_state.pop("_pending_pub_has_file", False)
             if pending_pub_q is not None and (pending_pub_q or (pending_pub_file and pub_file is not None)):
                 user_msg_txt = pending_pub_q or f"Analiza el archivo adjunto: {pub_file.name}"
-                with st.spinner("ATLAS está investigando en Wikipedia y la web..."):
+                with st.spinner("ATLAS está investigando en libros del mundo y la web..."):
                     ans_txt, ans_srcs = ask_atlas_mind(
                         question=pending_pub_q,
                         user_name="amigo",
@@ -2812,8 +2841,15 @@ if st.session_state["active_view"] == "settings":
         "🔊 Voz automática (ATLAS habla por sí sola en saludos, escaneos y chat)",
         value=st.session_state.get("voice_auto", True),
     )
+    st.session_state["voice_gender"] = st.radio(
+        "🎭 Voz de ATLAS",
+        options=["Mujer", "Hombre"],
+        index=0 if st.session_state.get("voice_gender", "Mujer") == "Mujer" else 1,
+        horizontal=True,
+        key="settings_voice_gender_radio",
+    )
     st.session_state["web_knowledge"] = st.toggle(
-        "🌐 Conocimiento universal en vivo (Wikipedia y fuentes abiertas)",
+        "🌐 Conocimiento universal en vivo (libros del mundo y fuentes abiertas)",
         value=st.session_state.get("web_knowledge", True),
     )
 
