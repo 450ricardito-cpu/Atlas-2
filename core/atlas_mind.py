@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from core.memory import get_memory_context_text
+from core.memory import add_memory, get_memory_context_text
 try:
     from core.data_loader import load_market_data
 except Exception:
@@ -598,6 +598,53 @@ def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[
     return results
 
 
+
+
+def _search_google_web(query: str, max_results: int = 5) -> list[tuple[str, str, str]]:
+    """Consulta directa a Google Search (modo HTML básico gbv=1) para extraer enlaces y snippets."""
+    q = urllib.parse.quote_plus(query)
+    url = f"https://www.google.com/search?q={q}&hl=es&gbv=1"
+    items: list[tuple[str, str, str]] = []
+    try:
+        raw = _http_get(url, timeout=7)
+        for m in re.finditer(r'<a[^>]+href="/url\?q=(https?://[^"&]+)[^"]*"[^>]*>(.*?)</a>', raw, flags=re.S | re.I):
+            href = urllib.parse.unquote(m.group(1))
+            if any(bad in href for bad in ("google.com", "gstatic.com", "youtube.com/signin", "accounts.google")):
+                continue
+            title = re.sub(r"<[^>]+>", "", html.unescape(m.group(2))).strip()
+            if not title or len(title) < 4:
+                continue
+            # Buscar snippet cercano después del enlace
+            tail = raw[m.end():m.end() + 900]
+            tail_txt = re.sub(r"<[^>]+>", " ", html.unescape(tail))
+            tail_txt = re.sub(r"\s+", " ", tail_txt).strip()
+            snip = tail_txt[:280] if len(tail_txt) > 40 else ""
+            items.append((title[:100], href, snip))
+            if len(items) >= max_results:
+                break
+    except Exception:
+        pass
+    return items
+
+
+def _search_google_books(query: str, max_results: int = 3) -> list[dict[str, str]]:
+    """Consulta oficial a Google Books API (sin API key) para definiciones técnicas, educación, física y mecánica."""
+    q = urllib.parse.quote_plus(query)
+    url = f"https://www.googleapis.com/books/v1/volumes?q={q}&langRestrict=es&maxResults={max_results}"
+    items: list[dict[str, str]] = []
+    try:
+        data = json.loads(_http_get(url, timeout=6))
+        for vol in data.get("items") or []:
+            info = vol.get("volumeInfo") or {}
+            title = (info.get("title") or "").strip()
+            desc = (info.get("description") or "").strip()
+            link = (info.get("infoLink") or info.get("previewLink") or "https://books.google.com").strip()
+            if title and desc and len(desc) > 50:
+                items.append({"title": f"{title} (Google Books)", "url": link, "content": desc[:1400]})
+    except Exception:
+        pass
+    return items
+
 def _search_bing_web(query: str, max_results: int = 4) -> list[tuple[str, str, str]]:
     q = urllib.parse.quote_plus(query)
     url = f"https://www.bing.com/search?q={q}&setlang=es"
@@ -677,19 +724,23 @@ def _search_google_news_rss(query: str, max_results: int = 3) -> list[dict[str, 
     return items
 
 
-def search_web_sources(query: str, max_pages: int = 5) -> list[dict[str, str]]:
-    """Motor multi-fuente estilo Perplexity: Bing + DuckDuckGo + Google News RSS + lectura paralela de páginas."""
-    with ThreadPoolExecutor(max_workers=3) as pool:
+def search_web_sources(query: str, max_pages: int = 6) -> list[dict[str, str]]:
+    """Motor multi-fuente conectado a Google (Google Web + Google Books + Google News) + Bing + DuckDuckGo."""
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        f_gweb = pool.submit(_search_google_web, query, 5)
+        f_gbooks = pool.submit(_search_google_books, query, 2)
         f_bing = pool.submit(_search_bing_web, query, 4)
         f_ddg = pool.submit(_search_ddg_web, query, 4)
         f_news = pool.submit(_search_google_news_rss, query, 3)
+        gweb_hits = f_gweb.result()
+        gbooks_hits = f_gbooks.result()
         bing_hits = f_bing.result()
         ddg_hits = f_ddg.result()
         news_hits = f_news.result()
 
     candidates: list[tuple[str, str, str]] = []
     seen_urls: set[str] = set()
-    for title, url, snip in bing_hits + ddg_hits:
+    for title, url, snip in gweb_hits + bing_hits + ddg_hits:
         norm = url.split("#")[0].rstrip("/")
         if norm not in seen_urls:
             seen_urls.add(norm)
@@ -717,8 +768,10 @@ def search_web_sources(query: str, max_pages: int = 5) -> list[dict[str, str]]:
                 if res:
                     pages.append(res)
 
+    for gb in gbooks_hits:
+        pages.append(gb)
     for nh in news_hits:
-        if len(pages) >= max_pages + 2:
+        if len(pages) >= max_pages + 4:
             break
         pages.append(nh)
     return pages
@@ -811,7 +864,7 @@ def _load_rag_index() -> list[dict[str, Any]]:
 def _save_rag_index(items: list[dict[str, Any]]) -> None:
     try:
         _RAG_INDEX_PATH.parent.mkdir(parents=True, exist_ok=True)
-        _RAG_INDEX_PATH.write_text(json.dumps(items[-350:], ensure_ascii=False), encoding="utf-8")
+        _RAG_INDEX_PATH.write_text(json.dumps(items[-2000:], ensure_ascii=False), encoding="utf-8")
     except Exception:
         pass
 
@@ -1069,7 +1122,12 @@ def ask_atlas_mind(
             sources.append(f"[{ddg_hit.get('heading') or 'Referencia'}]({ddg_hit['url']})")
 
     rag_chunks = _rag_index_and_retrieve(effective_q, wiki_hits, web_hits, top_k=6) if (use_web_knowledge and q and not is_greeting_only) else []
-    mem_ctx = get_memory_context_text(user_email, max_items=8) if (user_email or q) else ""
+    if any(k in q_low for k in ("recuerda que", "aprende que", "aprende esto", "guarda esto", "anota que")):
+        try:
+            add_memory(user_email or "public@atlas", "Conocimiento Guardado", q[:120], q, outcome="Aprendido", is_global=True)
+        except Exception:
+            pass
+    mem_ctx = get_memory_context_text(user_email or "public@atlas", max_items=15)
 
     # 4. Motor neural principal (Gemini 2.5 Flash con baja temperatura y protocolo anti-alucinación)
     if gemini_key:
@@ -1113,15 +1171,38 @@ def ask_atlas_mind(
             if file_info and file_info.get("type") == "image" and file_info.get("pil") is not None:
                 contents = [contents, file_info["pil"]]
 
-            ans = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    temperature=0.25,
-                ),
-            )
+            try:
+                ans = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        temperature=0.25,
+                        tools=[types.Tool(google_search=types.GoogleSearch())],
+                    ),
+                )
+            except Exception:
+                ans = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        temperature=0.25,
+                    ),
+                )
             if ans and ans.text:
+                try:
+                    cands = getattr(ans, "candidates", None) or []
+                    if cands:
+                        gm = getattr(cands[0], "grounding_metadata", None)
+                        for gc in (getattr(gm, "grounding_chunks", None) or [])[:5]:
+                            web = getattr(gc, "web", None)
+                            if web and getattr(web, "uri", None):
+                                g_title = (getattr(web, "title", None) or "Google").strip()[:60]
+                                g_uri = web.uri.strip()
+                                sources.append(f"[{g_title}]({g_uri})")
+                except Exception:
+                    pass
                 return ans.text.strip(), sources
         except Exception:
             pass

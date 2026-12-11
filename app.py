@@ -1751,7 +1751,9 @@ if st.session_state["user"] is None:
                         chat_history=st.session_state["public_chat_history"],
                     )
                 full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
-                st.session_state["public_chat_history"].append({"role": "user", "content": pending_hero_q or hero_file.name})
+                u_lbl = pending_hero_q or hero_file.name
+                add_memory("public@atlas", "Conversación ATLAS", u_lbl[:120], ans_h[:500], outcome="Aprendido", is_global=True)
+                st.session_state["public_chat_history"].append({"role": "user", "content": u_lbl})
                 st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
                 _save_public_chat(st.session_state["public_chat_history"])
                 if st.session_state.get("voice_auto", True):
