@@ -1664,10 +1664,11 @@ if st.session_state["user"] is None:
                 full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
                 st.session_state["public_chat_history"].append({"role": "user", "content": hero_q.strip() or hero_file.name})
                 st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
-                with st.chat_message("assistant", avatar="🌐"):
-                    st.markdown(full_h)
                 if st.session_state.get("voice_auto", True):
                     speak_atlas(ans_h, autoplay=True, force=True)
+                else:
+                    with st.chat_message("assistant", avatar="🌐"):
+                        st.markdown(full_h)
             elif st.session_state.get("public_chat_history"):
                 with st.expander(f"💬 Conversación con ATLAS ({len(st.session_state['public_chat_history'])//2})", expanded=False):
                     for msg_h in st.session_state["public_chat_history"][-6:]:
