@@ -550,81 +550,176 @@ def _clean_wiki_extract(text: str) -> str:
 
 
 def search_wikipedia_deep(query: str, lang: str = "es", limit: int = 2) -> list[dict[str, str]]:
+    """Búsqueda full-text + opensearch en Wikipedia (estilo Perplexity) para preguntas naturales."""
     q = urllib.parse.quote_plus(query)
-    api = f"https://{lang}.wikipedia.org/w/api.php?action=opensearch&search={q}&limit={limit}&namespace=0&format=json"
-    results: list[dict[str, str]] = []
+    titles_urls: list[tuple[str, str]] = []
     try:
-        arr = json.loads(_http_get(api, timeout=6))
-        titles = arr[1] if len(arr) > 1 else []
-        urls = arr[3] if len(arr) > 3 else []
-        for title, page_url in zip(titles[:limit], urls[:limit]):
+        # 1. Full-text search (encuentra artículos aunque la pregunta sea en lenguaje natural)
+        ft_api = (
+            f"https://{lang}.wikipedia.org/w/api.php?action=query&list=search"
+            f"&srsearch={q}&srlimit={limit}&utf8=1&format=json"
+        )
+        ft_data = json.loads(_http_get(ft_api, timeout=6))
+        for item in (ft_data.get("query") or {}).get("search") or []:
+            t = (item.get("title") or "").strip()
+            if t:
+                u = f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(t.replace(' ', '_'))}"
+                titles_urls.append((t, u))
+    except Exception:
+        pass
+
+    if not titles_urls:
+        try:
+            os_api = f"https://{lang}.wikipedia.org/w/api.php?action=opensearch&search={q}&limit={limit}&namespace=0&format=json"
+            arr = json.loads(_http_get(os_api, timeout=6))
+            titles = arr[1] if len(arr) > 1 else []
+            urls = arr[3] if len(arr) > 3 else []
+            titles_urls = list(zip(titles[:limit], urls[:limit]))
+        except Exception:
+            pass
+
+    results: list[dict[str, str]] = []
+    for title, page_url in titles_urls[:limit]:
+        try:
             t_enc = urllib.parse.quote(title)
             extract_api = (
                 f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
-                f"&explaintext=1&exchars=2800&titles={t_enc}&format=json"
+                f"&explaintext=1&exchars=3000&titles={t_enc}&format=json"
             )
             data = json.loads(_http_get(extract_api, timeout=6))
             pages = (data.get("query") or {}).get("pages") or {}
             for page in pages.values():
                 extract = _clean_wiki_extract(page.get("extract") or "")
                 if extract:
-                    results.append(
-                        {
-                            "title": title,
-                            "url": page_url,
-                            "content": extract[:3200],
-                        }
-                    )
-    except Exception:
-        pass
+                    results.append({"title": title, "url": page_url, "content": extract[:3200]})
+        except Exception:
+            continue
     return results
 
 
-def search_web_sources(query: str, max_pages: int = 4) -> list[dict[str, str]]:
-    """Busca en DuckDuckGo HTML y lee el contenido real de múltiples páginas en paralelo."""
+def _search_bing_web(query: str, max_results: int = 4) -> list[tuple[str, str, str]]:
     q = urllib.parse.quote_plus(query)
-    search_url = f"https://html.duckduckgo.com/html/?q={q}"
-    links: list[tuple[str, str]] = []
+    url = f"https://www.bing.com/search?q={q}&setlang=es"
+    items: list[tuple[str, str, str]] = []
     try:
-        raw = _http_get(search_url, timeout=8)
-        matches = re.findall(
-            r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>',
-            raw,
-            flags=re.S | re.I,
-        )
-        for href, title_html in matches[: max_pages + 3]:
-            title = re.sub(r"<[^>]+>", "", html.unescape(title_html)).strip()
-            real_url = href
-            if "uddg=" in href:
-                parsed = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
-                if "uddg" in parsed and parsed["uddg"]:
-                    real_url = parsed["uddg"][0]
-            if real_url.startswith("http") and "duckduckgo.com" not in real_url:
-                links.append((title or real_url, real_url))
-            if len(links) >= max_pages:
+        raw = _http_get(url, timeout=7)
+        blocks = re.findall(r'<li[^>]+class="b_algo"[^>]*>(.*?)</li>', raw, flags=re.S | re.I)
+        for blk in blocks[: max_results + 2]:
+            m_link = re.search(r'<h2[^>]*>.*?<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', blk, flags=re.S | re.I)
+            if not m_link:
+                continue
+            href = html.unescape(m_link.group(1)).strip()
+            title = re.sub(r"<[^>]+>", "", html.unescape(m_link.group(2))).strip()
+            m_snip = re.search(r'<p[^>]*>(.*?)</p>', blk, flags=re.S | re.I)
+            snip = re.sub(r"<[^>]+>", "", html.unescape(m_snip.group(1))).strip() if m_snip else ""
+            if href.startswith("http") and "bing.com" not in href:
+                items.append((title or href, href, snip))
+            if len(items) >= max_results:
                 break
     except Exception:
         pass
+    return items
 
-    if not links:
-        return []
 
-    def _fetch_page(item: tuple[str, str]) -> dict[str, str] | None:
-        title, url = item
+def _search_ddg_web(query: str, max_results: int = 4) -> list[tuple[str, str, str]]:
+    q = urllib.parse.quote_plus(query)
+    items: list[tuple[str, str, str]] = []
+    for search_url in (f"https://html.duckduckgo.com/html/?q={q}", f"https://lite.duckduckgo.com/lite/?q={q}"):
+        try:
+            raw = _http_get(search_url, timeout=7)
+            matches = re.findall(
+                r'<a[^>]+class="(?:result__a|result-link)"[^>]+href="([^"]+)"[^>]*>(.*?)</a>',
+                raw,
+                flags=re.S | re.I,
+            )
+            snippets = re.findall(
+                r'class="(?:result__snippet|result-snippet)"[^>]*>(.*?)</(?:a|td|div|span)>',
+                raw,
+                flags=re.S | re.I,
+            )
+            for idx, (href, title_html) in enumerate(matches[: max_results + 2]):
+                title = re.sub(r"<[^>]+>", "", html.unescape(title_html)).strip()
+                real_url = href
+                if "uddg=" in href:
+                    parsed = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
+                    if "uddg" in parsed and parsed["uddg"]:
+                        real_url = parsed["uddg"][0]
+                snip = re.sub(r"<[^>]+>", "", html.unescape(snippets[idx])).strip() if idx < len(snippets) else ""
+                if real_url.startswith("http") and "duckduckgo.com" not in real_url:
+                    items.append((title or real_url, real_url, snip))
+                if len(items) >= max_results:
+                    break
+            if items:
+                break
+        except Exception:
+            continue
+    return items
+
+
+def _search_google_news_rss(query: str, max_results: int = 3) -> list[dict[str, str]]:
+    q = urllib.parse.quote_plus(query)
+    url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=VE&ceid=VE:es-419"
+    items: list[dict[str, str]] = []
+    try:
+        raw = _http_get(url, timeout=6)
+        for blk in re.findall(r"<item>(.*?)</item>", raw, flags=re.S | re.I)[:max_results]:
+            t_m = re.search(r"<title>(.*?)</title>", blk, flags=re.S | re.I)
+            l_m = re.search(r"<link>(.*?)</link>", blk, flags=re.S | re.I)
+            d_m = re.search(r"<pubDate>(.*?)</pubDate>", blk, flags=re.S | re.I)
+            title = html.unescape(re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", t_m.group(1))).strip() if t_m else ""
+            link = html.unescape(l_m.group(1)).strip() if l_m else ""
+            pub = html.unescape(d_m.group(1)).strip()[:16] if d_m else ""
+            if title and link:
+                items.append({"title": title, "url": link, "content": f"{title} ({pub})."})
+    except Exception:
+        pass
+    return items
+
+
+def search_web_sources(query: str, max_pages: int = 5) -> list[dict[str, str]]:
+    """Motor multi-fuente estilo Perplexity: Bing + DuckDuckGo + Google News RSS + lectura paralela de páginas."""
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_bing = pool.submit(_search_bing_web, query, 4)
+        f_ddg = pool.submit(_search_ddg_web, query, 4)
+        f_news = pool.submit(_search_google_news_rss, query, 3)
+        bing_hits = f_bing.result()
+        ddg_hits = f_ddg.result()
+        news_hits = f_news.result()
+
+    candidates: list[tuple[str, str, str]] = []
+    seen_urls: set[str] = set()
+    for title, url, snip in bing_hits + ddg_hits:
+        norm = url.split("#")[0].rstrip("/")
+        if norm not in seen_urls:
+            seen_urls.add(norm)
+            candidates.append((title, url, snip))
+        if len(candidates) >= max_pages:
+            break
+
+    def _fetch_page(item: tuple[str, str, str]) -> dict[str, str] | None:
+        title, url, snip = item
         try:
             body = _http_get(url, timeout=6)
-            text = _strip_html_to_text(body, max_chars=2200)
+            text = _strip_html_to_text(body, max_chars=2400)
             if len(text) > 160:
                 return {"title": title, "url": url, "content": text}
         except Exception:
-            return None
+            pass
+        if len(snip) > 45:
+            return {"title": title, "url": url, "content": snip}
         return None
 
     pages: list[dict[str, str]] = []
-    with ThreadPoolExecutor(max_workers=min(4, len(links))) as pool:
-        for res in pool.map(_fetch_page, links):
-            if res:
-                pages.append(res)
+    if candidates:
+        with ThreadPoolExecutor(max_workers=min(5, len(candidates))) as pool:
+            for res in pool.map(_fetch_page, candidates):
+                if res:
+                    pages.append(res)
+
+    for nh in news_hits:
+        if len(pages) >= max_pages + 2:
+            break
+        pages.append(nh)
     return pages
 
 
@@ -889,14 +984,14 @@ def ask_atlas_mind(
         if clean_wiki:
             sections.append(clean_wiki)
 
-    if web_hits and not universal_kb and not wiki_hits:
+    if web_hits:
         web_snips: list[str] = []
-        for wh in web_hits[:2]:
+        for wh in web_hits[:3]:
             snippet = _clean_summary_sentences(wh["content"], max_sentences=2, max_chars=360)
-            if snippet:
+            if snippet and snippet[:50].lower() not in " ".join(sections).lower():
                 web_snips.append(snippet)
         if web_snips:
-            sections.append(" ".join(web_snips))
+            sections.append(" ".join(web_snips[:2]))
     elif ddg_hit and ddg_hit.get("text") and not wiki_hits:
         sections.append(ddg_hit["text"])
 
