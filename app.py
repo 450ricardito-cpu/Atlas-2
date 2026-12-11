@@ -1771,9 +1771,7 @@ if st.session_state["user"] is None:
                     color: #FFFFFF !important;
                     background: rgba(30, 41, 59, 0.90) !important;
                 }
-                .st-key-hero_send_btn button * {
-                    color: #070A0F !important;
-                }
+
                 .st-key-gemini_prompt_box [data-testid="stCheckbox"] label p {
                     color: #E2E8F0 !important;
                     font-size: 0.80rem !important;
@@ -1806,33 +1804,123 @@ if st.session_state["user"] is None:
             hr_now = datetime.now().hour
             greet_lbl = "Buenos días" if hr_now < 12 else ("Buenas tardes" if hr_now < 19 else "Buenas noches")
 
-            # Layout lado a lado: Barra Antigravity a la izquierda · Esfera + lo que dice ATLAS a un costado (derecha)
-            hero_l, hero_r = st.columns([1.28, 0.92], gap="large", vertical_alignment="top")
+            # 1. "Buenas noches," centrado arriba en la web de afuera
+            st.markdown(
+                f"""
+                <div class="ag-greeting" style="margin:0.25rem 0 0.7rem 0;">
+                  <span class="ag-greeting-mark">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+                      <defs>
+                        <linearGradient id="agLg" x1="0%" y1="100%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#3B82F6"/>
+                          <stop offset="45%" stop-color="#38BDF8"/>
+                          <stop offset="75%" stop-color="#F59E0B"/>
+                          <stop offset="100%" stop-color="#EF4444"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M4 19C7.5 19 9.5 5 12 5C14.5 5 16.5 19 20 19" stroke="url(#agLg)" stroke-width="3.2" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="ag-greeting-txt">{greet_lbl},</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            # 2. Izquierda: Burbuja 3D debajo del saludo + Barra Antigravity debajo de la burbuja
+            #    Derecha: Lo que dice ATLAS ("al lado de todo eso el lado derecho el texto que dice")
+            hero_l, hero_r = st.columns([1.22, 0.98], gap="large", vertical_alignment="top")
 
             with hero_l:
-                st.markdown(
-                    f"""
-                    <div class="ag-stage">
-                      <div class="ag-comet"></div>
-                      <div class="ag-greeting">
-                        <span class="ag-greeting-mark">
-                          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                            <defs>
-                              <linearGradient id="agLg" x1="0%" y1="100%" x2="100%" y2="0%">
-                                <stop offset="0%" stop-color="#3B82F6"/>
-                                <stop offset="45%" stop-color="#38BDF8"/>
-                                <stop offset="75%" stop-color="#F59E0B"/>
-                                <stop offset="100%" stop-color="#EF4444"/>
-                              </linearGradient>
-                            </defs>
-                            <path d="M4 19C7.5 19 9.5 5 12 5C14.5 5 16.5 19 20 19" stroke="url(#agLg)" stroke-width="3.2" stroke-linecap="round"/>
-                          </svg>
-                        </span>
-                        <span class="ag-greeting-txt">{greet_lbl},</span>
-                      </div>
+                components.html(
+                    """
+                    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;font-family:Inter,-apple-system,sans-serif;">
+                      <canvas id="hero_obs_cv" width="520" height="520" style="width:205px;height:205px;display:block;"></canvas>
+                      <div style="font-size:10px;font-weight:700;letter-spacing:2.2px;color:#38BDF8;margin-top:-6px;">ATLAS · EN VIVO</div>
+                    </div>
+                    <script>
+                    (function(){
+                      const cv = document.getElementById("hero_obs_cv");
+                      const ctx = cv.getContext("2d");
+                      const N = 200, pts = [], ga = Math.PI * (3 - Math.sqrt(5));
+                      for(let i=0;i<N;i++){
+                        const y = 1 - (i/(N-1))*2, r = Math.sqrt(Math.max(0,1-y*y)), th = ga*i;
+                        pts.push({x:Math.cos(th)*r, y:y, z:Math.sin(th)*r});
+                      }
+                      const stars = Array.from({length:55}, ()=>({
+                        x:Math.random()*520, y:Math.random()*520, r:0.7+Math.random()*1.2,
+                        o:0.15+Math.random()*0.4, tw:Math.random()*6.28
+                      }));
+                      let ph = 0;
+                      function loop(){
+                        requestAnimationFrame(loop);
+                        const w=cv.width, h=cv.height, cx=w/2, cy=h/2;
+                        ctx.clearRect(0,0,w,h);
+                        ph += 0.020;
+                        for(const s of stars){
+                          const tw = 0.65 + 0.35*Math.sin(ph*1.5+s.tw);
+                          ctx.fillStyle=`rgba(226,232,240,${(s.o*tw).toFixed(2)})`;
+                          ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+                        }
+                        const g = ctx.createRadialGradient(cx,cy,14,cx,cy,210);
+                        g.addColorStop(0,"rgba(56,189,248,0.22)");
+                        g.addColorStop(0.45,"rgba(37,99,235,0.08)");
+                        g.addColorStop(1,"rgba(7,10,15,0)");
+                        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,215,0,Math.PI*2); ctx.fill();
+
+                        ctx.strokeStyle="rgba(255,255,255,0.12)"; ctx.lineWidth=1.1;
+                        ctx.beginPath(); ctx.arc(cx,cy,210,0,Math.PI*2); ctx.stroke();
+
+                        ctx.save(); ctx.setLineDash([2,9]);
+                        ctx.strokeStyle="rgba(255,255,255,0.22)"; ctx.lineWidth=1.3;
+                        ctx.beginPath(); ctx.arc(cx,cy,172,0,Math.PI*2); ctx.stroke();
+                        ctx.restore();
+
+                        const sats=[
+                          {r:210,sp:0.42,off:0.5,sz:4.8},{r:210,sp:0.42,off:3.6,sz:3.4},
+                          {r:172,sp:-0.58,off:1.9,sz:5.2},{r:172,sp:-0.58,off:5.0,sz:3.2}
+                        ];
+                        for(const sat of sats){
+                          const a=ph*sat.sp+sat.off, sx=cx+Math.cos(a)*sat.r, sy=cy+Math.sin(a)*sat.r;
+                          const sg=ctx.createRadialGradient(sx,sy,0.5,sx,sy,sat.sz*3.6);
+                          sg.addColorStop(0,"#FFFFFF"); sg.addColorStop(0.38,"rgba(56,189,248,0.55)"); sg.addColorStop(1,"rgba(255,255,255,0)");
+                          ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sx,sy,sat.sz*3.6,0,Math.PI*2); ctx.fill();
+                          ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.arc(sx,sy,sat.sz,0,Math.PI*2); ctx.fill();
+                        }
+
+                        const bars=84, eqR=110;
+                        for(let i=0;i<bars;i++){
+                          const ang=(i/bars)*Math.PI*2 - Math.PI/2;
+                          const bv=0.18 + 0.36*Math.abs(Math.sin(ph*2.3+i*0.35));
+                          const spk=5 + bv*22;
+                          const x1=cx+Math.cos(ang)*eqR, y1=cy+Math.sin(ang)*eqR;
+                          const x2=cx+Math.cos(ang)*(eqR+spk), y2=cy+Math.sin(ang)*(eqR+spk);
+                          ctx.strokeStyle=`rgba(255,255,255,${(0.28+bv*0.52).toFixed(2)})`;
+                          ctx.lineWidth=1.7; ctx.lineCap="round";
+                          ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+                          if(bv>0.32){
+                            ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.arc(x2,y2,1.8,0,Math.PI*2); ctx.fill();
+                          }
+                        }
+
+                        const sr=76, ry=ph*0.75, rx=Math.sin(ph*0.4)*0.32;
+                        const cy2=Math.cos(ry), sy2=Math.sin(ry), cx2=Math.cos(rx), sx2=Math.sin(rx);
+                        for(const p of pts){
+                          const x1=p.x*cy2 - p.z*sy2, z1=p.x*sy2 + p.z*cy2;
+                          const y2=p.y*cx2 - z1*sx2, z2=p.y*sx2 + z1*cx2;
+                          const d=(z2+1.2)/2.2, px=cx+x1*sr, py=cy+y2*sr;
+                          ctx.fillStyle=`rgba(248,250,252,${(0.16+d*0.80).toFixed(2)})`;
+                          ctx.beginPath(); ctx.arc(px,py,1.1+d*1.5,0,Math.PI*2); ctx.fill();
+                        }
+                      }
+                      loop();
+                    })();
+                    </script>
                     """,
-                    unsafe_allow_html=True,
+                    height=222,
                 )
+
+                st.markdown('<div class="ag-stage" style="padding-top:0.95rem;"><div class="ag-comet"></div>', unsafe_allow_html=True)
 
                 with st.container(key="gemini_prompt_box"):
                     hero_q = st.text_input(
@@ -1924,20 +2012,6 @@ if st.session_state["user"] is None:
 
                 st.markdown("</div>", unsafe_allow_html=True)
 
-                st.markdown(
-                    """
-                    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:0.85rem;">
-                      <span class="eq-eyebrow" style="margin:0;">ROJAS CORPORATION · INTELIGENCIA AUTÓNOMA</span>
-                    </div>
-                    <div style="font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-top:0.35rem;">
-                      Diseñamos cómo operas el mercado.
-                    </div>
-                    <div style="font-size:0.86rem;color:#94A3B8;margin-top:0.2rem;line-height:1.45;">
-                      Análisis cuantitativo institucional, escáner visual OTC en tiempo real, investigación en libros del mundo y voz neural en español.
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
                 cta1, cta2, _ = st.columns([1.05, 1.05, 0.7])
                 with cta1:
                     if st.button("Entrar a ATLAS →", key="eq_cta_login", type="primary", use_container_width=True):
@@ -1960,6 +2034,7 @@ if st.session_state["user"] is None:
                         use_web_knowledge=st.session_state.get("web_knowledge", True),
                         gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
                         chat_history=st.session_state["public_chat_history"],
+                        ai_mode=st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon"),
                     )
                 full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
                 u_lbl = pending_hero_q or hero_file.name
@@ -1970,106 +2045,17 @@ if st.session_state["user"] is None:
                 st.session_state["_hero_speak_now"] = ans_h
 
             with hero_r:
-                components.html(
-                    """
-                    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;font-family:Inter,-apple-system,sans-serif;">
-                      <canvas id="hero_obs_cv" width="520" height="520" style="width:210px;height:210px;display:block;"></canvas>
-                      <div style="font-size:10px;font-weight:700;letter-spacing:2.2px;color:#38BDF8;margin-top:-4px;">ATLAS · EN VIVO</div>
-                    </div>
-                    <script>
-                    (function(){
-                      const cv = document.getElementById("hero_obs_cv");
-                      const ctx = cv.getContext("2d");
-                      const N = 200, pts = [], ga = Math.PI * (3 - Math.sqrt(5));
-                      for(let i=0;i<N;i++){
-                        const y = 1 - (i/(N-1))*2, r = Math.sqrt(Math.max(0,1-y*y)), th = ga*i;
-                        pts.push({x:Math.cos(th)*r, y:y, z:Math.sin(th)*r});
-                      }
-                      const stars = Array.from({length:55}, ()=>({
-                        x:Math.random()*520, y:Math.random()*520, r:0.7+Math.random()*1.2,
-                        o:0.15+Math.random()*0.4, tw:Math.random()*6.28
-                      }));
-                      let ph = 0;
-                      function loop(){
-                        requestAnimationFrame(loop);
-                        const w=cv.width, h=cv.height, cx=w/2, cy=h/2;
-                        ctx.clearRect(0,0,w,h);
-                        ph += 0.018;
-                        for(const s of stars){
-                          const tw = 0.65 + 0.35*Math.sin(ph*1.5+s.tw);
-                          ctx.fillStyle=`rgba(226,232,240,${(s.o*tw).toFixed(2)})`;
-                          ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
-                        }
-                        const g = ctx.createRadialGradient(cx,cy,14,cx,cy,210);
-                        g.addColorStop(0,"rgba(56,189,248,0.18)");
-                        g.addColorStop(0.45,"rgba(16,232,138,0.06)");
-                        g.addColorStop(1,"rgba(7,10,15,0)");
-                        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,215,0,Math.PI*2); ctx.fill();
-
-                        ctx.strokeStyle="rgba(255,255,255,0.11)"; ctx.lineWidth=1.1;
-                        ctx.beginPath(); ctx.arc(cx,cy,210,0,Math.PI*2); ctx.stroke();
-
-                        ctx.save(); ctx.setLineDash([2,9]);
-                        ctx.strokeStyle="rgba(255,255,255,0.20)"; ctx.lineWidth=1.3;
-                        ctx.beginPath(); ctx.arc(cx,cy,172,0,Math.PI*2); ctx.stroke();
-                        ctx.restore();
-
-                        const sats=[
-                          {r:210,sp:0.42,off:0.5,sz:4.8},{r:210,sp:0.42,off:3.6,sz:3.4},
-                          {r:172,sp:-0.58,off:1.9,sz:5.2},{r:172,sp:-0.58,off:5.0,sz:3.2}
-                        ];
-                        for(const sat of sats){
-                          const a=ph*sat.sp+sat.off, sx=cx+Math.cos(a)*sat.r, sy=cy+Math.sin(a)*sat.r;
-                          const sg=ctx.createRadialGradient(sx,sy,0.5,sx,sy,sat.sz*3.6);
-                          sg.addColorStop(0,"#FFFFFF"); sg.addColorStop(0.38,"rgba(56,189,248,0.55)"); sg.addColorStop(1,"rgba(255,255,255,0)");
-                          ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sx,sy,sat.sz*3.6,0,Math.PI*2); ctx.fill();
-                          ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.arc(sx,sy,sat.sz,0,Math.PI*2); ctx.fill();
-                        }
-
-                        const bars=84, eqR=110;
-                        for(let i=0;i<bars;i++){
-                          const ang=(i/bars)*Math.PI*2 - Math.PI/2;
-                          const bv=0.18 + 0.34*Math.abs(Math.sin(ph*2.1+i*0.35));
-                          const spk=5 + bv*22;
-                          const x1=cx+Math.cos(ang)*eqR, y1=cy+Math.sin(ang)*eqR;
-                          const x2=cx+Math.cos(ang)*(eqR+spk), y2=cy+Math.sin(ang)*(eqR+spk);
-                          ctx.strokeStyle=`rgba(255,255,255,${(0.28+bv*0.52).toFixed(2)})`;
-                          ctx.lineWidth=1.7; ctx.lineCap="round";
-                          ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
-                          if(bv>0.32){
-                            ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.arc(x2,y2,1.8,0,Math.PI*2); ctx.fill();
-                          }
-                        }
-
-                        const sr=76, ry=ph*0.75, rx=Math.sin(ph*0.4)*0.32;
-                        const cy2=Math.cos(ry), sy2=Math.sin(ry), cx2=Math.cos(rx), sx2=Math.sin(rx);
-                        for(const p of pts){
-                          const x1=p.x*cy2 - p.z*sy2, z1=p.x*sy2 + p.z*cy2;
-                          const y2=p.y*cx2 - z1*sx2, z2=p.y*sx2 + z1*cx2;
-                          const d=(z2+1.2)/2.2, px=cx+x1*sr, py=cy+y2*sr;
-                          ctx.fillStyle=`rgba(248,250,252,${(0.16+d*0.80).toFixed(2)})`;
-                          ctx.beginPath(); ctx.arc(px,py,1.1+d*1.5,0,Math.PI*2); ctx.fill();
-                        }
-                      }
-                      loop();
-                    })();
-                    </script>
-                    """,
-                    height=228,
-                )
-
-                # Lo que diga ATLAS sale justo aquí a un costado de la barra
                 speak_now_txt = st.session_state.pop("_hero_speak_now", None)
                 announced_vg = st.session_state.pop("_announce_voice_change", None)
                 last_assistant = next(
                     (m["content"] for m in reversed(st.session_state.get("public_chat_history", [])) if m["role"] == "assistant"),
-                    "¡ATLAS aquí! Pregúntame sobre trading, física, matemáticas, programación o libros del mundo y te respondo al instante aquí mismo.",
+                    "¡ATLAS aquí! Pregúntame sobre trading institucional, física, matemáticas, programación o libros del mundo y te respondo al instante aquí mismo.",
                 )
                 st.markdown(
                     f"""
                     <div class="ag-side-reply">
                       <div class="ag-side-reply-hdr">
-                        <span>🌐 ATLAS DICE</span>
+                        <span>🌐 ATLAS DICE · {st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon").upper()}</span>
                         <span>{'👨 Voz Hombre' if st.session_state.get('voice_gender') == 'Hombre' else '👩 Voz Mujer'}</span>
                       </div>
                     </div>
