@@ -382,3 +382,63 @@ def get_video_knowledge_summary(user_email: str, max_items: int = 10) -> str:
         if len(vids) >= max_items:
             break
     return "\n".join(vids)
+
+
+def update_last_trade_outcome(user_email: str, market_mode: str, outcome: str) -> None:
+    init_memory_db()
+    clean_email = (user_email or "anonimo@atlas").strip().lower()
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT id FROM trade_operations WHERE user_email = ? AND market_mode = ? ORDER BY id DESC LIMIT 1",
+            (clean_email, market_mode),
+        ).fetchone()
+        if row:
+            conn.execute("UPDATE trade_operations SET outcome = ? WHERE id = ?", (outcome, row[0]))
+
+
+def export_knowledge_json(user_email: str) -> str:
+    import json as _json
+    personal = get_memories(user_email, limit=250) if user_email else []
+    global_items = get_global_memories(limit=250)
+    seen = set()
+    out = []
+    for it in personal + global_items:
+        if it.get("category") == "CuentaATLAS":
+            continue
+        k = (it.get("category", ""), it.get("title", ""), (it.get("content", "") or "")[:90])
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append({
+            "category": it.get("category", "Aprendido"),
+            "title": it.get("title", ""),
+            "content": it.get("content", ""),
+            "outcome": it.get("outcome", "Aprendido"),
+            "is_global": 1 if it.get("category") in ("Estudio Video", "Regla Usuario", "Error Aprendido", "Conocimiento Guardado") else 0,
+        })
+    return _json.dumps(out, ensure_ascii=False, indent=2)
+
+
+def import_knowledge_json(user_email: str, raw_json: str) -> int:
+    import json as _json
+    items = _json.loads(raw_json)
+    if not isinstance(items, list):
+        return 0
+    existing = get_memories(user_email, limit=300) + get_global_memories(limit=300)
+    seen = {(it.get("category", ""), it.get("title", ""), (it.get("content", "") or "")[:90]) for it in existing}
+    added = 0
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        cat = str(it.get("category") or "Aprendido")
+        title = str(it.get("title") or "Conocimiento")
+        content = str(it.get("content") or "")
+        if not content.strip():
+            continue
+        k = (cat, title, content[:90])
+        if k in seen:
+            continue
+        seen.add(k)
+        add_memory(user_email, cat, title, content, outcome=str(it.get("outcome") or "Aprendido"), is_global=bool(it.get("is_global", 1)))
+        added += 1
+    return added

@@ -40,8 +40,8 @@ except ImportError:
 from core.atlas_mind import ask_atlas_mind
 from core.supabase_store import is_supabase_configured, sb_delete, sb_insert, sb_select
 from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
-from core.memory import add_memory, get_global_memories, get_global_stats, get_memories, get_memory_context_text, get_trade_history, init_memory_db, log_trade_operation, update_memory_outcome
-from core.otc_vision import analyze_otc_image
+from core.memory import add_memory, export_knowledge_json, get_global_memories, get_global_stats, get_memories, get_memory_context_text, get_trade_history, import_knowledge_json, init_memory_db, log_trade_operation, update_memory_outcome
+from core.otc_vision import analyze_otc_image, learn_from_otc_outcome
 from core.regime import detect_market_regime
 from core.tournament import run_strategy_tournament
 from strategies.otc_scripts import evaluate_otc_strategies, get_script_code
@@ -3516,6 +3516,33 @@ if active_tab == "Nube":
                 st.warning("Completa el título y la descripción de la regla.")
         st.markdown("</div>", unsafe_allow_html=True)
 
+    from core.supabase_store import is_supabase_configured as _is_sb_ok
+    _sb_on = _is_sb_ok()
+    with st.expander("💾 Respaldo y Sincronización Permanente de Videos y Reglas", expanded=not _sb_on):
+        if _sb_on:
+            st.success("🟢 Supabase conectado: tus videos, reglas y cuentas se guardan en la nube permanente.")
+        else:
+            st.warning("🟡 Supabase no está configurado en Secrets de Streamlit Cloud. Sin Supabase, al actualizar la app se reinicia el disco temporal; descarga tu respaldo o configura SUPABASE_URL y SUPABASE_KEY en Secrets.")
+        _bk_c1, _bk_c2 = st.columns(2)
+        with _bk_c1:
+            _kb_json = export_knowledge_json(user["email"])
+            st.download_button(
+                "⬇️ Descargar Respaldo (.json)",
+                data=_kb_json,
+                file_name="atlas_conocimiento_backup.json",
+                mime="application/json",
+                use_container_width=True,
+            )
+        with _bk_c2:
+            _up_kb = st.file_uploader("⬆️ Restaurar Respaldo (.json)", type=["json"], key="restore_kb_json", label_visibility="collapsed")
+            if _up_kb is not None and st.button("Aplicar Respaldo Ahora", key="btn_apply_kb_json", use_container_width=True):
+                try:
+                    _n_imp = import_knowledge_json(user["email"], _up_kb.read().decode("utf-8"))
+                    st.success(f"¡Restaurados {_n_imp} aprendizajes y videos en ATLAS!")
+                    st.rerun()
+                except Exception as _ex_imp:
+                    st.error(f"No se pudo leer el respaldo: {_ex_imp}")
+
     st.markdown(
         f'<div class="bento-white-card">'
         f'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
@@ -4317,6 +4344,44 @@ elif active_tab == "OTC":
             manual_otc_btn = st.button("🔊 Escuchar diagnóstico visual de Atlas", use_container_width=True)
             if speak_now or manual_otc_btn:
                 speak_atlas(spoken_otc, autoplay=True, force=True)
+
+            _hud_otc = st.session_state.get("otc_last_hud", {})
+            _otc_pair_fb = _hud_otc.get("pair", "OTC")
+            _otc_sig_fb = _hud_otc.get("signal", "ESPERAR")
+            st.markdown("**¿Cómo cerró esta operación OTC?** *(Entrena a ATLAS para que aprenda si ganó o por qué falló)*")
+            _fb_col1, _fb_col2 = st.columns(2)
+            with _fb_col1:
+                if st.button("🟢 POSITIVA (Ganó)", key="otc_fb_win", use_container_width=True):
+                    _res_fb = learn_from_otc_outcome(
+                        pair=_otc_pair_fb,
+                        signal=_otc_sig_fb,
+                        markdown_analysis=st.session_state["otc_last_analysis"],
+                        is_win=True,
+                        user_email=user["email"],
+                        api_key=api_key,
+                    )
+                    st.session_state["otc_fb_feedback"] = _res_fb
+            with _fb_col2:
+                if st.button("🔴 NEGATIVA (Perdió)", key="otc_fb_loss", use_container_width=True):
+                    with st.spinner("ATLAS está analizando por qué falló para aprender del error..."):
+                        _res_fb = learn_from_otc_outcome(
+                            pair=_otc_pair_fb,
+                            signal=_otc_sig_fb,
+                            markdown_analysis=st.session_state["otc_last_analysis"],
+                            is_win=False,
+                            user_email=user["email"],
+                            api_key=api_key,
+                        )
+                    st.session_state["otc_fb_feedback"] = _res_fb
+
+            if "otc_fb_feedback" in st.session_state:
+                _fb_box = st.session_state["otc_fb_feedback"]
+                if _fb_box.get("status") == "win":
+                    st.success(f"✅ {_fb_box.get('message', '')}")
+                else:
+                    st.error(f"❌ **Por qué falló:** {_fb_box.get('message', '')}")
+                    if _fb_box.get("rule"):
+                        st.info(f"🧠 **Regla aprendida por ATLAS:** {_fb_box.get('rule')}")
         st.markdown("</div>", unsafe_allow_html=True)
 
 

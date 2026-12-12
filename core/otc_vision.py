@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-from core.memory import extract_trading_rules_flags, get_memory_context_text, get_video_knowledge_summary
+from core.memory import add_memory, extract_trading_rules_flags, get_memory_context_text, get_video_knowledge_summary, update_last_trade_outcome
 
 _KNOWN_CURRENCIES = (
     "EUR", "USD", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD",
@@ -662,3 +662,80 @@ def analyze_otc_image(
         }
     except Exception:
         return _local_otc_cv_analysis(image, pair_hint=pair_hint, user_question=user_question, user_email=user_email)
+
+
+def learn_from_otc_outcome(
+    pair: str,
+    signal: str,
+    markdown_analysis: str,
+    is_win: bool,
+    user_email: str = "",
+    api_key: str = "",
+) -> dict[str, str]:
+    """Registra si la operación OTC fue POSITIVA o NEGATIVA; si perdió, analiza el error y guarda regla preventiva."""
+    outcome_lbl = "Acertó" if is_win else "Falló"
+    update_last_trade_outcome(user_email, "OTC Visual", outcome_lbl)
+
+    if is_win:
+        msg = f"Operación POSITIVA confirmada en {pair} ({signal}). ATLAS refuerza este patrón como válido."
+        add_memory(user_email, "OTC Resultado", f"Ganada: {pair} ({signal})", msg, outcome="Acertó", is_global=True)
+        return {"status": "win", "message": msg, "rule": ""}
+
+    # Si PERDIÓ (NEGATIVA): analizar exactamente por qué falló y crear regla preventiva
+    reason_text = ""
+    rule_text = ""
+    if api_key:
+        try:
+            from google import genai
+            client = genai.Client(api_key=api_key)
+            prompt = (
+                f"Eres ATLAS aprendiendo de una operación OTC que PERDIÓ (NEGATIVA).\n"
+                f"Par: {pair} | Señal dada: {signal}\n"
+                f"Análisis previo:\n{markdown_analysis[:1000]}\n\n"
+                "Responde en español con EXACTAMENTE 2 líneas:\n"
+                "MOTIVO: <explicación técnica breve y precisa de por qué pudo fallar esta entrada OTC (ej. falsa ruptura, agotamiento, contra tendencia, mecha insuficiente o entrada anticipada)>\n"
+                "REGLA: <regla preventiva concreta para NO volver a cometer ese error en este par>"
+            )
+            resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            raw = (resp.text or "").strip()
+            m_mot = re.search(r"MOTIVO:\s*(.+?)(?=\nREGLA:|\Z)", raw, flags=re.IGNORECASE | re.DOTALL)
+            m_reg = re.search(r"REGLA:\s*(.+)", raw, flags=re.IGNORECASE | re.DOTALL)
+            if m_mot:
+                reason_text = m_mot.group(1).strip()
+            if m_reg:
+                rule_text = m_reg.group(1).strip()
+        except Exception:
+            pass
+
+    if not reason_text:
+        low_md = (markdown_analysis or "").lower()
+        if "rango" in low_md or "lateral" in low_md:
+            reason_text = f"El mercado de {pair} estaba en rango lateral/sucio sin impulso real y barrió la entrada."
+            rule_text = f"En {pair}, evitar operar en rango lateral sin ruptura con volumen ni mecha de rechazo clara."
+        elif "resistencia" in low_md and "compra" in signal.lower():
+            reason_text = f"Se ejecutó COMPRA demasiado cerca de una resistencia fuerte sin ruptura confirmada."
+            rule_text = "No comprar pegado a resistencia; esperar ruptura limpia o retroceso a soporte."
+        elif "soporte" in low_md and "venta" in signal.lower():
+            reason_text = f"Se ejecutó VENTA demasiado cerca de un soporte fuerte y el precio rebotó."
+            rule_text = "No vender pegado a soporte; esperar ruptura confirmada o rechazo en techo."
+        else:
+            reason_text = f"Posible falsa ruptura (fakeout) o entrada anticipada antes de confirmación de vela en {pair}."
+            rule_text = f"En {pair} ({signal}), exigir cierre limpio de vela con mecha de rechazo y evitar entrar sin confirmación de volumen/tendencia."
+
+    add_memory(
+        user_email,
+        "Error Aprendido",
+        f"Error en {pair} ({signal})",
+        f"MOTIVO DEL FALLO: {reason_text} | REGLA PREVENTIVA: {rule_text}",
+        outcome="Falló",
+        is_global=True,
+    )
+    add_memory(
+        user_email,
+        "Regla Usuario",
+        f"Evitar fallo en {pair}",
+        rule_text,
+        outcome="Activa",
+        is_global=True,
+    )
+    return {"status": "loss", "message": reason_text, "rule": rule_text}
