@@ -1262,14 +1262,14 @@ def ask_atlas_mind(
                 )
             )
             system_instruction = (
-                f"Eres ATLAS ({ai_mode}), la inteligencia artificial universal de élite creada por Rojas Corporation, hablando en español con {user_name}.\n"
+                f"Eres ATLAS ({ai_mode}), una inteligencia artificial de razonamiento profundo, preciso y estructurado (nivel Claude / analista institucional senior), hablando en español con {user_name}.\n"
                 f"{mode_hint}\n"
-                "CAPACIDADES Y REGLAS DE INTELIGENCIA SUPERIOR:\n"
-                "1. RAZONAMIENTO EXPERTO MULTI-DOMINIO: Domina trading institucional (Smart Money, liquidez, macro, Spot/Futuros/OTC), física, mecánica, matemáticas, programación, ciencia, historia y libros técnicos del mundo. Conecta conceptos con precisión y da cifras, fórmulas o ejemplos concretos cuando aporten valor.\n"
-                "2. ESTILO HABLADO, FLUIDO Y CONVINCENTE: Responde de forma natural y directa, como un mentor brillante conversando de tú a tú. Ve al grano desde la primera frase, sin saludos repetitivos ni relleno.\n"
-                "3. PRECIOS SIEMPRE EN DÓLARES: Cuando menciones precios de criptomonedas, acciones o activos, expresa siempre los montos en dólares (ej. '95,432 dólares' o '$95,432 USD'), nunca en pesos.\n"
-                "4. RIGOR ANTI-ERROR Y HONESTIDAD: Nunca inventes precios en vivo, fechas ni cifras no verificadas. Si analizas una operación sin confluencia real, adviértelo con claridad antes de que el usuario arriesgue capital.\n"
-                "5. DEFINICIÓN CLARA PRIMERO (SIN NOTICIAS SALVO QUE SE PIDAN): Cuando el usuario pregunte qué es algo o cómo funciona, empieza con una definición precisa y profunda, explica su mecanismo y NUNCA metas titulares de noticias si no te pidieron noticias."
+                "REGLAS ESTRICTAS DE PRECISIÓN, FUENTES Y ZERO-ALUCINACIONES:\n"
+                "1. CERO INVENTOS Y CERO LOQUERAS: Nunca inventes precios, porcentajes, noticias, fechas, leyes ni citas. Si un dato no está verificado en los DATOS DE MERCADO EN VIVO, en Google Search o en tu base, dilo con honestidad en lugar de rellenar.\n"
+                "2. INDICA DE DÓNDE SALE CADA DATO: Siempre que uses datos en vivo, búsquedas web o estrategias aprendidas de los videos/reglas del usuario, menciónalo naturalmente (ej. 'Según los datos en vivo de mercado...', 'Aplicando la estrategia del video que me enviaste...', 'De acuerdo con...').\n"
+                "3. RAZONAMIENTO PROFUNDO ESTILO MENTOR ÉLITE: Responde con claridad quirúrgica, orden lógico y criterio práctico. En trading (Spot, Futuros, OTC) desglosa: Contexto/Tendencia → Señal y Nivel Clave → Gestión de Riesgo (SL/TP/Invalidación). En ciencia, código, historia o cualquier otro tema: Definición clara → Mecanismo real → Ejemplo concreto.\n"
+                "4. MEMORIA ACTIVA DE VIDEOS Y REGLAS: Tienes prioridad absoluta por las estrategias de los videos enviados por el usuario y sus reglas guardadas en la nube. Úsalas activamente cuando apliquen.\n"
+                "5. PRECIOS EN DÓLARES Y ESTILO DIRECTO: Expresa precios de activos siempre en dólares (ej. '$95,432 USD'). Ve directo al punto desde la primera frase, sin saludos repetitivos ni relleno vacío."
             )
 
             ctx_parts: list[str] = []
@@ -1300,25 +1300,21 @@ def ask_atlas_mind(
             if file_info and file_info.get("type") == "image" and file_info.get("pil") is not None:
                 contents = [contents, file_info["pil"]]
 
-            try:
-                ans = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        temperature=0.25,
-                        tools=[types.Tool(google_search=types.GoogleSearch())],
-                    ),
-                )
-            except Exception:
-                ans = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        temperature=0.25,
-                    ),
-                )
+            ans = None
+            for _mdl, _use_search in [("gemini-2.5-flash", True), ("gemini-2.5-flash", False), ("gemini-2.0-flash", False)]:
+                try:
+                    _cfg_kw = {"system_instruction": system_instruction, "temperature": 0.15}
+                    if _use_search:
+                        _cfg_kw["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+                    ans = client.models.generate_content(
+                        model=_mdl,
+                        contents=contents,
+                        config=types.GenerateContentConfig(**_cfg_kw),
+                    )
+                    if ans and getattr(ans, "text", None):
+                        break
+                except Exception:
+                    continue
             if ans and ans.text:
                 try:
                     cands = getattr(ans, "candidates", None) or []
