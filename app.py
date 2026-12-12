@@ -519,7 +519,9 @@ def _find_user_cloud(ident: str) -> dict | None:
         from core.supabase_store import is_supabase_configured, sb_select
         if not is_supabase_configured() or not ident:
             return None
-        rows = sb_select("atlas_memory", {"category": "eq.CuentaATLAS", "order": "id.desc", "limit": "500"}) or []
+        rows = sb_select("atlas_memory", {"category": "eq.CuentaATLAS", "user_email": f"eq.{ident}", "order": "id.desc", "limit": "5"}) or []
+        if not rows:
+            rows = sb_select("atlas_memory", {"category": "eq.CuentaATLAS", "order": "id.desc", "limit": "500"}) or []
         for r in rows:
             try:
                 data = json.loads(r.get("content") or "{}")
@@ -647,6 +649,12 @@ def authenticate_user(email: str, password: str) -> dict | None:
                 "voice_auto": bool(cloud_u.get("voice_auto", True)),
             }
         return None
+    # Asegurar que la cuenta también exista en Supabase para no perderse en futuras actualizaciones
+    try:
+        if _find_user_cloud(row[1].strip().lower()) is None:
+            _backup_user_cloud(row[0], "", row[1], pw_h)
+    except Exception:
+        pass
     return {
         "name": row[0],
         "email": row[1],
@@ -3438,11 +3446,12 @@ if active_tab == "Nube":
 
                     client = genai.Client(api_key=gemini_key)
                     study_prompt = (
-                        "Eres Atlas, una IA de trading que está estudiando este material (puede venir de TikTok, YouTube, TradingView, IQ Option, Quotex, Pocket Option, Binance o MetaTrader). "
-                        "Extrae en español de forma clara y accionable:\n"
+                        "Eres Atlas, una IA de trading institucional que está estudiando este video (de TikTok, YouTube, TradingView, IQ Option, Quotex, Pocket Option, Binance o MetaTrader) para aplicarlo en tus propios análisis.\n"
+                        "Extrae en español de forma clara, técnica y accionable:\n"
                         "1. Estrategia, plataforma o patrón principal enseñado.\n"
                         "2. Condiciones exactas de entrada (COMPRA / VENTA), en qué vela entrar y temporalidad.\n"
-                        "3. Reglas de gestión de riesgo, Stop Loss / Take Profit o errores que evitar."
+                        "3. Reglas de gestión de riesgo, Stop Loss / Take Profit o errores que evitar.\n"
+                        "4. REGLA_APLICABLE: <escribe en 1 sola frase concreta la regla clave de este video para que ATLAS la aplique automáticamente en Spot, Futuros y OTC>."
                     )
                     with st.spinner("ATLAS está procesando y estudiando el video..."):
                         if video_file is not None:
@@ -3487,8 +3496,11 @@ if active_tab == "Nube":
                             resp_text = resp.text or ""
                             title_mem = f"Estudio: {yt_link[:45]}"
 
-                    add_memory(user["email"], "Estudio Video", title_mem, resp_text, outcome="Aprendido")
-                    st.success("¡Estudiado y guardado en la memoria de ATLAS!")
+                    add_memory(user["email"], "Estudio Video", title_mem, resp_text, outcome="Aprendido", is_global=True)
+                    m_reg = re.search(r"REGLA_APLICABLE:\s*(.+)", resp_text, flags=re.IGNORECASE)
+                    if m_reg:
+                        add_memory(user["email"], "Regla Usuario", f"Regla de {title_mem[:60]}", m_reg.group(1).strip(), outcome="Activa", is_global=True)
+                    st.success("¡Video estudiado, aprendido y activado en el cerebro de ATLAS!")
                     st.markdown(resp_text)
                 except ImportError:
                     st.error("Ejecuta `pip install google-genai` en tu terminal.")
@@ -3516,11 +3528,14 @@ if active_tab == "Nube":
                 st.warning("Completa el título y la descripción de la regla.")
         st.markdown("</div>", unsafe_allow_html=True)
 
-    from core.supabase_store import is_supabase_configured as _is_sb_ok
+    from core.supabase_store import is_supabase_configured as _is_sb_ok, test_supabase_connection as _test_sb
     _sb_on = _is_sb_ok()
-    with st.expander("💾 Respaldo y Sincronización Permanente de Videos y Reglas", expanded=not _sb_on):
-        if _sb_on:
-            st.success("🟢 Supabase conectado: tus videos, reglas y cuentas se guardan en la nube permanente.")
+    _sb_real_ok, _sb_real_msg = _test_sb() if _sb_on else (False, "Faltan Secrets")
+    with st.expander("💾 Respaldo y Sincronización Permanente de Videos y Reglas", expanded=not _sb_real_ok):
+        if _sb_real_ok:
+            st.success("🟢 Supabase conectado y verificado: tus videos, reglas, operaciones y cuentas se guardan en la nube permanente.")
+        elif _sb_on:
+            st.error(f"🔴 Supabase configurado pero con error de conexión: {_sb_real_msg}")
         else:
             st.warning("🟡 Supabase no está configurado en Secrets de Streamlit Cloud. Sin Supabase, al actualizar la app se reinicia el disco temporal; descarga tu respaldo o configura SUPABASE_URL y SUPABASE_KEY en Secrets.")
         _bk_c1, _bk_c2 = st.columns(2)
@@ -4348,31 +4363,35 @@ elif active_tab == "OTC":
             _hud_otc = st.session_state.get("otc_last_hud", {})
             _otc_pair_fb = _hud_otc.get("pair", "OTC")
             _otc_sig_fb = _hud_otc.get("signal", "ESPERAR")
-            st.markdown("**¿Cómo cerró esta operación OTC?** *(Entrena a ATLAS para que aprenda si ganó o por qué falló)*")
-            _fb_col1, _fb_col2 = st.columns(2)
-            with _fb_col1:
-                if st.button("🟢 POSITIVA (Ganó)", key="otc_fb_win", use_container_width=True):
-                    _res_fb = learn_from_otc_outcome(
-                        pair=_otc_pair_fb,
-                        signal=_otc_sig_fb,
-                        markdown_analysis=st.session_state["otc_last_analysis"],
-                        is_win=True,
-                        user_email=user["email"],
-                        api_key=api_key,
-                    )
-                    st.session_state["otc_fb_feedback"] = _res_fb
-            with _fb_col2:
-                if st.button("🔴 NEGATIVA (Perdió)", key="otc_fb_loss", use_container_width=True):
-                    with st.spinner("ATLAS está analizando por qué falló para aprender del error..."):
+            _otc_conf_fb = int(_hud_otc.get("confidence", 0) or 0)
+            if _otc_conf_fb >= 76 and _otc_sig_fb in ("COMPRA", "VENTA"):
+                st.markdown("**¿Cómo cerró esta operación OTC?** *(Entrena a ATLAS para que aprenda si ganó o por qué falló)*")
+                _fb_col1, _fb_col2 = st.columns(2)
+                with _fb_col1:
+                    if st.button("🟢 POSITIVA (Ganó)", key="otc_fb_win", use_container_width=True):
                         _res_fb = learn_from_otc_outcome(
                             pair=_otc_pair_fb,
                             signal=_otc_sig_fb,
                             markdown_analysis=st.session_state["otc_last_analysis"],
-                            is_win=False,
+                            is_win=True,
                             user_email=user["email"],
                             api_key=api_key,
                         )
-                    st.session_state["otc_fb_feedback"] = _res_fb
+                        st.session_state["otc_fb_feedback"] = _res_fb
+                with _fb_col2:
+                    if st.button("🔴 NEGATIVA (Perdió)", key="otc_fb_loss", use_container_width=True):
+                        with st.spinner("ATLAS está analizando por qué falló para aprender del error..."):
+                            _res_fb = learn_from_otc_outcome(
+                                pair=_otc_pair_fb,
+                                signal=_otc_sig_fb,
+                                markdown_analysis=st.session_state["otc_last_analysis"],
+                                is_win=False,
+                                user_email=user["email"],
+                                api_key=api_key,
+                            )
+                        st.session_state["otc_fb_feedback"] = _res_fb
+            else:
+                st.caption("ℹ️ Los botones de Positiva / Negativa se activan únicamente en operaciones claras con ≥ 76% de confianza.")
 
             if "otc_fb_feedback" in st.session_state:
                 _fb_box = st.session_state["otc_fb_feedback"]
