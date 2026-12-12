@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-from core.memory import extract_trading_rules_flags, get_memory_context_text
+from core.memory import extract_trading_rules_flags, get_memory_context_text, get_video_knowledge_summary
 
 _KNOWN_CURRENCIES = (
     "EUR", "USD", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD",
@@ -587,6 +587,8 @@ def analyze_otc_image(
 
         client = genai.Client(api_key=api_key)
         mem_ctx = get_memory_context_text(user_email, max_items=24)
+        video_ctx = get_video_knowledge_summary(user_email, max_items=8)
+        video_block = f"\nESTRATEGIAS APRENDIDAS DE LOS VIDEOS QUE TE MANDÓ EL USUARIO (ÚSALAS COMO REGLA PRIORITARIA):\n{video_ctx}\n" if video_ctx else ""
         ocr_pre = _ocr_detect_pair(image)
         q_extra = f"\nPregunta específica del usuario: {user_question}" if user_question else ""
         hint_extra = f"\nReferencia opcional: {pair_hint}" if pair_hint else ""
@@ -594,7 +596,7 @@ def analyze_otc_image(
 
         prompt = (
             "Eres ATLAS, analista institucional de élite especializada en gráficos OTC (IQ Option, Quotex, Pocket Option, Olymp Trade, TradingView).\n"
-            f"Conocimiento aprendido en la Nube Global:\n{mem_ctx}\n{ocr_extra}{hint_extra}{q_extra}\n\n"
+            f"Conocimiento aprendido en la Nube Global:\n{mem_ctx}{video_block}\n{ocr_extra}{hint_extra}{q_extra}\n\n"
             "INSTRUCCIONES CRÍTICAS:\n"
             "1. MONEDA EXACTA: Lee la pestaña superior izquierda, barra superior o marca de agua central para decir el par EXACTO (ej. EUR/USD (OTC), GBP/JPY (OTC), USD/BRL (OTC), Crypto IDX, Oro). Nunca inventes un par distinto al que aparece en la imagen.\n"
             "2. LECTURA PROFUNDA DE ACCIÓN DEL PRECIO: Evalúa estructura macro y micro, últimas 5–10 velas, barridas de liquidez (fakeouts), rompimientos (BOS), Pin Bars, envolventes, agotamiento tras rachas de 4+ velas, soportes/resistencias e indicadores visibles (EMA, RSI, Estocástico, Bollinger).\n"

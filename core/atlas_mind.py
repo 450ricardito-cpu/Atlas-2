@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from core.memory import add_memory, get_memory_context_text
+from core.memory import add_memory, get_memory_context_text, get_video_knowledge_summary
 from core.supabase_store import is_supabase_configured, sb_insert, sb_select
 try:
     from core.data_loader import load_market_data
@@ -1238,7 +1238,8 @@ def ask_atlas_mind(
             add_memory(user_email or "public@atlas", "Conocimiento Guardado", q[:120], q, outcome="Aprendido", is_global=True)
         except Exception:
             pass
-    mem_ctx = get_memory_context_text(user_email or "public@atlas", max_items=15)
+    mem_ctx = get_memory_context_text(user_email or "public@atlas", max_items=22)
+    video_kb_ctx = get_video_knowledge_summary(user_email or "public@atlas", max_items=8)
 
     # 4. Motor neural principal (Gemini 2.5 Flash con baja temperatura y protocolo anti-alucinación)
     if gemini_key:
@@ -1278,6 +1279,8 @@ def ask_atlas_mind(
                 ctx_parts.append(f"MARCO TÉCNICO Y ECONÓMICO DE REFERENCIA:\n{econ_trading_kb}")
             if universal_kb:
                 ctx_parts.append(f"CONOCIMIENTO BASE MULTIDISCIPLINARIO:\n{universal_kb}")
+            if video_kb_ctx:
+                ctx_parts.append(f"CONOCIMIENTO APRENDIDO DE VIDEOS DEL USUARIO (APLÍCALO ACTIVAMENTE AL ANALIZAR):\n{video_kb_ctx}")
             if mem_ctx and "Sin recuerdos" not in mem_ctx:
                 ctx_parts.append(f"Memoria aprendida en la Nube Global:\n{mem_ctx}")
             if chat_history:

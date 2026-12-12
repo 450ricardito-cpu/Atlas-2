@@ -461,13 +461,86 @@ def _hash_pw(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
+def _backup_user_cloud(name: str, surname: str, email: str, pw_hash: str, phone: str = "", currency: str = "USD") -> None:
+    try:
+        from core.supabase_store import is_supabase_configured, sb_insert
+        if is_supabase_configured():
+            payload = {
+                "name": name.strip(),
+                "surname": surname.strip(),
+                "email": email.strip().lower(),
+                "password_hash": pw_hash,
+                "phone": phone.strip(),
+                "currency": currency,
+                "avatar": "🦊",
+                "theme": "crema",
+                "voice_auto": True,
+            }
+            sb_insert(
+                "atlas_memory",
+                {
+                    "user_email": email.strip().lower(),
+                    "category": "CuentaATLAS",
+                    "title": (name.strip() or email.strip().lower())[:140],
+                    "content": json.dumps(payload, ensure_ascii=False),
+                    "outcome": "Activa",
+                    "is_global": 0,
+                },
+            )
+    except Exception:
+        pass
+
+
+def _find_user_cloud(ident: str) -> dict | None:
+    try:
+        from core.supabase_store import is_supabase_configured, sb_select
+        if not is_supabase_configured() or not ident:
+            return None
+        rows = sb_select("atlas_memory", {"category": "eq.CuentaATLAS", "order": "id.desc", "limit": "500"}) or []
+        for r in rows:
+            try:
+                data = json.loads(r.get("content") or "{}")
+            except Exception:
+                continue
+            em = (data.get("email") or r.get("user_email") or "").strip().lower()
+            nm = (data.get("name") or r.get("title") or "").strip().lower()
+            if ident in (em, nm) and em:
+                # Rehidratar en SQLite local para futuras consultas rápidas
+                try:
+                    with sqlite3.connect(DB_PATH) as conn:
+                        conn.execute(
+                            "INSERT OR IGNORE INTO users (name, surname, email, password_hash, phone, currency, avatar, avatar_b64, theme, voice_auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (
+                                data.get("name", em.split("@")[0]),
+                                data.get("surname", ""),
+                                em,
+                                data.get("password_hash", ""),
+                                data.get("phone", ""),
+                                data.get("currency", "USD"),
+                                data.get("avatar", "🦊"),
+                                "",
+                                data.get("theme", "crema"),
+                                1 if data.get("voice_auto", True) else 0,
+                            ),
+                        )
+                except Exception:
+                    pass
+                return data
+    except Exception:
+        pass
+    return None
+
+
 def register_user(name: str, email: str, password: str, surname: str = "", phone: str = "", currency: str = "USD") -> tuple[bool, str]:
+    clean_email = email.strip().lower()
+    pw_hash = _hash_pw(password)
     try:
         with sqlite3.connect(DB_PATH) as conn:
             conn.execute(
                 "INSERT INTO users (name, surname, email, password_hash, phone, currency, avatar, avatar_b64, theme, voice_auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (name.strip(), surname.strip(), email.strip().lower(), _hash_pw(password), phone.strip(), currency, "🦊", "", "crema", 1),
+                (name.strip(), surname.strip(), clean_email, pw_hash, phone.strip(), currency, "🦊", "", "crema", 1),
             )
+        _backup_user_cloud(name, surname, clean_email, pw_hash, phone, currency)
         return True, "Cuenta creada correctamente."
     except sqlite3.IntegrityError:
         return False, "Ese correo ya está registrado. Inicia sesión en la otra pestaña."
@@ -512,27 +585,41 @@ def user_exists(email_or_name: str) -> bool:
             "SELECT 1 FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?",
             (ident, ident),
         ).fetchone()
-    return row is not None
+    if row is not None:
+        return True
+    return _find_user_cloud(ident) is not None
 
 
 def authenticate_user(email: str, password: str) -> dict | None:
     ident = email.strip().lower()
+    pw_h = _hash_pw(password)
     with sqlite3.connect(DB_PATH) as conn:
         row = conn.execute(
             "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE (LOWER(email) = ? OR LOWER(name) = ?) AND password_hash = ?",
-            (ident, ident, _hash_pw(password)),
+            (ident, ident, pw_h),
         ).fetchone()
-    if row:
-        return {
-            "name": row[0],
-            "email": row[1],
-            "avatar": row[2] or "🦊",
-            "avatar_b64": row[3] or "",
-            "created_at": row[4] or "",
-            "theme": row[5] if row[5] in ATLAS_THEMES else "crema",
-            "voice_auto": True if row[6] is None else bool(row[6]),
-        }
-    return None
+    if not row:
+        cloud_u = _find_user_cloud(ident)
+        if cloud_u and cloud_u.get("password_hash") == pw_h:
+            return {
+                "name": cloud_u.get("name", ident.split("@")[0]),
+                "email": cloud_u.get("email", ident),
+                "avatar": cloud_u.get("avatar", "🦊"),
+                "avatar_b64": "",
+                "created_at": "",
+                "theme": cloud_u.get("theme", "crema") if cloud_u.get("theme") in ATLAS_THEMES else "crema",
+                "voice_auto": bool(cloud_u.get("voice_auto", True)),
+            }
+        return None
+    return {
+        "name": row[0],
+        "email": row[1],
+        "avatar": row[2] or "🦊",
+        "avatar_b64": row[3] or "",
+        "created_at": row[4] or "",
+        "theme": row[5] if row[5] in ATLAS_THEMES else "crema",
+        "voice_auto": True if row[6] is None else bool(row[6]),
+    }
 
 
 def upsert_oauth_user(name: str, email: str) -> dict:
