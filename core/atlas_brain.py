@@ -11,6 +11,80 @@ import numpy as np
 import pandas as pd
 
 
+_SPOKEN_ASSET_NAMES = {
+    "BTC": "Bitcoin",
+    "ETH": "Ethereum",
+    "SOL": "Solana",
+    "BNB": "BNB",
+    "XRP": "Ripple XRP",
+    "DOGE": "Dogecoin",
+    "ADA": "Cardano",
+    "AVAX": "Avalanche",
+    "LINK": "Chainlink",
+    "SUI": "Sui",
+    "PEPE": "Pepe",
+    "TON": "Toncoin",
+    "TRX": "Tron",
+    "DOT": "Polkadot",
+    "NEAR": "Near Protocol",
+    "LTC": "Litecoin",
+    "BCH": "Bitcoin Cash",
+    "UNI": "Uniswap",
+    "APT": "Aptos",
+    "ARB": "Arbitrum",
+    "OP": "Optimism",
+    "SHIB": "Shiba Inu",
+    "MATIC": "Polygon",
+    "POL": "Polygon",
+    "FET": "Fetch AI",
+    "RENDER": "Render",
+    "INJ": "Injective",
+    "TAO": "Bittensor",
+    "WIF": "Dogwifhat",
+    "BONK": "Bonk",
+    "FLOKI": "Floki",
+    "ATOM": "Cosmos",
+    "FIL": "Filecoin",
+    "ETC": "Ethereum Classic",
+    "XLM": "Stellar",
+    "ALGO": "Algorand",
+    "AAVE": "Aave",
+    "MKR": "Maker",
+    "0G": "Cero G",
+    "EURUSD": "Euro Dólar",
+    "GBPUSD": "Libra Dólar",
+    "USDJPY": "Dólar Yen",
+    "AUDUSD": "Dólar Australiano",
+    "USDCAD": "Dólar Canadiense",
+    "USDCHF": "Dólar Franco Suizo",
+    "GC": "Oro",
+    "SI": "Plata",
+    "CL": "Petróleo",
+    "NG": "Gas Natural",
+    "NQ": "Nasdaq",
+    "ES": "S and P 500",
+    "YM": "Dow Jones",
+    "AAPL": "Apple",
+    "NVDA": "Nvidia",
+    "TSLA": "Tesla",
+    "MSFT": "Microsoft",
+    "AMZN": "Amazon",
+    "META": "Meta",
+    "GOOGL": "Google",
+    "SPY": "S and P 500",
+    "QQQ": "Nasdaq 100",
+}
+
+
+def _spoken_asset_name(ticker: str) -> str:
+    raw = ticker.split(":")[0].replace("/USDT", "").replace("/USD", "").replace("-USD", "").replace("=X", "").replace("=F", "").strip().upper()
+    if raw in _SPOKEN_ASSET_NAMES:
+        return _SPOKEN_ASSET_NAMES[raw]
+    if raw.startswith("0") and len(raw) <= 4:
+        return "Cero " + " ".join(raw[1:])
+    return raw
+
+
 def _fmt_p(val: float) -> str:
     if val >= 1000:
         return f"${val:,.2f}"
@@ -140,11 +214,12 @@ def institutional_trade_brain(
         else:
             bear_score += 8
 
-    asset_spoken = ticker.split(":")[0].replace("/USDT", "").replace("-USD", "").replace("=X", "").replace("=F", "")
+    asset_spoken = _spoken_asset_name(ticker)
     sl_dist = max(atr_val * 1.45, last_price * 0.004)
     tp_dist = sl_dist * 1.85  # Ratio R:R institucional >= 1:1.85
     atr_pct = (atr_val / max(1e-9, last_price)) * 100.0
     lev_rec = "3x–5x" if atr_pct >= 2.2 else ("5x–8x" if atr_pct >= 0.9 else "8x–12x")
+    lev_spoken = "de 3 a 5 equis" if atr_pct >= 2.2 else ("de 5 a 8 equis" if atr_pct >= 0.9 else "de 8 a 12 equis")
 
     # Caso 1: Entrada Directa Alcista Confirmada
     if rsi_now < 73 and bull_score >= 56 and bull_score >= bear_score + 10 and adx_val >= 16.5:
@@ -160,8 +235,9 @@ def institutional_trade_brain(
         sig_voice = f"entrada en compra directa en {asset_spoken} alrededor de las {next_window}"
         buy_pct = min(94, max(66, bull_score))
         human_msg = (
-            f"Confluencia alcista confirmada en {asset_spoken} ({bull_score} pts, ADX {adx_val:.0f}). "
-            f"Operación recomendada: LONG directo en {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+            f"{asset_spoken} tiene un precio actual de {_fmt_p(last_price)}. "
+            f"Confluencia alcista confirmada, te recomiendo compra directa con un apalancamiento {lev_spoken}, "
+            f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
         )
 
     # Caso 2: Entrada Directa Bajista Confirmada
@@ -178,8 +254,9 @@ def institutional_trade_brain(
         sig_voice = f"entrada en venta directa en {asset_spoken} alrededor de las {next_window}"
         buy_pct = max(6, min(34, 100 - bear_score))
         human_msg = (
-            f"Presión bajista confirmada en {asset_spoken} ({bear_score} pts, ADX {adx_val:.0f}). "
-            f"Operación recomendada: SHORT directo en {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+            f"{asset_spoken} tiene un precio actual de {_fmt_p(last_price)}. "
+            f"Presión bajista confirmada, te recomiendo venta directa con un apalancamiento {lev_spoken}, "
+            f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
         )
 
     # Caso 3: Setup Táctico de Alta Precisión (en sobrecompra/sobreventa/rango/mixto — SIEMPRE da operación ejecutable)
@@ -198,8 +275,9 @@ def institutional_trade_brain(
             sig_voice = f"orden límite en compra en {asset_spoken} esperando retroceso a {_fmt_p(entry_p)}"
             buy_pct = 62
             human_msg = (
-                f"{asset_spoken} está extendido al alza (RSI {rsi_now:.0f}). Para no entrar tarde, la operación óptima es "
-                f"LONG límite en retroceso hacia {_fmt_p(entry_p)}, con Stop en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+                f"{asset_spoken} tiene un precio actual de {_fmt_p(last_price)} y está extendido al alza. "
+                f"Te recomiendo esperar retroceso para compra cerca de {_fmt_p(entry_p)} con un apalancamiento {lev_spoken}, "
+                f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
             )
         elif rsi_now <= 27 or (in_discount and bb_pos <= 0.35):
             # Zona Discount / Soporte / Sobreventa -> LONG táctico en soporte
@@ -215,8 +293,9 @@ def institutional_trade_brain(
             sig_voice = f"compra táctica en soporte de {asset_spoken} cerca de {_fmt_p(entry_p)}"
             buy_pct = max(56, min(72, 55 + (bull_score - bear_score) // 2))
             human_msg = (
-                f"{asset_spoken} está en zona Discount/soporte (RSI {rsi_now:.0f}, rango bajo {_fmt_p(lo_20)}). "
-                f"Operación táctica: LONG cerca de {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y objetivo en {_fmt_p(tp_p)}."
+                f"{asset_spoken} tiene un precio actual de {_fmt_p(last_price)} en zona de soporte. "
+                f"Te recomiendo compra táctica cerca de {_fmt_p(entry_p)} con un apalancamiento {lev_spoken}, "
+                f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
             )
         elif (not in_discount and bb_pos >= 0.65) or bear_score > bull_score:
             # Zona Premium / Resistencia -> SHORT táctico en resistencia o ruptura
@@ -232,8 +311,9 @@ def institutional_trade_brain(
             sig_voice = f"venta táctica en resistencia de {asset_spoken} cerca de {_fmt_p(entry_p)}"
             buy_pct = min(44, max(28, 45 - (bear_score - bull_score) // 2))
             human_msg = (
-                f"{asset_spoken} cotiza en zona Premium/resistencia (RSI {rsi_now:.0f}, techo {_fmt_p(hi_20)}). "
-                f"Operación táctica: SHORT cerca de {_fmt_p(entry_p)} ({lev_rec}), Stop Loss en {_fmt_p(sl_p)} y objetivo en {_fmt_p(tp_p)}."
+                f"{asset_spoken} tiene un precio actual de {_fmt_p(last_price)} en zona de resistencia. "
+                f"Te recomiendo venta táctica cerca de {_fmt_p(entry_p)} con un apalancamiento {lev_spoken}, "
+                f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
             )
         elif abs(bull_score - bear_score) < 12 or adx_val < 16.0:
             # Mercado sin ventaja estadística clara -> NO forzar entrada ni inflar porcentaje
@@ -247,8 +327,9 @@ def institutional_trade_brain(
             sig_voice = f"esperar en {asset_spoken} porque no hay entrada clara todavía"
             buy_pct = 50
             human_msg = (
-                f"En {asset_spoken} el mercado está lateral o mixto (ADX {adx_val:.0f}, confluencia {raw_conf}%). "
-                f"No hay ventaja clara para entrar ahora; espera ruptura limpia sobre {_fmt_p(hi_20)} o soporte en {_fmt_p(lo_20)}."
+                f"{asset_spoken} tiene un precio actual de {_fmt_p(last_price)} y está en rango lateral. "
+                f"Te recomiendo esperar ruptura limpia o usar apalancamiento bajo de 2 a 3 equis, "
+                f"con Stop Loss de referencia en {_fmt_p(lo_20)} y Take Profit en {_fmt_p(hi_20)}."
             )
         else:
             # Ruptura táctica siguiendo el sesgo dominante con ventaja real (>=12 pts y ADX >=16)
@@ -265,8 +346,9 @@ def institutional_trade_brain(
                 sig_voice = f"compra táctica en {asset_spoken} desde {_fmt_p(entry_p)}"
                 buy_pct = max(58, min(74, bull_score))
                 human_msg = (
-                    f"En {asset_spoken} el sesgo dominante favorece compras ({bull_score} vs {bear_score} pts, ADX {adx_val:.0f}). "
-                    f"Setup táctico: LONG en {_fmt_p(entry_p)} ({lev_rec}), Stop en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+                    f"{asset_spoken} tiene un precio actual de {_fmt_p(last_price)} con sesgo alcista. "
+                    f"Te recomiendo compra táctica en {_fmt_p(entry_p)} con un apalancamiento {lev_spoken}, "
+                    f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
                 )
             else:
                 decision = "VENDER"
@@ -281,8 +363,9 @@ def institutional_trade_brain(
                 sig_voice = f"venta táctica en {asset_spoken} desde {_fmt_p(entry_p)}"
                 buy_pct = min(42, max(26, 100 - bear_score))
                 human_msg = (
-                    f"En {asset_spoken} el sesgo dominante favorece ventas ({bear_score} vs {bull_score} pts, ADX {adx_val:.0f}). "
-                    f"Setup táctico: SHORT en {_fmt_p(entry_p)} ({lev_rec}), Stop en {_fmt_p(sl_p)} y Take Profit en {_fmt_p(tp_p)}."
+                    f"{asset_spoken} tiene un precio actual de {_fmt_p(last_price)} con sesgo bajista. "
+                    f"Te recomiendo venta táctica en {_fmt_p(entry_p)} con un apalancamiento {lev_spoken}, "
+                    f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
                 )
 
     if is_welcome:
