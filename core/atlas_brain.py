@@ -138,15 +138,31 @@ def institutional_trade_brain(
     is_welcome: bool = False,
 ) -> dict:
     """Evalúa confluencia multi-factor y siempre genera la mejor operación ejecutable (Directa o Táctica)."""
-    close_s = df["Close"].astype(float)
-    last_price = float(close_s.iloc[-1])
-    adx_val = _compute_adx(df, length=14)
-    ema200_series = close_s.ewm(span=min(200, len(df)), adjust=False).mean()
-    ema200_now = float(ema200_series.iloc[-1])
+    def _sf(v, default: float) -> float:
+        try:
+            fv = float(v)
+            return fv if np.isfinite(fv) else default
+        except Exception:
+            return default
+
+    close_s = pd.to_numeric(df["Close"], errors="coerce").replace([np.inf, -np.inf], np.nan).ffill().bfill()
+    last_price = _sf(close_s.iloc[-1], 1.0)
+    rsi_now = _sf(rsi_now, 50.0)
+    ema20_now = _sf(ema20_now, last_price)
+    ema50_now = _sf(ema50_now, last_price)
+    macd_hist = _sf(macd_hist, 0.0)
+    atr_val = max(last_price * 0.001, _sf(atr_val, last_price * 0.005))
+    vol_ratio = max(0.0, _sf(vol_ratio, 1.0))
+
+    adx_val = _sf(_compute_adx(df, length=14), 20.0)
+    ema200_series = close_s.ewm(span=max(1, min(200, len(df))), adjust=False).mean()
+    ema200_now = _sf(ema200_series.iloc[-1], last_price)
 
     # Bandas de Bollinger (20, 2) y Equilibrium (50% del rango de 20 velas)
-    sma20 = float(close_s.tail(20).mean())
-    std20 = float(close_s.tail(20).std()) if len(close_s) >= 20 else atr_val
+    sma20 = _sf(close_s.tail(20).mean(), last_price)
+    std20 = _sf(close_s.tail(20).std(), atr_val) if len(close_s) >= 20 else atr_val
+    if std20 <= 0:
+        std20 = atr_val
     bb_upper = sma20 + 2.0 * std20
     bb_lower = sma20 - 2.0 * std20
     bb_pos = (last_price - bb_lower) / max(1e-9, bb_upper - bb_lower)
@@ -208,11 +224,26 @@ def institutional_trade_brain(
         bull_score += 12
     if bool(winner.get("last_exit", False)):
         bear_score += 12
+    # 5. Filtro de volumen real y divergencia / falsa ruptura (anti-trampa)
     if vol_ratio >= 1.12:
         if bull_score >= bear_score:
             bull_score += 8
         else:
             bear_score += 8
+    elif vol_ratio < 0.72 and (bos_bull or bos_bear):
+        # Penalizar rupturas sin volumen para evitar fakeouts
+        if bos_bull:
+            bull_score -= 10
+        if bos_bear:
+            bear_score -= 10
+
+    # Divergencia simple precio vs fuerza en últimas 12 velas
+    if len(close_s) >= 14:
+        p_12 = _sf(close_s.iloc[-12], last_price)
+        if last_price < p_12 * 0.992 and rsi_now > 38 and macd_hist > 0:
+            bull_score += 8  # Posible agotamiento bajista / divergencia alcista
+        elif last_price > p_12 * 1.008 and rsi_now < 62 and macd_hist < 0:
+            bear_score += 8  # Posible agotamiento alcista / divergencia bajista
 
     asset_spoken = _spoken_asset_name(ticker)
     sl_dist = max(atr_val * 1.45, last_price * 0.004)

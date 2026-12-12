@@ -3217,59 +3217,166 @@ if active_tab == "Nube":
     with col_vid:
         st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
         st.subheader("🎥 Pasar Video para que ATLAS estudie")
-        st.caption("Sube un video de trading (.mp4, .mov, .webm) o pega un enlace/tema para que Atlas extraiga reglas y las guarde en su memoria.")
+        st.caption("Sube cualquier video de trading de cualquier plataforma (TikTok, YouTube, TradingView, IQ Option, Quotex, Pocket Option, Binance, MT4/MT5) o pega un enlace/tema.")
 
         gemini_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
-        video_file = st.file_uploader("Sube un video para estudiar", type=["mp4", "mov", "webm", "mkv"])
-        yt_link = st.text_input("O pega un enlace de YouTube / notas de estudio", placeholder="https://youtu.be/...")
+        video_file = st.file_uploader(
+            "Sube cualquier video de trading (cualquier formato/plataforma)",
+            type=["mp4", "mov", "webm", "mkv", "avi", "m4v", "mpeg", "mpg", "3gp", "flv", "wmv", "ts", "ogv", "gif"],
+        )
+        yt_link = st.text_input("O pega un enlace de YouTube / TikTok / TradingView / notas", placeholder="https://...")
+
+        def _extract_video_keyframes(v_path: str, max_frames: int = 6):
+            frames_pil = []
+            try:
+                import cv2
+                cap = cv2.VideoCapture(v_path)
+                total_f = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+                if total_f > 0:
+                    idxs = np.linspace(0, max(0, total_f - 1), min(max_frames, total_f), dtype=int)
+                    for fi in idxs:
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, int(fi))
+                        ok, frame = cap.read()
+                        if ok and frame is not None:
+                            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                            pil_im = Image.fromarray(rgb)
+                            pil_im.thumbnail((1280, 1280))
+                            frames_pil.append(pil_im)
+                else:
+                    step, idx_f = 0, 0
+                    while len(frames_pil) < max_frames:
+                        ok, frame = cap.read()
+                        if not ok or frame is None:
+                            break
+                        if idx_f % 30 == 0:
+                            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                            pil_im = Image.fromarray(rgb)
+                            pil_im.thumbnail((1280, 1280))
+                            frames_pil.append(pil_im)
+                        idx_f += 1
+                cap.release()
+            except Exception:
+                pass
+            if not frames_pil:
+                try:
+                    import shutil, subprocess as _sp
+                    if shutil.which("ffmpeg"):
+                        with tempfile.TemporaryDirectory() as td:
+                            out_pat = os.path.join(td, "kf_%02d.jpg")
+                            _sp.run(
+                                ["ffmpeg", "-y", "-i", v_path, "-vf", "fps=1/3,scale=1280:-2", "-frames:v", str(max_frames), out_pat],
+                                capture_output=True, timeout=25,
+                            )
+                            for fn in sorted(os.listdir(td)):
+                                if fn.endswith(".jpg"):
+                                    frames_pil.append(Image.open(os.path.join(td, fn)).convert("RGB"))
+                except Exception:
+                    pass
+            return frames_pil
 
         if st.button("🧠 Estudiar y Guardar en Memoria", type="primary", use_container_width=True):
             if video_file is None and not yt_link.strip():
                 st.warning("Sube un video o pega un enlace o nota para que Atlas lo guarde.")
             elif not gemini_key:
-                src_label = video_file.name if video_file is not None else yt_link.strip()[:80]
-                summary_local = f"Material guardado en la Nube de ATLAS: {src_label}. Úsalo como referencia activa en tus análisis."
-                add_memory(user["email"], "Estudio Video", src_label, summary_local, outcome="pendiente")
-                st.success("Material guardado en tu Nube.")
-                st.markdown(summary_local)
+                tmp_path = None
+                try:
+                    if video_file is not None:
+                        suffix = Path(video_file.name).suffix or ".mp4"
+                        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                            tmp.write(video_file.read())
+                            tmp_path = tmp.name
+                        kfs = _extract_video_keyframes(tmp_path, max_frames=3)
+                        if kfs:
+                            vis_res = analyze_otc_image(image=kfs[-1], pair_hint="", user_email=user["email"], api_key="")
+                            summary_local = (
+                                f"Video analizado localmente ({video_file.name}, {len(kfs)} fotogramas clave):\n\n"
+                                + vis_res.get("markdown", "")
+                            )
+                        else:
+                            summary_local = f"Video guardado en la Nube de ATLAS: {video_file.name}."
+                        title_mem = f"Estudio de video: {video_file.name}"
+                    else:
+                        title_mem = yt_link.strip()[:80]
+                        summary_local = f"Material guardado en la Nube de ATLAS: {title_mem}. Úsalo como referencia activa en tus análisis."
+                    add_memory(user["email"], "Estudio Video", title_mem, summary_local, outcome="pendiente")
+                    st.success("Material estudiado y guardado en tu Nube.")
+                    st.markdown(summary_local)
+                finally:
+                    if tmp_path and os.path.exists(tmp_path):
+                        try:
+                            os.unlink(tmp_path)
+                        except Exception:
+                            pass
             else:
+                tmp_path = None
                 try:
                     from google import genai
+                    import time as _t
 
                     client = genai.Client(api_key=gemini_key)
                     study_prompt = (
-                        "Eres Atlas, una IA de trading que está estudiando este material para mejorar sus entradas. "
+                        "Eres Atlas, una IA de trading que está estudiando este material (puede venir de TikTok, YouTube, TradingView, IQ Option, Quotex, Pocket Option, Binance o MetaTrader). "
                         "Extrae en español de forma clara y accionable:\n"
-                        "1. Estrategia o patrón principal enseñado.\n"
-                        "2. Condiciones exactas de entrada (COMPRA / VENTA) y temporalidad.\n"
-                        "3. Reglas de gestión de riesgo o errores que evitar."
+                        "1. Estrategia, plataforma o patrón principal enseñado.\n"
+                        "2. Condiciones exactas de entrada (COMPRA / VENTA), en qué vela entrar y temporalidad.\n"
+                        "3. Reglas de gestión de riesgo, Stop Loss / Take Profit o errores que evitar."
                     )
-                    with st.spinner("ATLAS está viendo y estudiando el material..."):
+                    with st.spinner("ATLAS está procesando y estudiando el video..."):
                         if video_file is not None:
-                            suffix = Path(video_file.name).suffix or ".mp4"
+                            suffix = Path(video_file.name).suffix.lower() or ".mp4"
                             with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
                                 tmp.write(video_file.read())
                                 tmp_path = tmp.name
-                            uploaded_v = client.files.upload(file=tmp_path)
-                            resp = client.models.generate_content(
-                                model="gemini-2.5-flash",
-                                contents=[uploaded_v, study_prompt],
-                            )
                             title_mem = f"Estudio de video: {video_file.name}"
+                            resp_text = ""
+                            # 1) Intentar subida directa a Gemini Files (esperando estado ACTIVE)
+                            try:
+                                uploaded_v = client.files.upload(file=tmp_path)
+                                for _ in range(18):
+                                    st_name = getattr(getattr(uploaded_v, "state", None), "name", "ACTIVE")
+                                    if st_name == "ACTIVE":
+                                        break
+                                    if st_name == "FAILED":
+                                        raise RuntimeError("Video FAILED en procesamiento directo")
+                                    _t.sleep(1.5)
+                                    uploaded_v = client.files.get(name=uploaded_v.name)
+                                resp = client.models.generate_content(
+                                    model="gemini-2.5-flash",
+                                    contents=[uploaded_v, study_prompt],
+                                )
+                                resp_text = resp.text or ""
+                            except Exception:
+                                # 2) Respaldo universal: extraer fotogramas clave de cualquier códec/plataforma
+                                kfs = _extract_video_keyframes(tmp_path, max_frames=6)
+                                if kfs:
+                                    resp = client.models.generate_content(
+                                        model="gemini-2.5-flash",
+                                        contents=[study_prompt + "\nAnaliza esta secuencia de fotogramas extraídos del video de trading:"] + kfs,
+                                    )
+                                    resp_text = resp.text or ""
+                                else:
+                                    raise RuntimeError("No se pudieron leer fotogramas del video. Verifica que el archivo no esté dañado.")
                         else:
                             resp = client.models.generate_content(
                                 model="gemini-2.5-flash",
                                 contents=f"{study_prompt}\nMaterial / enlace: {yt_link}",
                             )
+                            resp_text = resp.text or ""
                             title_mem = f"Estudio: {yt_link[:45]}"
 
-                    add_memory(user["email"], "Estudio Video", title_mem, resp.text, outcome="Aprendido")
+                    add_memory(user["email"], "Estudio Video", title_mem, resp_text, outcome="Aprendido")
                     st.success("¡Estudiado y guardado en la memoria de ATLAS!")
-                    st.markdown(resp.text)
+                    st.markdown(resp_text)
                 except ImportError:
                     st.error("Ejecuta `pip install google-genai` en tu terminal.")
                 except Exception as exc:
                     st.error(f"Error al estudiar el material: {exc}")
+                finally:
+                    if tmp_path and os.path.exists(tmp_path):
+                        try:
+                            os.unlink(tmp_path)
+                        except Exception:
+                            pass
         st.markdown("</div>", unsafe_allow_html=True)
 
     with col_teach:

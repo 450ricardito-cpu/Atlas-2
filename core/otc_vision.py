@@ -461,9 +461,19 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
             "**Gatillo:** entrar en leve retroceso de apertura o al confirmar soporte en la vela previa. "
             "**Invalidación:** si una vela cierra con cuerpo sólido por debajo del último mínimo."
         )
+        candle_timing = (
+            "ENTRAR EN LA SIGUIENTE VELA (apenas cierre la vela actual, en el segundo 00 de la próxima vela)"
+            if (bull_pinbar or bull_sweep or bull_engulf)
+            else "ENTRAR EN LA SIGUIENTE VELA O VELA +2 (esperar leve retroceso de apertura)"
+        )
+        candle_spoken = (
+            "Entra en la siguiente vela apenas cierre la actual."
+            if (bull_pinbar or bull_sweep or bull_engulf)
+            else "Entra en la siguiente vela o en la segunda vela tras un leve retroceso."
+        )
         spoken_core = (
             f"En {pair_spoken} detecto una compra sólida con {conf} por ciento de confluencia. "
-            f"Veo {reasons_txt}. Recomiendo expiración de {exp_tf}."
+            f"Veo {reasons_txt}. {candle_spoken} Expiración de {exp_tf}."
         )
     elif put_score >= 75 and put_score >= call_score + 20 and has_pa_put:
         has_trade = True
@@ -477,9 +487,19 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
             "**Gatillo:** entrar tras leve testeo al alza sin superar el máximo de la vela previa. "
             "**Invalidación:** si una vela cierra con cuerpo fuerte encima de la resistencia."
         )
+        candle_timing = (
+            "ENTRAR EN LA SIGUIENTE VELA (apenas cierre la vela actual, en el segundo 00 de la próxima vela)"
+            if (bear_pinbar or bear_sweep or bear_engulf)
+            else "ENTRAR EN LA SIGUIENTE VELA O VELA +2 (esperar leve testeo de apertura)"
+        )
+        candle_spoken = (
+            "Entra en la siguiente vela apenas cierre la actual."
+            if (bear_pinbar or bear_sweep or bear_engulf)
+            else "Entra en la siguiente vela o en la segunda vela tras un leve testeo."
+        )
         spoken_core = (
             f"En {pair_spoken} detecto una venta sólida con {conf} por ciento de confluencia. "
-            f"Veo {reasons_txt}. Recomiendo expiración de {exp_tf}."
+            f"Veo {reasons_txt}. {candle_spoken} Expiración de {exp_tf}."
         )
     else:
         has_trade = False
@@ -496,8 +516,9 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
         entry_desc = (
             f"{reason_wait} No arriesgues capital por debajo del 75%: espera barrida de liquidez, envolvente o Pin Bar limpio en zona clave."
         )
+        candle_timing = "NO ENTRAR EN LA VELA ACTUAL — Esperar cierre de 1 a 2 velas con rechazo o envolvente clara"
         spoken_core = (
-            f"En {pair_spoken} la confluencia es de apenas {conf} por ciento, así que no hay entrada segura. {reason_wait}"
+            f"En {pair_spoken} la confluencia es de apenas {conf} por ciento, así que no entres en esta vela ni en la siguiente todavía. {reason_wait}"
         )
 
     macro_txt = "Alcista" if macro_slope > 0.04 else ("Bajista" if macro_slope < -0.04 else "Lateral / Rango")
@@ -521,6 +542,7 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
         f"- **🪙 Moneda / Activo:** `{pair_label}`\n"
         f"- **🧠 Perfil del Par:** {pair_profile}\n"
         f"- **🚦 Veredicto:** {verdict_line}\n"
+        f"- **🕯️ En qué vela entrar:** **{candle_timing}**\n"
         f"- **🎯 Plan / Entrada:** {entry_desc}\n"
         f"- **📊 Estructura:** Macro **{macro_txt}** | Micro **{micro_txt}** | Ubicación: **{zone_txt}**\n"
         f"- **🕯️ Acción del Precio:** {last_candle_txt} | Presión reciente: **{bull_pct:.0f}% verde / {bear_pct:.0f}% roja**"
@@ -569,9 +591,10 @@ def analyze_otc_image(
             "MONEDA: <nombre exacto del par o activo visible en la imagen, o 'No visible en la captura' si está totalmente recortado>\n"
             "CONFIANZA: <porcentaje entero de 0 a 96, ej. 84%>\n"
             "OPERACION: <escribe exactamente 'HAY OPERACIÓN: COMPRA (CALL)', 'HAY OPERACIÓN: VENTA (PUT)' o 'NO HAY OPERACIÓN (ESPERAR)'>\n"
+            "VELA_ENTRADA: <indica exactamente en cuál vela entrar: 'ENTRAR EN LA SIGUIENTE VELA (al cierre de la actual)', 'ENTRAR EN LA VELA +2 (tras confirmación)', 'ENTRAR EN LA VELA ACTUAL (solo si queda más de 30s)' o 'NO ENTRAR EN LA VELA ACTUAL — esperar 1 a 2 velas de confirmación'>\n"
             "ENTRADA: <temporalidad/expiración exacta 1m/2m/3m/5m, punto de gatillo exacto e invalidación>\n"
             "DETALLE: <análisis técnico único para esta moneda: tendencia, estructura, mechas de rechazo, liquidez y soporte/resistencia>\n"
-            "VOZ: <resumen hablado directo de 2 a 3 frases diciendo moneda, porcentaje de confianza, si hay operación o esperar y el motivo técnico>"
+            "VOZ: <resumen hablado directo de 2 a 3 frases diciendo moneda, porcentaje de confianza, si hay operación o esperar, EN QUÉ VELA ENTRAR (ej. en la siguiente vela) y el motivo técnico>"
         )
         resp = client.models.generate_content(
             model="gemini-2.5-flash",
@@ -594,9 +617,13 @@ def analyze_otc_image(
             op_out = f"NO HAY OPERACIÓN (ESPERAR — Confluencia {conf_val}% < 75%)"
         elif "NO HAY OPERACIÓN" in op_out.upper() or "ESPERAR" in op_out.upper():
             conf_val = max(18, min(46, conf_val if conf_val <= 46 else int(conf_val * 0.55)))
+        candle_out = _extract(
+            "VELA_ENTRADA",
+            "ENTRAR EN LA SIGUIENTE VELA (al cierre de la actual)" if "HAY OPERACIÓN" in op_out.upper() and "NO HAY OPERACIÓN" not in op_out.upper() else "NO ENTRAR AÚN — esperar nueva vela de confirmación",
+        )
         entry_out = _extract("ENTRADA", raw[:260])
         detail_out = _extract("DETALLE", raw)
-        spoken_out = _extract("VOZ", f"En {pair_out}: {op_out}. {entry_out[:180]}")
+        spoken_out = _extract("VOZ", f"En {pair_out}: {op_out}. {candle_out}. {entry_out[:160]}")
 
         op_up = op_out.upper()
         has_trade = "HAY OPERACIÓN" in op_up and "NO HAY OPERACIÓN" not in op_up
@@ -607,6 +634,7 @@ def analyze_otc_image(
             f"### 🔎 Escáner Visual OTC Detallado\n"
             f"- **🪙 Moneda / Activo:** `{pair_out}`\n"
             f"- **🚦 Veredicto:** {badge} **{op_out}** · Confianza **{conf_val}%**\n"
+            f"- **🕯️ En qué vela entrar:** **{candle_out}**\n"
             f"- **🎯 Posible Entrada:** {entry_out}\n"
             f"- **📊 Lectura Detallada:** {detail_out}"
         )
