@@ -671,6 +671,8 @@ def _clean_speech_text(raw: str) -> str:
     t = re.sub(r"-(\d+(?:\.\d+)?)\s*%", r"menos \1 por ciento", t)
     t = t.replace("%", " por ciento")
     # Ratios y términos técnicos a lenguaje hablado natural
+    t = re.sub(r"\b(\d+)\s*x\s*[–\-]\s*(\d+)\s*x\b", r"de \1 a \2 equis", t, flags=re.I)
+    t = re.sub(r"\b(\d+)\s*x\b", r"\1 equis", t, flags=re.I)
     t = re.sub(r"\b1\s*:\s*(\d+(?:\.\d+)?)\b", r"uno a \1", t)
     t = re.sub(r"\bR\s*:\s*R\b", "riesgo beneficio", t, flags=re.I)
     t = re.sub(r"\bEMA\s*200\b", "media de 200", t, flags=re.I)
