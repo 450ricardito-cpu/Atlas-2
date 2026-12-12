@@ -14,6 +14,8 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlencode
 
+import numpy as np
+import pandas as pd
 from core import indicators as ta
 import plotly.graph_objects as go
 import requests
