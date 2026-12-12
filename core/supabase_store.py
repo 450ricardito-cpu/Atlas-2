@@ -1,5 +1,5 @@
 """Conector ligero de Supabase (PostgREST) para persistencia permanente en la nube de ATLAS.
-Usa `requests` directamente para evitar conflictos de dependencias en Streamlit Cloud.
+Usa `requests.Session` con keep-alive para máxima velocidad y baja latencia en Streamlit Cloud.
 Si SUPABASE_URL y SUPABASE_KEY no están configurados, retorna vacío de forma segura para usar respaldo local.
 """
 
@@ -10,8 +10,14 @@ from typing import Any
 
 import requests
 
+_SB_SESSION = requests.Session()
+_SB_CFG_CACHE: tuple[str, str] | None = None
+
 
 def get_supabase_config() -> tuple[str, str]:
+    global _SB_CFG_CACHE
+    if _SB_CFG_CACHE is not None and _SB_CFG_CACHE[0] and _SB_CFG_CACHE[1]:
+        return _SB_CFG_CACHE
     url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
     key = os.environ.get("SUPABASE_KEY", "").strip()
     if not url or not key:
@@ -24,6 +30,8 @@ def get_supabase_config() -> tuple[str, str]:
                 key = str(st.secrets["SUPABASE_KEY"]).strip()
         except Exception:
             pass
+    if url and key:
+        _SB_CFG_CACHE = (url, key)
     return url, key
 
 
@@ -43,12 +51,12 @@ def _headers(key: str, prefer: str = "") -> dict[str, str]:
     return h
 
 
-def sb_select(table: str, params: dict[str, str] | None = None, timeout: int = 6) -> list[dict[str, Any]]:
+def sb_select(table: str, params: dict[str, str] | None = None, timeout: float = 2.5) -> list[dict[str, Any]]:
     url, key = get_supabase_config()
     if not url or not key:
         return []
     try:
-        resp = requests.get(
+        resp = _SB_SESSION.get(
             f"{url}/rest/v1/{table}",
             headers=_headers(key),
             params=params or {},
@@ -62,12 +70,12 @@ def sb_select(table: str, params: dict[str, str] | None = None, timeout: int = 6
     return []
 
 
-def sb_insert(table: str, payload: dict[str, Any] | list[dict[str, Any]], timeout: int = 6) -> bool:
+def sb_insert(table: str, payload: dict[str, Any] | list[dict[str, Any]], timeout: float = 2.5) -> bool:
     url, key = get_supabase_config()
     if not url or not key:
         return False
     try:
-        resp = requests.post(
+        resp = _SB_SESSION.post(
             f"{url}/rest/v1/{table}",
             headers=_headers(key, prefer="return=minimal"),
             json=payload,
@@ -78,12 +86,12 @@ def sb_insert(table: str, payload: dict[str, Any] | list[dict[str, Any]], timeou
         return False
 
 
-def sb_update(table: str, values: dict[str, Any], filters: dict[str, str], timeout: int = 6) -> bool:
+def sb_update(table: str, values: dict[str, Any], filters: dict[str, str], timeout: float = 2.5) -> bool:
     url, key = get_supabase_config()
     if not url or not key:
         return False
     try:
-        resp = requests.patch(
+        resp = _SB_SESSION.patch(
             f"{url}/rest/v1/{table}",
             headers=_headers(key, prefer="return=minimal"),
             params=filters,
@@ -95,12 +103,12 @@ def sb_update(table: str, values: dict[str, Any], filters: dict[str, str], timeo
         return False
 
 
-def sb_delete(table: str, filters: dict[str, str], timeout: int = 6) -> bool:
+def sb_delete(table: str, filters: dict[str, str], timeout: float = 2.5) -> bool:
     url, key = get_supabase_config()
     if not url or not key:
         return False
     try:
-        resp = requests.delete(
+        resp = _SB_SESSION.delete(
             f"{url}/rest/v1/{table}",
             headers=_headers(key, prefer="return=minimal"),
             params=filters,
