@@ -18,6 +18,9 @@ _FALLBACK_SPOT_PAIRS = [
 
 _FALLBACK_FUTURES_PAIRS = [f"{p}:USDT" for p in _FALLBACK_SPOT_PAIRS]
 
+_WORKING_EXCHANGE: dict[str, str | None] = {"spot": None, "futures": None}
+_WORKING_PAIRS_EXCHANGE: dict[str, str | None] = {"spot": None, "futures": None}
+
 
 def _resample_ohlcv(df: pd.DataFrame, rule: str) -> pd.DataFrame:
     return df.resample(rule).agg(
@@ -41,16 +44,19 @@ def load_market_data(ticker: str = "BTC-USD", period: str = "2y", interval: str 
 
     if "/" in ticker:
         is_futures = ":" in ticker
-        exchange_order = (
+        mode_key = "futures" if is_futures else "spot"
+        base_order = (
             ["binanceusdm", "kucoinfutures", "bybit", "okx"]
             if is_futures
             else ["binance", "kucoin", "bybit", "okx"]
         )
+        cached_ex = _WORKING_EXCHANGE.get(mode_key)
+        exchange_order = ([cached_ex] + [e for e in base_order if e != cached_ex]) if cached_ex else base_order
         base_sym = ticker.split(":")[0]
         for ex_id in exchange_order:
             try:
                 ex_class = getattr(ccxt, ex_id)
-                ex = ex_class({"enableRateLimit": True, "timeout": 4000})
+                ex = ex_class({"enableRateLimit": True, "timeout": 2000})
                 sym_try = ticker if (is_futures and ex_id in {"binanceusdm", "kucoinfutures", "bybit", "okx"}) else base_sym
                 ohlcv = ex.fetch_ohlcv(sym_try, timeframe=tf, limit=500)
                 if not ohlcv:
@@ -59,6 +65,7 @@ def load_market_data(ticker: str = "BTC-USD", period: str = "2y", interval: str 
                 df["Timestamp"] = pd.to_datetime(df["Timestamp"], unit="ms")
                 df = df.set_index("Timestamp").dropna()
                 if not df.empty:
+                    _WORKING_EXCHANGE[mode_key] = ex_id
                     return df
             except Exception:
                 continue
@@ -149,7 +156,10 @@ def load_resampled_intraday(ticker: str, tf_label: str) -> pd.DataFrame:
 
 def list_all_crypto_pairs(futures: bool = False) -> list[str]:
     """Obtiene pares en Binance/KuCoin/Bybit con timeout rápido y respaldo instantáneo."""
-    exchange_order = ["binanceusdm", "kucoinfutures", "bybit"] if futures else ["binance", "kucoin", "bybit"]
+    mode_key = "futures" if futures else "spot"
+    base_order = ["binanceusdm", "kucoinfutures", "bybit"] if futures else ["binance", "kucoin", "bybit"]
+    cached_ex = _WORKING_PAIRS_EXCHANGE.get(mode_key)
+    exchange_order = ([cached_ex] + [e for e in base_order if e != cached_ex]) if cached_ex else base_order
     priority = [
         "BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT", "XRP/USDT",
         "DOGE/USDT", "ADA/USDT", "AVAX/USDT", "LINK/USDT", "SUI/USDT",
@@ -157,13 +167,14 @@ def list_all_crypto_pairs(futures: bool = False) -> list[str]:
     ]
     for ex_id in exchange_order:
         try:
-            ex = getattr(ccxt, ex_id)({"enableRateLimit": True, "timeout": 2500})
+            ex = getattr(ccxt, ex_id)({"enableRateLimit": True, "timeout": 2000})
             markets = ex.load_markets()
             pairs = [
                 sym for sym, info in markets.items()
                 if info.get("active", True) and ("/USDT" in sym)
             ]
             if pairs:
+                _WORKING_PAIRS_EXCHANGE[mode_key] = ex_id
                 prio_set = []
                 for p in priority:
                     p_fut = f"{p}:USDT" if (futures and any(":USDT" in s for s in pairs)) else p

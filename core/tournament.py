@@ -84,7 +84,7 @@ def _score_result(metrics: dict, goal: str) -> float:
 
 
 def run_strategy_tournament(
-    df: pd.DataFrame, train_ratio: float = 0.70, goal: str = "balanced", n_trials: int = 25
+    df: pd.DataFrame, train_ratio: float = 0.70, goal: str = "balanced", n_trials: int = 8
 ) -> pd.DataFrame:
     split_idx = int(len(df) * train_ratio)
     df_train = df.iloc[:split_idx]

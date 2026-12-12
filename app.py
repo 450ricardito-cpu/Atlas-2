@@ -386,6 +386,7 @@ DB_PATH = Path(__file__).parent / "data" / "users.db"
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
+@st.cache_resource(show_spinner=False)
 def _init_db():
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
@@ -993,21 +994,11 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
     components.html(html_orb, height=312)
 
 
-def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb: bool = True):
-    """Genera audio natural y fluido en español y lo muestra con el orbe luminoso + subtítulos en vivo."""
-    if autoplay and not force:
-        if st.session_state.get("_audio_emitted_this_run", False):
-            return
-        st.session_state["_audio_emitted_this_run"] = True
-
-    display_text = _clean_display_text(text)
-    speech_text = _clean_speech_text(text)
-    if not speech_text:
-        return
-    el_key = st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY")
+@st.cache_data(ttl=3600, show_spinner=False)
+def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str) -> bytes:
+    """Sintetiza audio TTS y lo cachea 1 hora para carga instantánea en saludos y respuestas."""
     if el_key:
         try:
-            v_gender = st.session_state.get("voice_gender", "Mujer")
             active_el_voice = ELEVENLABS_VOICE_MALE if v_gender == "Hombre" else ELEVENLABS_VOICE_FEMALE
             url = f"https://api.elevenlabs.io/v1/text-to-speech/{active_el_voice}"
             headers = {
@@ -1025,10 +1016,9 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
                     "use_speaker_boost": True,
                 },
             }
-            resp = requests.post(url, json=payload, headers=headers, timeout=25)
-            if resp.status_code == 200:
-                _render_voice_wave(resp.content, spoken_text=display_text, autoplay=autoplay)
-                return
+            resp = requests.post(url, json=payload, headers=headers, timeout=8)
+            if resp.status_code == 200 and resp.content:
+                return resp.content
         except Exception:
             pass
 
@@ -1045,7 +1035,6 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
             return bytes(audio_chunks)
 
         def _run_edge_sync() -> bytes:
-            v_gender = st.session_state.get("voice_gender", "Mujer")
             voice_pool = (
                 ("es-VE-SebastianNeural", "es-CO-GonzaloNeural", "es-MX-JorgeNeural")
                 if v_gender == "Hombre"
@@ -1063,13 +1052,12 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
         try:
             asyncio.get_running_loop()
             with ThreadPoolExecutor(max_workers=1) as pool:
-                audio_bytes = pool.submit(_run_edge_sync).result(timeout=20)
+                audio_bytes = pool.submit(_run_edge_sync).result(timeout=8)
         except RuntimeError:
             audio_bytes = _run_edge_sync()
 
         if audio_bytes:
-            _render_voice_wave(audio_bytes, spoken_text=display_text, autoplay=autoplay)
-            return
+            return audio_bytes
     except Exception:
         pass
 
@@ -1080,9 +1068,27 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
         tts = gTTS(text=speech_text, lang="es", slow=False)
         tts.write_to_fp(buf)
         buf.seek(0)
-        _render_voice_wave(buf.read(), spoken_text=display_text, autoplay=autoplay)
+        return buf.read()
     except Exception:
-        pass
+        return b""
+
+
+def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb: bool = True):
+    """Genera audio natural y fluido en español (con caché instantáneo) y lo muestra con el orbe luminoso."""
+    if autoplay and not force:
+        if st.session_state.get("_audio_emitted_this_run", False):
+            return
+        st.session_state["_audio_emitted_this_run"] = True
+
+    display_text = _clean_display_text(text)
+    speech_text = _clean_speech_text(text)
+    if not speech_text:
+        return
+    el_key = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
+    v_gender = st.session_state.get("voice_gender", "Mujer")
+    audio_bytes = _cached_tts_audio(speech_text, v_gender, el_key)
+    if audio_bytes:
+        _render_voice_wave(audio_bytes, spoken_text=display_text, autoplay=autoplay, show_orb=show_orb)
 
 _init_db()
 st.session_state["_audio_emitted_this_run"] = False
@@ -1872,7 +1878,7 @@ if st.session_state["user"] is None:
                 )
             elif not st.session_state.get("_atlas_greeted", False):
                 st.session_state["_atlas_greeted"] = True
-                greet_audio_txt = "¡ATLAS aquí! Ya estoy lista para conversar contigo sobre mecánica, física, educación, libros del mundo o mercados en dólares. ¿En qué te ayudo?"
+                greet_audio_txt = "Bienvenido, soy ATLAS, ¿en qué te puedo ayudar?"
 
             # 2. Izquierda/Centro: ÚNICA esfera real con animación de voz (arriba de la barra) + Barra Antigravity
             #    Derecha: SOLO el texto que dice ATLAS ("ATLAS DICE")
@@ -1883,7 +1889,7 @@ if st.session_state["user"] is None:
                     speak_atlas(greet_audio_txt, autoplay=True, force=True, show_orb=True)
                 else:
                     # Esfera única en reposo idéntica (con mismo estilo Obsidian y clic para hablar/escuchar)
-                    replay_txt = st.session_state.get("_hero_last_spoken_txt") or "¡ATLAS aquí! Listo para conversar contigo."
+                    replay_txt = st.session_state.get("_hero_last_spoken_txt") or "Bienvenido, soy ATLAS, ¿en qué te puedo ayudar?"
                     components.html(
                         f"""
                         <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(circle at 50% 44%, rgba(30,41,59,0.42) 0%, #050608 65%, #020305 100%);border:1px solid rgba(255,255,255,0.09);border-radius:22px;padding:10px 16px 12px 16px;box-shadow:0 18px 48px rgba(0,0,0,0.72);font-family:Inter,-apple-system,sans-serif;">
@@ -2014,7 +2020,7 @@ if st.session_state["user"] is None:
             with hero_r:
                 last_assistant = next(
                     (m["content"] for m in reversed(st.session_state.get("public_chat_history", [])) if m["role"] == "assistant"),
-                    "¡ATLAS aquí! Pregúntame sobre trading institucional, física, matemáticas, programación o libros del mundo y te respondo al instante aquí mismo.",
+                    "Bienvenido, soy ATLAS, ¿en qué te puedo ayudar?",
                 )
                 st.markdown(
                     f"""
@@ -3022,7 +3028,7 @@ def cached_scan(ticker: str, period: str, interval: str, goal: str):
     return df, regime, ranking
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=90, show_spinner=False)
 def cached_otc_scan(ticker: str, tf_label: str):
     return load_resampled_intraday(ticker=ticker, tf_label=tf_label)
 
