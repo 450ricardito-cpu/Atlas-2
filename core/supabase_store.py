@@ -51,7 +51,7 @@ def _headers(key: str, prefer: str = "") -> dict[str, str]:
     return h
 
 
-def sb_select(table: str, params: dict[str, str] | None = None, timeout: float = 2.5) -> list[dict[str, Any]]:
+def sb_select(table: str, params: dict[str, str] | None = None, timeout: float = 6.0) -> list[dict[str, Any]]:
     url, key = get_supabase_config()
     if not url or not key:
         return []
@@ -70,7 +70,7 @@ def sb_select(table: str, params: dict[str, str] | None = None, timeout: float =
     return []
 
 
-def sb_insert(table: str, payload: dict[str, Any] | list[dict[str, Any]], timeout: float = 2.5) -> bool:
+def sb_insert(table: str, payload: dict[str, Any] | list[dict[str, Any]], timeout: float = 6.0) -> bool:
     url, key = get_supabase_config()
     if not url or not key:
         return False
@@ -86,7 +86,7 @@ def sb_insert(table: str, payload: dict[str, Any] | list[dict[str, Any]], timeou
         return False
 
 
-def sb_update(table: str, values: dict[str, Any], filters: dict[str, str], timeout: float = 2.5) -> bool:
+def sb_update(table: str, values: dict[str, Any], filters: dict[str, str], timeout: float = 6.0) -> bool:
     url, key = get_supabase_config()
     if not url or not key:
         return False
@@ -103,7 +103,7 @@ def sb_update(table: str, values: dict[str, Any], filters: dict[str, str], timeo
         return False
 
 
-def sb_delete(table: str, filters: dict[str, str], timeout: float = 2.5) -> bool:
+def sb_delete(table: str, filters: dict[str, str], timeout: float = 6.0) -> bool:
     url, key = get_supabase_config()
     if not url or not key:
         return False
