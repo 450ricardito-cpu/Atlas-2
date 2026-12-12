@@ -84,78 +84,85 @@ def _score_result(metrics: dict, goal: str) -> float:
 
 
 def run_strategy_tournament(
-    df: pd.DataFrame, train_ratio: float = 0.70, goal: str = "balanced", n_trials: int = 8
+    df: pd.DataFrame, train_ratio: float = 0.70, goal: str = "balanced", n_trials: int = 5
 ) -> pd.DataFrame:
+    from concurrent.futures import ThreadPoolExecutor
+
     split_idx = int(len(df) * train_ratio)
     df_train = df.iloc[:split_idx]
     df_test = df.iloc[split_idx:]
 
-    results = []
+    def _run_ema():
+        def obj_ema(trial):
+            fast = trial.suggest_int("fast", 5, 25)
+            slow = trial.suggest_int("slow", fast + 5, 65)
+            ent, ex = signals_ema_crossover(df_train, fast=fast, slow=slow)
+            return _score_result(_evaluate_portfolio(df_train["Close"], ent, ex), goal)
 
-    def obj_ema(trial):
-        fast = trial.suggest_int("fast", 5, 25)
-        slow = trial.suggest_int("slow", fast + 5, 65)
-        ent, ex = signals_ema_crossover(df_train, fast=fast, slow=slow)
-        return _score_result(_evaluate_portfolio(df_train["Close"], ent, ex), goal)
+        study_ema = optuna.create_study(direction="maximize")
+        study_ema.optimize(obj_ema, n_trials=n_trials)
+        p = study_ema.best_params
+        ent, ex = signals_ema_crossover(df, fast=p["fast"], slow=p["slow"])
+        m_test = _evaluate_portfolio(df_test["Close"], ent.iloc[split_idx:], ex.iloc[split_idx:])
+        return {"strategy": "EMA Crossover", "params": p, "score": _score_result(m_test, goal), **m_test}
 
-    study_ema = optuna.create_study(direction="maximize")
-    study_ema.optimize(obj_ema, n_trials=n_trials)
-    p = study_ema.best_params
-    ent, ex = signals_ema_crossover(df, fast=p["fast"], slow=p["slow"])
-    m_test = _evaluate_portfolio(df_test["Close"], ent.iloc[split_idx:], ex.iloc[split_idx:])
-    results.append({"strategy": "EMA Crossover", "params": p, "score": _score_result(m_test, goal), **m_test})
+    def _run_rsi():
+        def obj_rsi(trial):
+            length = trial.suggest_int("length", 7, 21)
+            low = trial.suggest_int("low", 20, 40)
+            high = trial.suggest_int("high", 60, 82)
+            ent, ex = signals_rsi_mean_reversion(df_train, length=length, low=low, high=high)
+            return _score_result(_evaluate_portfolio(df_train["Close"], ent, ex), goal)
 
-    def obj_rsi(trial):
-        length = trial.suggest_int("length", 7, 21)
-        low = trial.suggest_int("low", 20, 40)
-        high = trial.suggest_int("high", 60, 82)
-        ent, ex = signals_rsi_mean_reversion(df_train, length=length, low=low, high=high)
-        return _score_result(_evaluate_portfolio(df_train["Close"], ent, ex), goal)
+        study_rsi = optuna.create_study(direction="maximize")
+        study_rsi.optimize(obj_rsi, n_trials=n_trials)
+        p = study_rsi.best_params
+        ent, ex = signals_rsi_mean_reversion(df, length=p["length"], low=p["low"], high=p["high"])
+        m_test = _evaluate_portfolio(df_test["Close"], ent.iloc[split_idx:], ex.iloc[split_idx:])
+        return {"strategy": "RSI Mean Reversion", "params": p, "score": _score_result(m_test, goal), **m_test}
 
-    study_rsi = optuna.create_study(direction="maximize")
-    study_rsi.optimize(obj_rsi, n_trials=n_trials)
-    p = study_rsi.best_params
-    ent, ex = signals_rsi_mean_reversion(df, length=p["length"], low=p["low"], high=p["high"])
-    m_test = _evaluate_portfolio(df_test["Close"], ent.iloc[split_idx:], ex.iloc[split_idx:])
-    results.append({"strategy": "RSI Mean Reversion", "params": p, "score": _score_result(m_test, goal), **m_test})
+    def _run_bb():
+        def obj_bb(trial):
+            length = trial.suggest_int("length", 12, 30)
+            std = trial.suggest_float("std", 1.5, 2.8, step=0.1)
+            ent, ex = signals_bollinger_breakout(df_train, length=length, std=std)
+            return _score_result(_evaluate_portfolio(df_train["Close"], ent, ex), goal)
 
-    def obj_bb(trial):
-        length = trial.suggest_int("length", 12, 30)
-        std = trial.suggest_float("std", 1.5, 2.8, step=0.1)
-        ent, ex = signals_bollinger_breakout(df_train, length=length, std=std)
-        return _score_result(_evaluate_portfolio(df_train["Close"], ent, ex), goal)
+        study_bb = optuna.create_study(direction="maximize")
+        study_bb.optimize(obj_bb, n_trials=n_trials)
+        p = study_bb.best_params
+        ent, ex = signals_bollinger_breakout(df, length=p["length"], std=p["std"])
+        m_test = _evaluate_portfolio(df_test["Close"], ent.iloc[split_idx:], ex.iloc[split_idx:])
+        return {"strategy": "Bollinger Breakout", "params": p, "score": _score_result(m_test, goal), **m_test}
 
-    study_bb = optuna.create_study(direction="maximize")
-    study_bb.optimize(obj_bb, n_trials=n_trials)
-    p = study_bb.best_params
-    ent, ex = signals_bollinger_breakout(df, length=p["length"], std=p["std"])
-    m_test = _evaluate_portfolio(df_test["Close"], ent.iloc[split_idx:], ex.iloc[split_idx:])
-    results.append({"strategy": "Bollinger Breakout", "params": p, "score": _score_result(m_test, goal), **m_test})
+    def _run_macd():
+        def obj_macd(trial):
+            fast = trial.suggest_int("fast", 8, 16)
+            slow = trial.suggest_int("slow", fast + 6, 34)
+            sig = trial.suggest_int("signal", 5, 12)
+            ent, ex = signals_macd_momentum(df_train, fast=fast, slow=slow, signal=sig)
+            return _score_result(_evaluate_portfolio(df_train["Close"], ent, ex), goal)
 
-    def obj_macd(trial):
-        fast = trial.suggest_int("fast", 8, 16)
-        slow = trial.suggest_int("slow", fast + 6, 34)
-        sig = trial.suggest_int("signal", 5, 12)
-        ent, ex = signals_macd_momentum(df_train, fast=fast, slow=slow, signal=sig)
-        return _score_result(_evaluate_portfolio(df_train["Close"], ent, ex), goal)
+        study_macd = optuna.create_study(direction="maximize")
+        study_macd.optimize(obj_macd, n_trials=n_trials)
+        p = study_macd.best_params
+        ent, ex = signals_macd_momentum(df, fast=p["fast"], slow=p["slow"], signal=p["signal"])
+        m_test = _evaluate_portfolio(df_test["Close"], ent.iloc[split_idx:], ex.iloc[split_idx:])
+        return {"strategy": "MACD Momentum", "params": p, "score": _score_result(m_test, goal), **m_test}
 
-    study_macd = optuna.create_study(direction="maximize")
-    study_macd.optimize(obj_macd, n_trials=n_trials)
-    p = study_macd.best_params
-    ent, ex = signals_macd_momentum(df, fast=p["fast"], slow=p["slow"], signal=p["signal"])
-    m_test = _evaluate_portfolio(df_test["Close"], ent.iloc[split_idx:], ex.iloc[split_idx:])
-    results.append({"strategy": "MACD Momentum", "params": p, "score": _score_result(m_test, goal), **m_test})
-
-    ent_ml, ex_ml = signals_xgboost_ml(df, split_idx=split_idx, prob_threshold=0.54)
-    m_test_ml = _evaluate_portfolio(df_test["Close"], ent_ml.iloc[split_idx:], ex_ml.iloc[split_idx:])
-    results.append(
-        {
+    def _run_xgb():
+        ent_ml, ex_ml = signals_xgboost_ml(df, split_idx=split_idx, prob_threshold=0.54)
+        m_test_ml = _evaluate_portfolio(df_test["Close"], ent_ml.iloc[split_idx:], ex_ml.iloc[split_idx:])
+        return {
             "strategy": "XGBoost ML",
             "params": {"prob_threshold": 0.54},
             "score": _score_result(m_test_ml, goal),
             **m_test_ml,
         }
-    )
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futs = [pool.submit(fn) for fn in (_run_ema, _run_rsi, _run_bb, _run_macd, _run_xgb)]
+        results = [f.result() for f in futs]
 
     ranking = pd.DataFrame(results).sort_values(by="score", ascending=False).reset_index(drop=True)
     return ranking

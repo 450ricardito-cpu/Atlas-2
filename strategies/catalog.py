@@ -100,7 +100,8 @@ def signals_xgboost_ml(
         return empty, empty
 
     model = XGBClassifier(
-        n_estimators=160,
+        n_estimators=60,
+        tree_method="hist",
         max_depth=3,
         learning_rate=0.04,
         subsample=0.82,

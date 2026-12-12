@@ -13,7 +13,7 @@ def detect_market_regime(df: pd.DataFrame, n_states: int = 3) -> dict:
     features = features.dropna()
 
     X = features[["ret", "vol"]].values
-    model = GaussianMixture(n_components=n_states, covariance_type="full", max_iter=300, random_state=42)
+    model = GaussianMixture(n_components=n_states, covariance_type="full", max_iter=80, random_state=42)
     model.fit(X)
     states = model.predict(X)
 

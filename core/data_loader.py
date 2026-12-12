@@ -46,9 +46,9 @@ def load_market_data(ticker: str = "BTC-USD", period: str = "2y", interval: str 
         is_futures = ":" in ticker
         mode_key = "futures" if is_futures else "spot"
         base_order = (
-            ["binanceusdm", "kucoinfutures", "bybit", "okx"]
+            ["kucoinfutures", "okx", "bybit", "binanceusdm"]
             if is_futures
-            else ["binance", "kucoin", "bybit", "okx"]
+            else ["kucoin", "okx", "bybit", "binance"]
         )
         cached_ex = _WORKING_EXCHANGE.get(mode_key)
         exchange_order = ([cached_ex] + [e for e in base_order if e != cached_ex]) if cached_ex else base_order
@@ -56,9 +56,9 @@ def load_market_data(ticker: str = "BTC-USD", period: str = "2y", interval: str 
         for ex_id in exchange_order:
             try:
                 ex_class = getattr(ccxt, ex_id)
-                ex = ex_class({"enableRateLimit": True, "timeout": 2000})
+                ex = ex_class({"enableRateLimit": True, "timeout": 1500})
                 sym_try = ticker if (is_futures and ex_id in {"binanceusdm", "kucoinfutures", "bybit", "okx"}) else base_sym
-                ohlcv = ex.fetch_ohlcv(sym_try, timeframe=tf, limit=500)
+                ohlcv = ex.fetch_ohlcv(sym_try, timeframe=tf, limit=300)
                 if not ohlcv:
                     continue
                 df = pd.DataFrame(ohlcv, columns=["Timestamp", "Open", "High", "Low", "Close", "Volume"])
@@ -157,7 +157,7 @@ def load_resampled_intraday(ticker: str, tf_label: str) -> pd.DataFrame:
 def list_all_crypto_pairs(futures: bool = False) -> list[str]:
     """Obtiene pares en Binance/KuCoin/Bybit con timeout rápido y respaldo instantáneo."""
     mode_key = "futures" if futures else "spot"
-    base_order = ["binanceusdm", "kucoinfutures", "bybit"] if futures else ["binance", "kucoin", "bybit"]
+    base_order = ["kucoinfutures", "bybit", "binanceusdm"] if futures else ["kucoin", "bybit", "binance"]
     cached_ex = _WORKING_PAIRS_EXCHANGE.get(mode_key)
     exchange_order = ([cached_ex] + [e for e in base_order if e != cached_ex]) if cached_ex else base_order
     priority = [
@@ -167,7 +167,7 @@ def list_all_crypto_pairs(futures: bool = False) -> list[str]:
     ]
     for ex_id in exchange_order:
         try:
-            ex = getattr(ccxt, ex_id)({"enableRateLimit": True, "timeout": 2000})
+            ex = getattr(ccxt, ex_id)({"enableRateLimit": True, "timeout": 1500})
             markets = ex.load_markets()
             pairs = [
                 sym for sym, info in markets.items()

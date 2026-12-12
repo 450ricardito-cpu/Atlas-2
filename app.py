@@ -3015,7 +3015,7 @@ if st.session_state["active_view"] == "settings":
 
 
 # --- FUNCIONES DE DATOS Y GRÁFICOS ---
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=7200, show_spinner=False)
 def cached_global_pairs(futures: bool) -> list[str]:
     return list_all_crypto_pairs(futures=futures)
 
@@ -4070,7 +4070,7 @@ else:
                 except Exception:
                     return None
             with st.spinner("Escaneando mercados en paralelo..."):
-                with _TPE(max_workers=4) as _pool:
+                with _TPE(max_workers=8) as _pool:
                     _res = [r for r in _pool.map(_scan_one, _radar_list) if r is not None]
             if _res:
                 _rdf = pd.DataFrame(_res).sort_values(by="Confluencia", ascending=False)
