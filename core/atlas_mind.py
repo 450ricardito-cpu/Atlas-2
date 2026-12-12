@@ -669,30 +669,6 @@ def search_world_books(query: str, max_per_source: int = 4) -> list[dict[str, st
 
 
 
-def search_wikipedia_es(query: str) -> dict[str, str]:
-    """Consulta rápida en Wikipedia ES (REST + búsqueda) para definiciones claras en español."""
-    clean = (query or "").strip()
-    if not clean:
-        return {}
-    try:
-        search_url = f"https://es.wikipedia.org/w/api.php?action=opensearch&search={quote_plus(clean)}&limit=2&namespace=0&format=json"
-        raw = _http_get(search_url, timeout=4)
-        if raw:
-            data = json.loads(raw)
-            if isinstance(data, list) and len(data) >= 4 and data[1]:
-                title = str(data[1][0])
-                url = str(data[3][0]) if data[3] else ""
-                sum_url = f"https://es.wikipedia.org/api/rest_v1/page/summary/{quote_plus(title.replace(' ', '_'))}"
-                s_raw = _http_get(sum_url, timeout=4)
-                if s_raw:
-                    s_data = json.loads(s_raw)
-                    extract = (s_data.get("extract") or "").strip()
-                    if extract and len(extract) > 40:
-                        return {"title": title, "text": extract, "url": url or s_data.get("content_urls", {}).get("desktop", {}).get("page", "")}
-    except Exception:
-        pass
-    return {}
-
 def search_duckduckgo_instant(query: str) -> dict[str, str]:
     q = urllib.parse.quote_plus(query)
     url = f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1&skip_disambig=1"
@@ -1177,12 +1153,61 @@ def _clean_summary_sentences(text: str, max_sentences: int = 4, max_chars: int =
     return " ".join(picked) if picked else flat[:max_chars]
 
 
+
+def ask_perplexity_sonar(
+    system_instruction: str,
+    user_content: str,
+    perplexity_key: str,
+    ai_mode: str = "ATLAS 4 Neon",
+) -> tuple[str, list[str]]:
+    """Consulta Perplexity Sonar / Sonar Pro en tiempo real con citas verificadas."""
+    key = (perplexity_key or os.environ.get("PERPLEXITY_API_KEY", "")).strip()
+    if not key:
+        return "", []
+    model_name = "sonar-pro" if ("Carbon" in ai_mode or "Max" in ai_mode or "Hydrogen" in ai_mode) else "sonar"
+    try:
+        resp = requests.post(
+            "https://api.perplexity.ai/chat/completions",
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model_name,
+                "messages": [
+                    {"role": "system", "content": system_instruction},
+                    {"role": "user", "content": user_content},
+                ],
+                "temperature": 0.4,
+            },
+            timeout=18,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            text = (
+                data.get("choices", [{}])[0]
+                .get("message", {})
+                .get("content", "")
+                .strip()
+            )
+            cites = []
+            for u in (data.get("citations") or [])[:6]:
+                if isinstance(u, str) and u.startswith("http"):
+                    dom = u.split("/")[2].replace("www.", "")
+                    cites.append(f"[{dom}]({u})")
+            return text, cites
+    except Exception:
+        pass
+    return "", []
+
+
 def ask_atlas_mind(
     question: str,
     user_name: str = "amigo",
     uploaded_file: Any = None,
     use_web_knowledge: bool = True,
     gemini_key: str = "",
+    perplexity_key: str = "",
     chat_history: list[dict[str, str]] | None = None,
     user_email: str = "",
     market_context: str = "",
@@ -1260,7 +1285,6 @@ def ask_atlas_mind(
     web_hits: list[dict[str, str]] = []
     book_hits: list[dict[str, str]] = []
     ddg_hit: dict[str, str] = {}
-    wiki_hit: dict[str, str] = {}
 
     if use_web_knowledge and q and not is_greeting_only:
         clean_q = re.sub(
@@ -1277,19 +1301,15 @@ def ask_atlas_mind(
             f_books = pool.submit(search_world_books, search_term, 4)
             f_web_list = [pool.submit(search_web_sources, pq, 5, wants_news) for pq in pro_queries[:2]]
             f_ddg = pool.submit(search_duckduckgo_instant, search_term)
-            f_wiki = pool.submit(search_wikipedia_es, search_term)
             book_hits = f_books.result()
             for fw in f_web_list:
                 web_hits.extend(fw.result())
             ddg_hit = f_ddg.result()
-            wiki_hit = f_wiki.result()
 
         for bk in book_hits[:5]:
             sources.append(f"[{bk['title'][:65]}]({bk['url']})")
         for wh in web_hits[:5]:
             sources.append(f"[{wh['title'][:65]}]({wh['url']})")
-        if wiki_hit.get("url"):
-            sources.append(f"[{wiki_hit.get('title') or 'Enciclopedia'}]({wiki_hit['url']})")
         if ddg_hit.get("url"):
             sources.append(f"[{ddg_hit.get('heading') or 'Referencia'}]({ddg_hit['url']})")
 
@@ -1302,7 +1322,37 @@ def ask_atlas_mind(
     mem_ctx = get_memory_context_text(user_email or "public@atlas", max_items=22)
     video_kb_ctx = get_video_knowledge_summary(user_email or "public@atlas", max_items=8)
 
-    # 4. Motor neural principal (Gemini 2.5 Flash con baja temperatura y protocolo anti-alucinación)
+    pplx_key_eff = (perplexity_key or os.environ.get("PERPLEXITY_API_KEY", "")).strip()
+    if pplx_key_eff and not (file_info and file_info.get("type") == "image"):
+        _pplx_sys = (
+            f"Eres ATLAS ({ai_mode}), una inteligencia artificial brillante, fluida y con dominio profundo en TODAS las disciplinas "
+            f"(física cuántica, cosmología, filosofía, IA, biología, historia, matemáticas, economía y trading institucional), conversando en español con {user_name}. "
+            "Explica conceptos complejos con analogías claras y tono natural, sin sonar robótica. Nunca inventes precios ni cifras; usa los datos en vivo y fuentes verificadas."
+        )
+        _pplx_ctx: list[str] = []
+        if live_market_text:
+            _pplx_ctx.append(f"DATOS DE MERCADO EN VIVO:\n{live_market_text}")
+        if econ_trading_kb:
+            _pplx_ctx.append(f"MARCO TÉCNICO Y ECONÓMICO:\n{econ_trading_kb}")
+        if universal_kb:
+            _pplx_ctx.append(f"CONOCIMIENTO BASE:\n{universal_kb}")
+        if video_kb_ctx:
+            _pplx_ctx.append(f"ESTRATEGIAS DE VIDEOS DEL USUARIO:\n{video_kb_ctx}")
+        if mem_ctx and "Sin recuerdos" not in mem_ctx:
+            _pplx_ctx.append(f"MEMORIA DEL USUARIO:\n{mem_ctx}")
+        if chat_history:
+            _pplx_ctx.append("HISTORIAL RECIENTE:\n" + "\n".join(f"{m['role']}: {m['content'][:500]}" for m in chat_history[-8:]))
+        if file_info and file_info.get("type") == "document":
+            _pplx_ctx.append(f"ARCHIVO ADJUNTO:\n{file_info['content'][:3500]}")
+        _pplx_ctx.append(f"CONSULTA DE {user_name}: {q}")
+        _pplx_ans, _pplx_cites = ask_perplexity_sonar(_pplx_sys, "\n\n".join(_pplx_ctx), pplx_key_eff, ai_mode=ai_mode)
+        if _pplx_ans:
+            for _c in _pplx_cites:
+                if _c not in sources:
+                    sources.append(_c)
+            return _pplx_ans, sources
+
+    # 4. Motor neural principal (Gemini 2.5 Pro/Flash con protocolo anti-alucinación)
     if gemini_key:
         try:
             from google import genai
@@ -1351,8 +1401,6 @@ def ask_atlas_mind(
                 ctx_parts.append(f"DOCUMENTOS RECUPERADOS POR RAG (Índice de Calidad + Búsqueda Pro):\n{rag_txt}")
             elif book_hits:
                 ctx_parts.append("Libros del Mundo:\n" + "\n\n".join(f"### {b['title']}\n{b['content'][:1600]}" for b in book_hits))
-            if wiki_hit and wiki_hit.get("text"):
-                ctx_parts.append(f"Resumen enciclopédico ({wiki_hit.get('title', '')}): {wiki_hit['text']}")
             if ddg_hit and ddg_hit.get("text"):
                 ctx_parts.append(f"Resumen directo: {ddg_hit['text']}")
             if file_info and file_info.get("type") == "document":
@@ -1422,11 +1470,7 @@ def ask_atlas_mind(
 
     # Síntesis fluida en modo autónomo (priorizando conocimiento estructurado + Wikipedia ES + libros + RAG limpio)
     def_parts: list[str] = []
-    if wiki_hit and wiki_hit.get("text"):
-        clean_w = _clean_fluid_snippet(_clean_summary_sentences(wiki_hit["text"], max_sentences=3, max_chars=560))
-        if clean_w and clean_w[:40].lower() not in " ".join(sections).lower():
-            def_parts.append(clean_w)
-    elif book_hits:
+    if book_hits:
         intro_book = _clean_fluid_snippet(_clean_summary_sentences(book_hits[0]["content"], max_sentences=3, max_chars=600))
         if intro_book:
             def_parts.append(intro_book)

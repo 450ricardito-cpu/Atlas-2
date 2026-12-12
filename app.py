@@ -2005,6 +2005,7 @@ if st.session_state["user"] is None:
                         uploaded_file=hero_file_pending,
                         use_web_knowledge=st.session_state.get("web_knowledge", True),
                         gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
+                        perplexity_key=st.session_state.get("perplexity_key") or _get_secret("PERPLEXITY_API_KEY"),
                         chat_history=st.session_state["public_chat_history"],
                         ai_mode=st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon"),
                     )
@@ -2424,6 +2425,7 @@ if st.session_state["user"] is None:
                         uploaded_file=pub_file,
                         use_web_knowledge=st.session_state.get("web_knowledge", True),
                         gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
+                        perplexity_key=st.session_state.get("perplexity_key") or _get_secret("PERPLEXITY_API_KEY"),
                         chat_history=st.session_state["public_chat_history"],
                     )
                 full_ans = ans_txt + ("\n\n**Fuentes consultadas:** " + " · ".join(ans_srcs) if ans_srcs else "")
@@ -3175,6 +3177,11 @@ if st.session_state["active_view"] == "settings":
         st.session_state["gemini_key"] = st.text_input(
             "Gemini (IA multimodal)",
             value=st.session_state.get("gemini_key", _get_secret("GEMINI_API_KEY")),
+            type="password",
+        )
+        st.session_state["perplexity_key"] = st.text_input(
+            "Perplexity Sonar (investigación en vivo)",
+            value=st.session_state.get("perplexity_key", _get_secret("PERPLEXITY_API_KEY")),
             type="password",
         )
 
