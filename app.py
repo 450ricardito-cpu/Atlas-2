@@ -381,60 +381,81 @@ def _get_secret(key: str, default: str = "") -> str:
     except Exception:
         return default
 
-# --- BASE DE DATOS DE USUARIOS (SQLite) ---
-DB_PATH = Path(__file__).parent / "data" / "users.db"
-DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+# --- BASE DE DATOS DE USUARIOS (SQLite con fallback seguro) ---
+def _resolve_db_path() -> Path:
+    primary = Path(__file__).parent / "data" / "users.db"
+    try:
+        primary.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(primary, timeout=5) as c:
+            c.execute("CREATE TABLE IF NOT EXISTS _ping (x INTEGER)")
+        return primary
+    except Exception:
+        fallback = Path(tempfile.gettempdir()) / "atlas_users.db"
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        return fallback
 
 
-@st.cache_resource(show_spinner=False)
+DB_PATH = _resolve_db_path()
+
+
+def _ensure_users_schema(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            avatar TEXT DEFAULT '🦊',
+            avatar_b64 TEXT DEFAULT '',
+            theme TEXT DEFAULT 'crema',
+            voice_auto INTEGER DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS password_resets (
+            email TEXT PRIMARY KEY,
+            code TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS active_sessions (
+            session_id TEXT PRIMARY KEY,
+            last_seen TEXT NOT NULL
+        )
+        """
+    )
+    for ddl in [
+        "ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT '🦊'",
+        "ALTER TABLE users ADD COLUMN avatar_b64 TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN theme TEXT DEFAULT 'crema'",
+        "ALTER TABLE users ADD COLUMN voice_auto INTEGER DEFAULT 1",
+        "ALTER TABLE users ADD COLUMN surname TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN currency TEXT DEFAULT 'USD'",
+    ]:
+        try:
+            conn.execute(ddl)
+        except sqlite3.OperationalError:
+            pass
+
+
 def _init_db():
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                avatar TEXT DEFAULT '🦊',
-                avatar_b64 TEXT DEFAULT '',
-                theme TEXT DEFAULT 'crema',
-                voice_auto INTEGER DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS password_resets (
-                email TEXT PRIMARY KEY,
-                code TEXT NOT NULL,
-                expires_at TEXT NOT NULL
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS active_sessions (
-                session_id TEXT PRIMARY KEY,
-                last_seen TEXT NOT NULL
-            )
-            """
-        )
-        for ddl in [
-            "ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT '🦊'",
-            "ALTER TABLE users ADD COLUMN avatar_b64 TEXT DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN theme TEXT DEFAULT 'crema'",
-            "ALTER TABLE users ADD COLUMN voice_auto INTEGER DEFAULT 1",
-            "ALTER TABLE users ADD COLUMN surname TEXT DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN currency TEXT DEFAULT 'USD'",
-        ]:
-            try:
-                conn.execute(ddl)
-            except sqlite3.OperationalError:
-                pass
-    init_memory_db()
+    try:
+        with sqlite3.connect(DB_PATH, timeout=5) as conn:
+            _ensure_users_schema(conn)
+    except Exception:
+        pass
+    try:
+        init_memory_db()
+    except Exception:
+        pass
 
 
 def touch_and_count_online(session_id: str) -> tuple[int, int]:
@@ -535,7 +556,8 @@ def register_user(name: str, email: str, password: str, surname: str = "", phone
     clean_email = email.strip().lower()
     pw_hash = _hash_pw(password)
     try:
-        with sqlite3.connect(DB_PATH) as conn:
+        with sqlite3.connect(DB_PATH, timeout=5) as conn:
+            _ensure_users_schema(conn)
             conn.execute(
                 "INSERT INTO users (name, surname, email, password_hash, phone, currency, avatar, avatar_b64, theme, voice_auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (name.strip(), surname.strip(), clean_email, pw_hash, phone.strip(), currency, "🦊", "", "crema", 1),
@@ -544,6 +566,9 @@ def register_user(name: str, email: str, password: str, surname: str = "", phone
         return True, "Cuenta creada correctamente."
     except sqlite3.IntegrityError:
         return False, "Ese correo ya está registrado. Inicia sesión en la otra pestaña."
+    except Exception as exc:
+        _backup_user_cloud(name, surname, clean_email, pw_hash, phone, currency)
+        return True, f"Cuenta creada en la nube ({exc.__class__.__name__})."
 
 
 SAVED_LOGIN_PATH = Path(__file__).parent / "data" / "saved_login.json"
@@ -580,24 +605,33 @@ def user_exists(email_or_name: str) -> bool:
     ident = email_or_name.strip().lower()
     if not ident:
         return False
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            "SELECT 1 FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?",
-            (ident, ident),
-        ).fetchone()
-    if row is not None:
-        return True
+    try:
+        with sqlite3.connect(DB_PATH, timeout=5) as conn:
+            _ensure_users_schema(conn)
+            row = conn.execute(
+                "SELECT 1 FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?",
+                (ident, ident),
+            ).fetchone()
+        if row is not None:
+            return True
+    except Exception:
+        pass
     return _find_user_cloud(ident) is not None
 
 
 def authenticate_user(email: str, password: str) -> dict | None:
     ident = email.strip().lower()
     pw_h = _hash_pw(password)
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE (LOWER(email) = ? OR LOWER(name) = ?) AND password_hash = ?",
-            (ident, ident, pw_h),
-        ).fetchone()
+    row = None
+    try:
+        with sqlite3.connect(DB_PATH, timeout=5) as conn:
+            _ensure_users_schema(conn)
+            row = conn.execute(
+                "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE (LOWER(email) = ? OR LOWER(name) = ?) AND password_hash = ?",
+                (ident, ident, pw_h),
+            ).fetchone()
+    except Exception:
+        row = None
     if not row:
         cloud_u = _find_user_cloud(ident)
         if cloud_u and cloud_u.get("password_hash") == pw_h:
