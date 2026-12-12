@@ -312,6 +312,8 @@ def _priority_knowledge_items(user_email: str, max_items: int = 24) -> list[dict
             continue
         seen_keys.add(key)
         cat = it.get("category", "")
+        if cat == "CuentaATLAS":
+            continue
         out = it.get("outcome", "")
         if cat in priority_cats:
             rules_and_videos.append(it)
@@ -361,3 +363,22 @@ def extract_trading_rules_flags(user_email: str, ticker: str = "") -> dict:
     if flags["require_wick_or_sr"]:
         flags["applied_labels"].append("Soporte/Resistencia y Mechas")
     return flags
+
+
+def get_video_knowledge_summary(user_email: str, max_items: int = 10) -> str:
+    """Devuelve específicamente las estrategias, reglas y patrones aprendidos de los videos enviados por el usuario."""
+    personal = get_memories(user_email, limit=80) if user_email else []
+    global_items = get_global_memories(limit=80)
+    seen = set()
+    vids = []
+    for it in personal + global_items:
+        if it.get("category") != "Estudio Video":
+            continue
+        key = (it.get("title", ""), (it.get("content", "") or "")[:80])
+        if key in seen:
+            continue
+        seen.add(key)
+        vids.append(f"- [{it.get('title', 'Video')}] {(it.get('content') or '')[:450]}")
+        if len(vids) >= max_items:
+            break
+    return "\n".join(vids)
