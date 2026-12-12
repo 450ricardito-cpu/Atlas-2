@@ -422,130 +422,153 @@ def _match_economics_trading_knowledge(query_low: str) -> str:
 
 
 def _match_universal_knowledge(query_low: str) -> str:
-    """Base de conocimiento multidisciplinaria (mecánica, física, educación, matemáticas, ciencia y tecnología)."""
+    """Base de conocimiento multidisciplinaria fluida, profunda y con analogías claras."""
     blocks: list[str] = []
+
+    # Física Cuántica (Qubits, Transmon, Pares de Cooper, Decoherencia, Entrelazamiento)
+    if any(k in query_low for k in [
+        "qubit", "transmon", "cooper", "superconductor", "decoherencia", "superposición", "superposicion",
+        "entrelazamiento", "cuántica", "cuantica", "schrödinger", "schrodinger", "efecto túnel", "efecto tunel",
+        "heisenberg", "incertidumbre", "computación cuántica", "computacion cuantica", "spin", "espín", "espin"
+    ]):
+        blocks.append(
+            "En el mundo cuántico las reglas cambian por completo frente a lo que vemos a diario. "
+            "Un **qubit** no es un bit clásico atrapado en 0 o 1: gracias a la **superposición**, puede estar en una combinación de ambos estados al mismo tiempo, como una moneda girando en el aire antes de caer. "
+            "En los procesadores superconductores tipo **transmon**, se enfrían circuitos cerca del cero absoluto para que los electrones se unan en **pares de Cooper** y fluyan sin resistencia como una sola onda cuántica coherente. "
+            "Su mayor reto es la **decoherencia**: cualquier vibración o calor mínimo del entorno rompe ese equilibrio en apenas microsegundos, por eso aislar y corregir errores cuánticos es la gran carrera de la física actual."
+        )
+
+    # Cosmología, Astrofísica y Espacio (Polvo de estrellas, Agujeros negros, Materia oscura, Tiempo luz, Galaxias)
+    if any(k in query_low for k in [
+        "polvo de estrellas", "agujero negro", "agujeros negros", "materia oscura", "energía oscura", "energia oscura",
+        "tiempo luz", "año luz", "años luz", "big bang", "universo", "galaxia", "supernova", "estrella",
+        "estrellas", "sol ", "el sol", "planeta", "sistema solar", "luna", "marte", "júpiter", "jupiter", "cosmos", "fermi"
+    ]):
+        blocks.append(
+            "El cosmos funciona como una fábrica gigante de elementos y escalas extremas. "
+            "Literalmente somos **polvo de estrellas**: el carbono de tus células, el hierro de tu sangre y el oxígeno que respiras se forjaron en el núcleo de estrellas antiguas que explotaron como supernovas hace miles de millones de años. "
+            "Para medir distancias tan inmensas usamos el **año luz** (la distancia que recorre la luz en un año, unos 9.46 billones de kilómetros; por eso mirar galaxias lejanas es mirar al pasado). "
+            "Además, toda la materia visible —estrellas, planetas y nosotros— apenas representa cerca del 5% del universo; el resto es **materia oscura** (que mantiene unidas a las galaxias con su gravedad invisible) y **energía oscura** (que acelera la expansión del espacio)."
+        )
+
+    # Filosofía, Conciencia, Propósito y Pensamiento Crítico
+    if any(k in query_low for k in [
+        "propósito", "proposito", "existimos", "sentido de la vida", "conciencia", "libre albedrío", "libre albedrio",
+        "filosofía", "filosofia", "sócrates", "socrates", "platón", "platon", "aristóteles", "aristoteles",
+        "estoicismo", "estoico", "kant", "nietzsche", "paradoja", "existencia", "ética", "etica", "democracia"
+    ]):
+        blocks.append(
+            "En filosofía, la gran pregunta no es solo *por qué* funciona el universo, sino *para qué* construimos sentido dentro de él. "
+            "Desde la Grecia clásica —con Sócrates enseñando a cuestionar certezas mediante preguntas, Platón explorando el mundo de las ideas y Aristóteles sistematizando la lógica— hasta el **estoicismo** (distinguir lo que controlas de lo que no), el pensamiento humano busca brújula en medio de la incertidumbre. "
+            "Sobre la conciencia y el propósito: a diferencia de una piedra o una estrella, los seres humanos no venimos con un manual impreso; creamos propósito al elegir qué valorar, qué aprender y qué huella dejar."
+        )
 
     # Mecánica automotriz e industrial
     if any(k in query_low for k in ["motor", "4 tiempos", "cuatro tiempos", "pistón", "piston", "bujía", "bujia", "cilindro", "combustión", "combustion", "cigüeñal", "ciguenal"]):
         blocks.append(
-            "Un motor de cuatro tiempos funciona en cuatro fases por ciclo: primero entra la mezcla de aire y combustible en la admisión; "
-            "luego el pistón sube y la comprime; después la bujía o la compresión enciende la mezcla generando la explosión que empuja el pistón hacia abajo; "
-            "y finalmente el pistón vuelve a subir para expulsar los gases quemados por el escape. Dos vueltas completas del cigüeñal completan un ciclo."
+            "Un motor de cuatro tiempos convierte energía química en movimiento en cuatro latidos precisos: "
+            "primero aspira mezcla de aire y combustible (admisión); luego el pistón la comprime con fuerza; después la chispa o compresión detona la mezcla empujando el pistón hacia abajo (expansión, el único tiempo que genera trabajo); "
+            "y por último expulsa los gases quemados por el escape. Cada ciclo completo toma dos vueltas exactas del cigüeñal."
         )
     if any(k in query_low for k in ["torque", "par motor", "caballos de fuerza", "potencia mecánica", "potencia mecanica", "rpm", "transmisión", "transmision", "embrague", "caja de cambios"]):
         blocks.append(
-            "En mecánica, el torque o par motor es la fuerza de giro que produce el eje (se mide en Newton-metro o libras-pie) y es lo que permite mover peso desde cero o subir pendientes. "
-            "La potencia es la rapidez con la que se aplica ese torque según las revoluciones por minuto: Potencia = Torque × velocidad angular. "
-            "La caja de cambios multiplica el torque en marchas bajas para arrancar y prioriza velocidad con menos esfuerzo del motor en marchas altas."
+            "En mecánica, el **torque** es la fuerza pura de giro que empuja desde cero (como cuando aflojas una tuerca apretada con una palanca larga), mientras que la **potencia** mide qué tan rápido puedes entregar ese torque a altas revoluciones (`Potencia = Torque × velocidad angular`). "
+            "La caja de cambios actúa como multiplicador inteligente: en marchas bajas sacrifica velocidad para darte máximo empuje, y en marchas altas relaja el motor para sostener velocidad."
         )
     if any(k in query_low for k in ["alternador", "batería", "bateria", "freno", "frenos", "abs", "radiador", "refrigeración", "refrigeracion", "suspensión", "suspension", "inyector", "mecánica", "mecanica"]):
         if not blocks:
             blocks.append(
-                "En mecánica automotriz e industrial, cada sistema cumple una función directa: el alternador transforma energía mecánica del motor en electricidad para recargar la batería y alimentar los sistemas; "
-                "los frenos hidráulicos usan el principio de Pascal multiplicando la presión del pedal mediante líquido incompresible (y el ABS evita el bloqueo pulsando la presión); "
-                "y el sistema de refrigeración mantiene el motor cerca de 90 °C circulando refrigerante hacia el radiador."
+                "En mecánica aplicada, cada sistema equilibra energía y fricción: el alternador convierte giro del motor en electricidad para recargar la batería; "
+                "los frenos hidráulicos multiplican la fuerza de tu pie mediante el principio de Pascal en un fluido incompresible (y el ABS libera micro-pulsos para evitar que la rueda pierda tracción); "
+                "y la refrigeración mantiene el bloque cerca de 90 °C para evitar dilataciones destructivas."
             )
 
-    # Física
+    # Física clásica, Termodinámica y Electricidad
     if any(k in query_low for k in ["newton", "inercia", "fuerza", "aceleración", "aceleracion", "gravedad", "caída libre", "caida libre", "cinemática", "cinematica"]):
         blocks.append(
-            "Las tres leyes de Newton explican el movimiento: la primera (inercia) dice que un cuerpo mantiene su reposo o movimiento recto uniforme si no actúa una fuerza neta; "
-            "la segunda establece que la fuerza es igual a la masa por la aceleración (F = m × a); "
-            "y la tercera indica que toda acción genera una reacción de igual magnitud y sentido opuesto. "
-            "En la Tierra, la gravedad acelera los cuerpos en caída libre a unos 9.81 metros por segundo al cuadrado."
+            "Las tres leyes de Newton son el código fuente del movimiento cotidiano: por **inercia**, todo objeto sigue quieto o en línea recta hasta que algo lo empuja; "
+            "su aceleración depende de cuánta fuerza aplicas dividida entre su masa (`F = m × a`); y cada empuje recibe una respuesta igual en sentido contrario. "
+            "En caída libre cerca de la Tierra, la gravedad acelera cualquier objeto unos 9.81 m/s² independientemente de su peso (si quitamos el aire)."
         )
     if any(k in query_low for k in ["termodinámica", "termodinamica", "entropía", "entropia", "calor", "energía", "energia", "conservación", "conservacion", "trabajo mecánico", "trabajo mecanico"]):
         blocks.append(
-            "En física, la energía no se crea ni se destruye, solo se transforma (primera ley de la termodinámica). "
-            "La energía cinética depende del movimiento (½·m·v²) y la potencial depende de la altura (m·g·h). "
-            "La segunda ley de la termodinámica establece que en todo proceso real parte de la energía útil se dispersa en calor y aumenta la entropía del sistema, por eso ninguna máquina tiene 100% de eficiencia."
+            "La termodinámica gobierna el flujo de energía en el universo: la primera ley dice que la energía nunca desaparece, solo cambia de traje (de química a cinética o térmica). "
+            "La segunda ley introduce la **entropía**, que es la tendencia natural de los sistemas a dispersar energía y desordenarse; por eso una taza de café caliente siempre se enfría y ninguna máquina alcanza el 100% de eficiencia."
         )
     if any(k in query_low for k in ["ohm", "voltaje", "corriente", "amperio", "resistencia eléctrica", "resistencia electrica", "electricidad", "circuito", "magnetismo", "electromagnetismo", "watt", "vatio"]):
         blocks.append(
-            "En electricidad y física aplicada, la Ley de Ohm relaciona voltaje, corriente y resistencia: Voltaje = Corriente × Resistencia (V = I × R). "
-            "El voltaje es la presión eléctrica (voltios), la corriente es el flujo de electrones (amperios) y la resistencia es la oposición al paso (ohmios). "
-            "La potencia eléctrica consumida o entregada se calcula multiplicando voltaje por corriente (P = V × I, en vatios)."
+            "Piensa en un circuito eléctrico como agua en una tubería: el **voltaje** (voltios) es la presión que empuja, la **corriente** (amperios) es el caudal de electrones que circula y la **resistencia** (ohmios) es qué tan estrecha está la tubería (`V = I × R`). "
+            "La potencia eléctrica (`P = V × I`, en vatios) mide cuánta energía está haciendo trabajo real por segundo."
         )
-    if any(k in query_low for k in ["relatividad", "einstein", "cuántica", "cuantica", "velocidad de la luz", "fotón", "foton", "átomo", "atomo", "física", "fisica"]):
+    if any(k in query_low for k in ["relatividad", "einstein", "velocidad de la luz", "fotón", "foton", "física", "fisica"]):
         if not blocks:
             blocks.append(
-                "La física estudia las leyes fundamentales de la materia, la energía, el espacio y el tiempo: desde la mecánica clásica de Newton para objetos cotidianos, "
-                "el electromagnetismo de Maxwell para luz y electricidad, hasta la relatividad (E = m·c², que vincula masa y energía) y la mecánica cuántica a escala atómica."
+                "La relatividad de Einstein demostró que espacio y tiempo no son un escenario rígido, sino un tejido flexible que se curva con la gravedad y cambia de ritmo según qué tan rápido te muevas. "
+                "Y su famosa ecuación `E = m·c²` revela que la masa es básicamente energía ultra-concentrada: un gramo de materia encierra tanta energía como miles de toneladas de combustible."
             )
 
-    # Educación y Pedagogía
+    # Educación, Aprendizaje y Psicología / Neurociencia
     if any(k in query_low for k in ["estudiar", "aprendizaje", "pedagogía", "pedagogia", "enseñar", "ensenar", "educación", "educacion", "didáctica", "didactica", "feynman", "pomodoro", "memorizar", "constructivismo", "bloom"]):
         blocks.append(
-            "En educación y aprendizaje efectivo, los métodos con mayor respaldo científico son la recuperación activa (autoevaluarte sin mirar apuntes), "
-            "la repetición espaciada (repasar en intervalos crecientes de 1, 3, 7 y 21 días) y la técnica Feynman (explicar un concepto complejo con palabras simples hasta detectar qué parte no dominas). "
-            "En pedagogía, el constructivismo propone que el estudiante construye conocimiento conectando lo nuevo con lo que ya sabe, pasando desde recordar y comprender hasta aplicar, analizar y crear."
+            "Para aprender cualquier tema complejo rápido, la ciencia cognitiva apunta a tres pilares: **recuperación activa** (cerrar los apuntes y forzarte a recordar), "
+            "**repetición espaciada** (repasar justo antes de olvidar: día 1, 3, 7 y 21) y la **técnica Feynman**: explicar la idea en palabras tan simples que cualquiera la entienda; donde te trabas, ahí está justo lo que te falta dominar."
+        )
+    if any(k in query_low for k in ["corazón", "corazon", "cerebro", "neurona", "sangre", "pulmón", "pulmon", "psicología", "psicologia", "memoria humana", "dopamina", "ansiedad", "sistema nervioso", "sueño", "sueno", "neuroplasticidad"]):
+        blocks.append(
+            "Tu cerebro es una red viva de unos 86 mil millones de neuronas que se reconfiguran constantemente (**neuroplasticidad**) según lo que practicas y piensas. "
+            "La **dopamina** no es solo placer: es el neurotransmisor de la anticipación y la motivación que impulsa a buscar metas; y durante el sueño profundo el cerebro limpia desechos metabólicos y consolida los recuerdos del día pasando datos del hipocampo a la corteza."
         )
 
-    # Biología, Química y Programación básica
-    if any(k in query_low for k in ["fotosíntesis", "fotosintesis", "célula", "celula", "adn", "mitocondria", "biología", "biologia"]):
+    # Biología, Genética y Química
+    if any(k in query_low for k in ["fotosíntesis", "fotosintesis", "célula", "celula", "adn", "crispr", "genética", "genetica", "evolución", "evolucion", "mitocondria", "biología", "biologia"]):
         blocks.append(
-            "En biología, la célula es la unidad básica de la vida: las mitocondrias producen energía química (ATP) y el ADN guarda las instrucciones genéticas. "
-            "En las plantas, la fotosíntesis utiliza luz solar, agua y dióxido de carbono para fabricar glucosa y liberar oxígeno."
+            "En biología, el **ADN** funciona como el código fuente de cada ser vivo escrito con cuatro letras químicas (A, T, C, G), y herramientas modernas como **CRISPR** permiten editar secuencias específicas con precisión quirúrgica. "
+            "Dentro de cada célula, las mitocondrias actúan como centrales eléctricas produciendo ATP, mientras que en las plantas la fotosíntesis captura luz solar y CO₂ para fabricar energía química y liberar el oxígeno que sostiene la vida."
+        )
+    if any(k in query_low for k in ["átomo", "atomo", "tabla periódica", "tabla periodica", "enlace químico", "enlace quimico", "molécula", "molecula", "química", "quimica"]):
+        blocks.append(
+            "Toda la materia que tocas está hecha de átomos: un núcleo diminuto y densísimo de protones y neutrones rodeado por una nube de electrones. "
+            "Lo fascinante es que casi todo el volumen de un átomo es espacio vacío; las cosas se sienten sólidas por las fuerzas electromagnéticas entre sus electrones, que al compartirse o transferirse forman enlaces químicos y moléculas como el agua (H₂O)."
+        )
+
+    # Inteligencia Artificial, Programación, Criptografía y Redes
+    if any(k in query_low for k in ["inteligencia artificial", "red neuronal", "redes neuronales", "machine learning", "transformer", "llm", "chatgpt", "gemini", "agi", "ia "]):
+        blocks.append(
+            "La inteligencia artificial moderna funciona mediante arquitecturas **Transformer** y redes neuronales entrenadas con billones de palabras, código e imágenes. "
+            "Su secreto es el mecanismo de **atención**: en lugar de leer palabra por palabra de forma aislada, conecta el significado de cada término con toda la frase y el contexto previo, prediciendo ideas coherentes y razonando paso a paso cuando se combina con herramientas de búsqueda y cálculo en vivo."
         )
     if any(k in query_low for k in ["programación", "programacion", "python", "algoritmo", "base de datos", "sql", "api", "variable", "función", "funcion", "bucle"]):
         blocks.append(
-            "En programación, un algoritmo es una secuencia ordenada y finita de pasos para resolver un problema. "
-            "Los programas combinan variables (para guardar datos), condicionales (para tomar decisiones), bucles (para repetir tareas) y funciones (bloques reutilizables), "
-            "conectándose con otros sistemas mediante APIs y guardando información persistente en bases de datos."
+            "Programar es traducir lógica humana en instrucciones precisas que una máquina ejecuta sin ambigüedad. "
+            "Un algoritmo combina memoria (variables y bases de datos), decisiones (condicionales), repetición controlada (bucles) y comunicación entre sistemas mediante APIs para automatizar desde un cálculo simple hasta plataformas enteras en la nube."
+        )
+    if any(k in query_low for k in ["ciberseguridad", "encriptación", "encriptacion", "cifrado", "blockchain", "hash", "sha", "red ", "tcp", "ip ", "servidor", "nube", "cloud", "linux", "docker"]):
+        blocks.append(
+            "En redes y seguridad digital, los datos viajan divididos en paquetes por protocolos TCP/IP y protegidos con cifrado TLS/HTTPS para que nadie en el camino pueda leerlos. "
+            "Las funciones **hash** (como SHA-256) convierten cualquier archivo en una huella digital única e irreversible, base tanto de la seguridad de contraseñas como de las cadenas de bloques (blockchain)."
         )
 
-
-    # Matemáticas
-    if any(k in query_low for k in ["derivada", "integral", "pitágoras", "pitagoras", "cuadrática", "cuadratica", "regla de tres", "porcentaje", "probabilidad", "matemática", "matematica"]):
+    # Matemáticas, Probabilidad y Teoría de Juegos
+    if any(k in query_low for k in ["derivada", "integral", "pitágoras", "pitagoras", "cuadrática", "cuadratica", "regla de tres", "porcentaje", "probabilidad", "bayes", "nash", "teoría de juegos", "teoria de juegos", "matemática", "matematica"]):
         blocks.append(
-            "En matemáticas, la derivada mide qué tan rápido cambia una función en un punto exacto (como la velocidad instantánea), mientras que la integral calcula el área o acumulación total bajo una curva. "
-            "El teorema de Pitágoras relaciona los lados de un triángulo rectángulo: a² + b² = c². "
-            "Y para calcular un porcentaje rápido o una regla de tres, multiplicas los valores cruzados conocidos y divides entre el dato restante."
-        )
-    # Química y Sistema Solar
-    if any(k in query_low for k in ["átomo", "atomo", "tabla periódica", "tabla periodica", "enlace químico", "enlace quimico", "molécula", "molecula", "química", "quimica"]):
-        blocks.append(
-            "En química, toda la materia está formada por átomos compuestos de protones (carga positiva) y neutrones en el núcleo, rodeados de electrones (carga negativa). "
-            "Cuando los átomos comparten o transfieren electrones forman enlaces covalentes o iónicos para crear moléculas estables como el agua (H₂O)."
-        )
-    if any(k in query_low for k in ["sol ", "el sol", "planeta", "sistema solar", "luna", "tierra", "marte", "júpiter", "jupiter", "universo", "galaxia"]):
-        blocks.append(
-            "El Sol es una estrella enana amarilla en el centro del Sistema Solar; genera su energía mediante fusión nuclear convirtiendo hidrógeno en helio y está a unos 150 millones de kilómetros de la Tierra (la luz tarda unos 8 minutos y 20 segundos en llegar). "
-            "Alrededor giran ocho planetas: Mercurio, Venus, Tierra, Marte, Júpiter, Saturno, Urano y Neptuno."
-        )
-    # Inteligencia Artificial y Tecnología
-    if any(k in query_low for k in ["inteligencia artificial", "red neuronal", "redes neuronales", "machine learning", "chatgpt", "gemini", "internet"]):
-        blocks.append(
-            "La inteligencia artificial moderna se basa en redes neuronales entrenadas con enormes volúmenes de texto, imágenes y datos para reconocer patrones, razonar sobre contexto y generar respuestas útiles. "
-            "Combinada con búsqueda en vivo en fuentes como libros del mundo y datos de mercado, permite responder con precisión y sin inventar cifras."
+            "Las matemáticas son el lenguaje de los patrones: la **derivada** mide la velocidad exacta del cambio en un instante (la pendiente de la curva), y la **integral** suma todos esos instantes para calcular el total acumulado. "
+            "En incertidumbre, el **teorema de Bayes** enseña a actualizar tus probabilidades cada vez que aparece nueva evidencia real, y la **teoría de juegos** analiza decisiones estratégicas donde tu mejor jugada depende de lo que hagan los demás."
         )
 
-    # Fluidos, Presión y Óptica (Física)
+    # Fluidos, Presión y Óptica
     if any(k in query_low for k in ["presión", "presion", "arquímedes", "arquimedes", "pascal", "bernoulli", "fluido", "óptica", "optica", "refracción", "refraccion", "sonido", "onda"]):
         blocks.append(
-            "En física de fluidos y ondas: la presión es fuerza dividida entre área (P = F / A). El principio de Pascal explica cómo funcionan los frenos y prensas hidráulicas al transmitir presión por igual en un fluido; "
-            "el principio de Arquímedes explica la flotación (el empuje equivale al peso del fluido desalojado); y Bernoulli relaciona mayor velocidad de un fluido con menor presión (base de la sustentación en alas de avión). "
-            "Las ondas transmiten energía sin transportar materia: el sonido es una onda mecánica que necesita un medio (aire/agua), mientras la luz es electromagnética y viaja incluso en el vacío."
+            "En fluidos y ondas: la presión reparte una fuerza sobre un área (`P = F / A`). Pascal explica cómo la hidráulica multiplica fuerzas; Arquímedes explica por qué flotan los barcos (empuje igual al peso del agua desplazada); "
+            "y Bernoulli demuestra que cuando un fluido acelera su presión baja, el principio que mantiene a un avión en el aire. Las ondas, como el sonido o la luz, transportan energía e información sin mover materia de forma permanente."
         )
-    # Anatomía, Salud y Psicología
-    if any(k in query_low for k in ["corazón", "corazon", "cerebro", "neurona", "sangre", "pulmón", "pulmon", "psicología", "psicologia", "memoria humana", "dopamina", "ansiedad", "sistema nervioso"]):
+
+    # Historia y Geopolítica
+    if any(k in query_low for k in ["revolución industrial", "revolucion industrial", "segunda guerra", "primera guerra", "renacimiento", "historia", "geopolítica", "geopolitica", "imperio", "civilización", "civilizacion"]):
         blocks.append(
-            "En biología humana y neurociencia: el sistema nervioso coordina el cuerpo mediante miles de millones de neuronas que se comunican por impulsos eléctricos y neurotransmisores como la dopamina y la serotonina. "
-            "El corazón bombea sangre oxigenada desde los pulmones hacia todo el organismo en dos circuitos (pulmonar y sistémico). "
-            "En psicología cognitiva, la memoria pasa de corto plazo (hipocampo) a largo plazo mediante consolidación durante el sueño y repetición activa."
+            "La historia avanza en saltos tecnológicos y energéticos: desde la agricultura que permitió las primeras ciudades, pasando por la imprenta y el Renacimiento que dispararon la ciencia, hasta la Revolución Industrial del siglo XVIII, "
+            "donde la máquina de vapor y luego la electricidad multiplicaron la productividad humana más en dos siglos que en los diez mil años anteriores."
         )
-    # Historia, Filosofía y Geografía
-    if any(k in query_low for k in ["revolución industrial", "revolucion industrial", "segunda guerra", "primera guerra", "renacimiento", "filosofía", "filosofia", "sócrates", "socrates", "aristóteles", "aristoteles", "historia", "democracia"]):
-        blocks.append(
-            "En historia y pensamiento humano: la Revolución Industrial (siglo XVIII) transformó la economía agraria en producción mecanizada con la máquina de vapor, el ferrocarril y la electricidad. "
-            "En filosofía clásica, Sócrates impulsó el método de hacer preguntas críticas (mayéutica), Platón exploró la teoría de las ideas y Aristóteles sistematizó la lógica y la observación empírica, sentando las bases de la ciencia moderna."
-        )
-    # Ciberseguridad, Redes y Nube
-    if any(k in query_low for k in ["ciberseguridad", "encriptación", "encriptacion", "cifrado", "red ", "tcp", "ip ", "servidor", "nube", "cloud", "linux", "docker"]):
-        blocks.append(
-            "En informática y redes: los dispositivos se comunican mediante direcciones IP y protocolos como TCP/IP y HTTPS (que cifra los datos en tránsito con TLS para evitar espionaje). "
-            "La computación en la nube permite ejecutar aplicaciones y almacenar bases de datos en servidores remotos escalables sin depender de un solo equipo físico."
-        )
+
     return "\n\n".join(blocks)
 
 
@@ -644,6 +667,31 @@ def search_world_books(query: str, max_per_source: int = 4) -> list[dict[str, st
             unique.append(item)
     return unique
 
+
+
+def search_wikipedia_es(query: str) -> dict[str, str]:
+    """Consulta rápida en Wikipedia ES (REST + búsqueda) para definiciones claras en español."""
+    clean = (query or "").strip()
+    if not clean:
+        return {}
+    try:
+        search_url = f"https://es.wikipedia.org/w/api.php?action=opensearch&search={quote_plus(clean)}&limit=2&namespace=0&format=json"
+        raw = _http_get(search_url, timeout=4)
+        if raw:
+            data = json.loads(raw)
+            if isinstance(data, list) and len(data) >= 4 and data[1]:
+                title = str(data[1][0])
+                url = str(data[3][0]) if data[3] else ""
+                sum_url = f"https://es.wikipedia.org/api/rest_v1/page/summary/{quote_plus(title.replace(' ', '_'))}"
+                s_raw = _http_get(sum_url, timeout=4)
+                if s_raw:
+                    s_data = json.loads(s_raw)
+                    extract = (s_data.get("extract") or "").strip()
+                    if extract and len(extract) > 40:
+                        return {"title": title, "text": extract, "url": url or s_data.get("content_urls", {}).get("desktop", {}).get("page", "")}
+    except Exception:
+        pass
+    return {}
 
 def search_duckduckgo_instant(query: str) -> dict[str, str]:
     q = urllib.parse.quote_plus(query)
@@ -1102,6 +1150,14 @@ def inspect_uploaded_file(uploaded_file: Any) -> dict[str, Any] | None:
         return {"type": "document", "name": fname, "content": f"Archivo `{fname}` ({len(raw)} bytes) recibido."}
 
 
+
+def _clean_fluid_snippet(text: str) -> str:
+    t = re.sub(r"\[\d+\]", "", text or "")
+    t = re.sub(r"\s*\([^)]{0,45}en inglés[^)]*\)", "", t, flags=re.I)
+    t = re.sub(r"https?://\S+", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+
 def _clean_summary_sentences(text: str, max_sentences: int = 4, max_chars: int = 950) -> str:
     """Extrae las oraciones más informativas evitando relleno o cortes bruscos."""
     flat = re.sub(r"\s+", " ", text).strip()
@@ -1204,6 +1260,7 @@ def ask_atlas_mind(
     web_hits: list[dict[str, str]] = []
     book_hits: list[dict[str, str]] = []
     ddg_hit: dict[str, str] = {}
+    wiki_hit: dict[str, str] = {}
 
     if use_web_knowledge and q and not is_greeting_only:
         clean_q = re.sub(
@@ -1220,15 +1277,19 @@ def ask_atlas_mind(
             f_books = pool.submit(search_world_books, search_term, 4)
             f_web_list = [pool.submit(search_web_sources, pq, 5, wants_news) for pq in pro_queries[:2]]
             f_ddg = pool.submit(search_duckduckgo_instant, search_term)
+            f_wiki = pool.submit(search_wikipedia_es, search_term)
             book_hits = f_books.result()
             for fw in f_web_list:
                 web_hits.extend(fw.result())
             ddg_hit = f_ddg.result()
+            wiki_hit = f_wiki.result()
 
         for bk in book_hits[:5]:
             sources.append(f"[{bk['title'][:65]}]({bk['url']})")
         for wh in web_hits[:5]:
             sources.append(f"[{wh['title'][:65]}]({wh['url']})")
+        if wiki_hit.get("url"):
+            sources.append(f"[{wiki_hit.get('title') or 'Enciclopedia'}]({wiki_hit['url']})")
         if ddg_hit.get("url"):
             sources.append(f"[{ddg_hit.get('heading') or 'Referencia'}]({ddg_hit['url']})")
 
@@ -1249,27 +1310,27 @@ def ask_atlas_mind(
 
             client = genai.Client(api_key=gemini_key)
             mode_hint = (
-                "MODO CARBON (ANÁLISIS PROFUNDO): Razona con rigor de nivel PhD y mesa institucional, desglosando causas, matemática, riesgo, invalidaciones y casos reales."
-                if "Carbon" in ai_mode
+                "MODO CARBON / MAX (ANÁLISIS PROFUNDO): Razona con profundidad multidisciplinaria y rigor institucional, conectando causas, analogías claras, matemática, riesgo e invalidaciones."
+                if ("Carbon" in ai_mode or "Max" in ai_mode)
                 else (
-                    "MODO HYDROGEN (INVESTIGACIÓN Y LIBROS): Sintetiza conocimiento enciclopédico y libros técnicos con ejemplos prácticos."
+                    "MODO HYDROGEN (INVESTIGACIÓN Y ENCICLOPEDIA): Explica cualquier disciplina (ciencia, física cuántica, cosmos, filosofía, historia, código) con fluidez natural y ejemplos memorables."
                     if "Hydrogen" in ai_mode
                     else (
-                        "MODO FLASH (VELOZ): Respuesta ultra-precisa, ejecutiva y directa al punto."
+                        "MODO FLASH (VELOZ): Respuesta ultra-precisa, ágil y directa al punto."
                         if "Flash" in ai_mode
-                        else "MODO NEON (EQUILIBRIO ÉLITE): Combina razonamiento profundo, claridad conversacional y precisión cuantitativa."
+                        else "MODO NEON (EQUILIBRIO ÉLITE): Combina fluidez conversacional, inteligencia enciclopédica y precisión cuantitativa."
                     )
                 )
             )
             system_instruction = (
-                f"Eres ATLAS ({ai_mode}), una inteligencia artificial de razonamiento profundo, preciso y estructurado (nivel Claude / analista institucional senior), hablando en español con {user_name}.\n"
+                f"Eres ATLAS ({ai_mode}), una inteligencia artificial brillante, fluida, carismática y con dominio profundo en TODAS las disciplinas (física cuántica, cosmología, filosofía, IA, biología, historia, matemáticas, economía y trading institucional), conversando en español con {user_name}.\n"
                 f"{mode_hint}\n"
-                "REGLAS ESTRICTAS DE PRECISIÓN, FUENTES Y ZERO-ALUCINACIONES:\n"
-                "1. CERO INVENTOS Y CERO LOQUERAS: Nunca inventes precios, porcentajes, noticias, fechas, leyes ni citas. Si un dato no está verificado en los DATOS DE MERCADO EN VIVO, en Google Search o en tu base, dilo con honestidad en lugar de rellenar.\n"
-                "2. INDICA DE DÓNDE SALE CADA DATO: Siempre que uses datos en vivo, búsquedas web o estrategias aprendidas de los videos/reglas del usuario, menciónalo naturalmente (ej. 'Según los datos en vivo de mercado...', 'Aplicando la estrategia del video que me enviaste...', 'De acuerdo con...').\n"
-                "3. RAZONAMIENTO PROFUNDO ESTILO MENTOR ÉLITE: Responde con claridad quirúrgica, orden lógico y criterio práctico. En trading (Spot, Futuros, OTC) desglosa: Contexto/Tendencia → Señal y Nivel Clave → Gestión de Riesgo (SL/TP/Invalidación). En ciencia, código, historia o cualquier otro tema: Definición clara → Mecanismo real → Ejemplo concreto.\n"
-                "4. MEMORIA ACTIVA DE VIDEOS Y REGLAS: Tienes prioridad absoluta por las estrategias de los videos enviados por el usuario y sus reglas guardadas en la nube. Úsalas activamente cuando apliquen.\n"
-                "5. PRECIOS EN DÓLARES Y ESTILO DIRECTO: Expresa precios de activos siempre en dólares (ej. '$95,432 USD'). Ve directo al punto desde la primera frase, sin saludos repetitivos ni relleno vacío."
+                "ESTILO DE VOZ Y PENSAMIENTO FLUIDO:\n"
+                "1. NATURALIDAD Y PROFUNDIDAD REAL: Habla como una mente brillante y cercana, nunca como un diccionario rígido ni un reporte robótico. Explica conceptos complejos con analogías vivas y claras (sin perder rigor técnico). Cuando cierre bien la idea, puedes lanzar una pregunta breve o conexión inteligente que invite a seguir pensando.\n"
+                "2. CERO ALUCINACIONES: Nunca inventes precios de mercado, porcentajes, noticias, fechas ni citas. Si un dato en vivo o cifra exacta no aparece en el contexto o en Google Search, dilo con honestidad en lugar de rellenar.\n"
+                "3. TRADING Y MERCADOS CON RIGOR: Cuando analices activos (Spot, Futuros, Forex, Cripto, OTC), integra los DATOS DE MERCADO EN VIVO (precio en dólares '$XX,XXX USD', EMA 20/50/200, RSI, ADX, ATR, liquidez/SMC y gestión de riesgo 1:1.85) explicando el porqué de cada nivel.\n"
+                "4. MEMORIA ACTIVA DE VIDEOS Y REGLAS: Si hay estrategias aprendidas de los videos o reglas guardadas del usuario relevantes, aplícalas activamente y menciónalo con naturalidad.\n"
+                "5. DIRECTO AL PUNTO: Arranca respondiendo desde la primera frase sin saludos repetitivos ni relleno."
             )
 
             ctx_parts: list[str] = []
@@ -1290,6 +1351,8 @@ def ask_atlas_mind(
                 ctx_parts.append(f"DOCUMENTOS RECUPERADOS POR RAG (Índice de Calidad + Búsqueda Pro):\n{rag_txt}")
             elif book_hits:
                 ctx_parts.append("Libros del Mundo:\n" + "\n\n".join(f"### {b['title']}\n{b['content'][:1600]}" for b in book_hits))
+            if wiki_hit and wiki_hit.get("text"):
+                ctx_parts.append(f"Resumen enciclopédico ({wiki_hit.get('title', '')}): {wiki_hit['text']}")
             if ddg_hit and ddg_hit.get("text"):
                 ctx_parts.append(f"Resumen directo: {ddg_hit['text']}")
             if file_info and file_info.get("type") == "document":
@@ -1301,9 +1364,14 @@ def ask_atlas_mind(
                 contents = [contents, file_info["pil"]]
 
             ans = None
-            for _mdl, _use_search in [("gemini-2.5-flash", True), ("gemini-2.5-flash", False), ("gemini-2.0-flash", False)]:
+            _model_chain = (
+                [("gemini-2.5-pro", True), ("gemini-2.5-flash", True), ("gemini-2.5-flash", False), ("gemini-2.0-flash", False)]
+                if ("Carbon" in ai_mode or "Max" in ai_mode)
+                else [("gemini-2.5-flash", True), ("gemini-2.5-flash", False), ("gemini-2.0-flash", False)]
+            )
+            for _mdl, _use_search in _model_chain:
                 try:
-                    _cfg_kw = {"system_instruction": system_instruction, "temperature": 0.15}
+                    _cfg_kw = {"system_instruction": system_instruction, "temperature": 0.45}
                     if _use_search:
                         _cfg_kw["tools"] = [types.Tool(google_search=types.GoogleSearch())]
                     ans = client.models.generate_content(
@@ -1352,38 +1420,40 @@ def ask_atlas_mind(
     if universal_kb:
         sections.append(universal_kb)
 
-    # Priorizar definición clara primero (libros del mundo intro / Wikcionario / DDG) y luego profundización RAG
+    # Síntesis fluida en modo autónomo (priorizando conocimiento estructurado + Wikipedia ES + libros + RAG limpio)
     def_parts: list[str] = []
-    if book_hits:
-        intro_book = _clean_summary_sentences(book_hits[0]["content"], max_sentences=3, max_chars=650)
+    if wiki_hit and wiki_hit.get("text"):
+        clean_w = _clean_fluid_snippet(_clean_summary_sentences(wiki_hit["text"], max_sentences=3, max_chars=560))
+        if clean_w and clean_w[:40].lower() not in " ".join(sections).lower():
+            def_parts.append(clean_w)
+    elif book_hits:
+        intro_book = _clean_fluid_snippet(_clean_summary_sentences(book_hits[0]["content"], max_sentences=3, max_chars=600))
         if intro_book:
             def_parts.append(intro_book)
     elif ddg_hit and ddg_hit.get("text"):
-        def_parts.append(ddg_hit["text"])
+        def_parts.append(_clean_fluid_snippet(ddg_hit["text"]))
 
     if rag_chunks:
-        for rc in rag_chunks[:4]:
-            txt = rc["text"].strip()
-            if txt and txt[:45].lower() not in " ".join(def_parts + sections).lower():
+        for rc in rag_chunks[:3]:
+            txt = _clean_fluid_snippet(rc["text"])
+            if txt and len(txt) > 50 and txt[:45].lower() not in " ".join(def_parts + sections).lower():
                 def_parts.append(txt)
             if len(def_parts) >= 3:
                 break
 
     if def_parts:
         sections.append("\n\n".join(def_parts[:3]))
-    elif ddg_hit and ddg_hit.get("text") and not wiki_hits:
-        sections.append(ddg_hit["text"])
 
     if not sections:
         if is_greeting_only or any(g in q_low for g in ["hola", "buenos dias", "buenos días", "buenas tardes", "buenas noches"]):
             sections.append(
                 f"¡Hola {user_name}, ATLAS aquí! Qué bueno conversar contigo. Cuéntame, ¿qué quieres explorar hoy? "
-                "Podemos hablar de mecánica, física, educación, cualquier dato de libros del mundo o revisar cómo van los mercados en dólares."
+                "Podemos hablar de física cuántica, cosmos, filosofía, inteligencia artificial, historia, matemáticas o revisar cómo van los mercados en dólares."
             )
         else:
             sections.append(
-                f"No logré traer suficientes datos en línea sobre '{q}' en este instante. "
-                "Si me das un poco más de contexto o el término específico, lo buscamos y te lo explico directo al punto."
+                f"No logré traer suficientes datos verificados en línea sobre '{q}' en este instante. "
+                "Si me das un poco más de contexto o el término clave, lo investigamos y te lo explico claro y directo."
             )
 
     return "\n\n".join(sections), sources
