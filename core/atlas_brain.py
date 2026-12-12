@@ -136,6 +136,7 @@ def institutional_trade_brain(
     first_name: str,
     next_window: str,
     is_welcome: bool = False,
+    user_email: str = "",
 ) -> dict:
     """Evalúa confluencia multi-factor y siempre genera la mejor operación ejecutable (Directa o Táctica)."""
     def _sf(v, default: float) -> float:
@@ -244,6 +245,28 @@ def institutional_trade_brain(
             bull_score += 8  # Posible agotamiento bajista / divergencia alcista
         elif last_price > p_12 * 1.008 and rsi_now < 62 and macd_hist < 0:
             bear_score += 8  # Posible agotamiento alcista / divergencia bajista
+
+    # 6. Aplicar conocimiento aprendido (reglas del usuario, videos estudiados y Nube Global)
+    applied_rules = []
+    try:
+        from core.memory import extract_trading_rules_flags
+        kb_flags = extract_trading_rules_flags(user_email, ticker)
+        applied_rules = kb_flags.get("applied_labels", [])
+        if kb_flags.get("strict_ema"):
+            if last_price < ema50_now:
+                bull_score -= 10
+                bear_score += 6
+            elif last_price > ema50_now:
+                bear_score -= 10
+                bull_score += 6
+        if kb_flags.get("require_volume") and vol_ratio < 0.85:
+            bull_score -= 8
+            bear_score -= 8
+        if kb_flags.get("avoid_range") and adx_val < 17.0:
+            bull_score -= 8
+            bear_score -= 8
+    except Exception:
+        pass
 
     asset_spoken = _spoken_asset_name(ticker)
     sl_dist = max(atr_val * 1.45, last_price * 0.004)

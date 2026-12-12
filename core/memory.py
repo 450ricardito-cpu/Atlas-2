@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from pathlib import Path
 
@@ -19,6 +20,26 @@ def init_memory_db():
                 content TEXT NOT NULL,
                 outcome TEXT DEFAULT 'pendiente',
                 is_global INTEGER DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS trade_operations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_email TEXT NOT NULL,
+                market_mode TEXT NOT NULL,
+                asset TEXT NOT NULL,
+                timeframe TEXT NOT NULL,
+                direction TEXT NOT NULL,
+                entry_price REAL DEFAULT 0.0,
+                stop_loss REAL DEFAULT 0.0,
+                take_profit REAL DEFAULT 0.0,
+                confidence INTEGER DEFAULT 0,
+                candle_timing TEXT DEFAULT '',
+                notes TEXT DEFAULT '',
+                outcome TEXT DEFAULT 'pendiente',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -46,7 +67,7 @@ def add_memory(
                 "user_email": clean_email,
                 "category": category,
                 "title": title[:140],
-                "content": content[:1200],
+                "content": content[:2000],
                 "outcome": outcome,
                 "is_global": 1 if is_global else 0,
             },
@@ -54,7 +75,7 @@ def add_memory(
     with sqlite3.connect(DB_PATH) as conn:
         cur = conn.execute(
             "INSERT INTO atlas_memory (user_email, category, title, content, outcome, is_global) VALUES (?, ?, ?, ?, ?, ?)",
-            (clean_email, category, title[:140], content[:1200], outcome, 1 if is_global else 0),
+            (clean_email, category, title[:140], content[:2000], outcome, 1 if is_global else 0),
         )
         return int(cur.lastrowid)
 
@@ -67,18 +88,114 @@ def update_memory_outcome(memory_id: int, outcome: str):
         conn.execute("UPDATE atlas_memory SET outcome = ? WHERE id = ?", (outcome, memory_id))
 
 
-def get_memories(user_email: str, limit: int = 50) -> list[dict]:
-    if is_supabase_configured():
-        rows_sb = sb_select(
+def log_trade_operation(
+    user_email: str,
+    market_mode: str,
+    asset: str,
+    timeframe: str,
+    direction: str,
+    entry_price: float = 0.0,
+    stop_loss: float = 0.0,
+    take_profit: float = 0.0,
+    confidence: int = 0,
+    candle_timing: str = "",
+    notes: str = "",
+) -> int:
+    """Guarda cada operación en tabla dedicada (SQLite + Supabase/atlas_memory) para que nunca se pierda."""
+    init_memory_db()
+    clean_email = (user_email or "anonimo@atlas").strip().lower()
+    with sqlite3.connect(DB_PATH) as conn:
+        # Evitar duplicados idénticos en los últimos 90 segundos
+        dup = conn.execute(
+            """
+            SELECT id FROM trade_operations
+            WHERE user_email = ? AND asset = ? AND direction = ? AND timeframe = ?
+              AND created_at >= datetime('now', '-90 seconds')
+            ORDER BY id DESC LIMIT 1
+            """,
+            (clean_email, asset[:40], direction[:30], timeframe[:20]),
+        ).fetchone()
+        if dup:
+            return int(dup[0])
+        cur = conn.execute(
+            """
+            INSERT INTO trade_operations
+            (user_email, market_mode, asset, timeframe, direction, entry_price, stop_loss, take_profit, confidence, candle_timing, notes, outcome)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente')
+            """,
+            (
+                clean_email,
+                market_mode[:30],
+                asset[:40],
+                timeframe[:20],
+                direction[:30],
+                float(entry_price or 0.0),
+                float(stop_loss or 0.0),
+                float(take_profit or 0.0),
+                int(confidence or 0),
+                candle_timing[:180],
+                notes[:600],
+            ),
+        )
+        op_id = int(cur.lastrowid)
+
+    # Respaldo automático en atlas_memory (sincronizado con Supabase) para que nunca se pierda entre reinicios
+    summary = (
+        f"[{market_mode}] {asset} ({timeframe}) -> {direction} | Confianza: {confidence}%"
+        + (f" | Entrada: {entry_price:.6g} | SL: {stop_loss:.6g} | TP: {take_profit:.6g}" if entry_price else "")
+        + (f" | Vela: {candle_timing}" if candle_timing else "")
+    )
+    add_memory(clean_email, f"Operación {market_mode}", f"{asset} · {direction}", summary, outcome="pendiente", is_global=True)
+    return op_id
+
+
+def get_trade_history(user_email: str, limit: int = 40) -> list[dict]:
+    init_memory_db()
+    clean_email = (user_email or "").strip().lower()
+    with sqlite3.connect(DB_PATH) as conn:
+        rows = conn.execute(
+            """
+            SELECT id, market_mode, asset, timeframe, direction, entry_price, stop_loss, take_profit,
+                   confidence, candle_timing, notes, outcome, created_at
+            FROM trade_operations
+            WHERE user_email = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (clean_email, limit),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "market_mode": r[1],
+            "asset": r[2],
+            "timeframe": r[3],
+            "direction": r[4],
+            "entry_price": r[5],
+            "stop_loss": r[6],
+            "take_profit": r[7],
+            "confidence": r[8],
+            "candle_timing": r[9],
+            "notes": r[10],
+            "outcome": r[11],
+            "created_at": r[12],
+        }
+        for r in rows
+    ]
+
+
+def get_memories(user_email: str, limit: int = 80) -> list[dict]:
+    clean_email = (user_email or "").strip().lower()
+    sb_rows = []
+    if is_supabase_configured() and clean_email:
+        sb_rows = sb_select(
             "atlas_memory",
             {
-                "user_email": f"eq.{user_email.strip().lower()}",
+                "user_email": f"eq.{clean_email}",
                 "order": "id.desc",
                 "limit": str(limit),
             },
-        )
-        if rows_sb:
-            return rows_sb
+        ) or []
     init_memory_db()
     with sqlite3.connect(DB_PATH) as conn:
         rows = conn.execute(
@@ -89,9 +206,9 @@ def get_memories(user_email: str, limit: int = 50) -> list[dict]:
             ORDER BY id DESC
             LIMIT ?
             """,
-            (user_email.strip().lower(), limit),
+            (clean_email, limit),
         ).fetchall()
-    return [
+    local_rows = [
         {
             "id": r[0],
             "category": r[1],
@@ -103,20 +220,29 @@ def get_memories(user_email: str, limit: int = 50) -> list[dict]:
         }
         for r in rows
     ]
+    if not sb_rows:
+        return local_rows
+    seen = {(r.get("title", ""), r.get("content", "")[:80]) for r in sb_rows}
+    merged = list(sb_rows)
+    for lr in local_rows:
+        key = (lr.get("title", ""), lr.get("content", "")[:80])
+        if key not in seen:
+            seen.add(key)
+            merged.append(lr)
+    return merged[:limit]
 
 
-def get_global_memories(limit: int = 60) -> list[dict]:
+def get_global_memories(limit: int = 80) -> list[dict]:
+    sb_rows = []
     if is_supabase_configured():
-        rows_sb = sb_select(
+        sb_rows = sb_select(
             "atlas_memory",
             {
                 "is_global": "eq.1",
                 "order": "id.desc",
                 "limit": str(limit),
             },
-        )
-        if rows_sb:
-            return rows_sb
+        ) or []
     init_memory_db()
     with sqlite3.connect(DB_PATH) as conn:
         rows = conn.execute(
@@ -129,7 +255,7 @@ def get_global_memories(limit: int = 60) -> list[dict]:
             """,
             (limit,),
         ).fetchall()
-    return [
+    local_rows = [
         {
             "id": r[0],
             "category": r[1],
@@ -141,9 +267,26 @@ def get_global_memories(limit: int = 60) -> list[dict]:
         }
         for r in rows
     ]
+    if not sb_rows:
+        return local_rows
+    seen = {(r.get("title", ""), r.get("content", "")[:80]) for r in sb_rows}
+    merged = list(sb_rows)
+    for lr in local_rows:
+        key = (lr.get("title", ""), lr.get("content", "")[:80])
+        if key not in seen:
+            seen.add(key)
+            merged.append(lr)
+    return merged[:limit]
 
 
 def get_global_stats() -> tuple[int, int, int]:
+    if is_supabase_configured():
+        sb_rows = sb_select("atlas_memory", {"is_global": "eq.1", "order": "id.desc", "limit": "500"})
+        if sb_rows:
+            total = len(sb_rows)
+            users = len({(r.get("user_email") or "").strip().lower() for r in sb_rows if r.get("user_email")})
+            wins = sum(1 for r in sb_rows if r.get("outcome") == "Acertó")
+            return total, max(1, users), wins
     init_memory_db()
     with sqlite3.connect(DB_PATH) as conn:
         total = conn.execute("SELECT COUNT(*) FROM atlas_memory WHERE COALESCE(is_global, 1) = 1").fetchone()[0]
@@ -152,21 +295,69 @@ def get_global_stats() -> tuple[int, int, int]:
     return int(total), int(users), int(wins)
 
 
-def get_memory_context_text(user_email: str, max_items: int = 12) -> str:
-    personal = get_memories(user_email, limit=max(4, max_items // 2)) if user_email else []
-    global_items = get_global_memories(limit=max_items)
-    seen_ids = set()
-    combined = []
+def _priority_knowledge_items(user_email: str, max_items: int = 24) -> list[dict]:
+    """Prioriza SIEMPRE reglas enseñadas, videos estudiados, aciertos y fallos previos antes que logs genéricos."""
+    personal = get_memories(user_email, limit=80) if user_email else []
+    global_items = get_global_memories(limit=80)
+
+    priority_cats = {"Regla Usuario", "Estudio Video", "Conocimiento Guardado"}
+    rules_and_videos = []
+    outcomes = []
+    recent = []
+    seen_keys = set()
+
     for it in personal + global_items:
-        if it["id"] not in seen_ids:
-            seen_ids.add(it["id"])
-            combined.append(it)
-        if len(combined) >= max_items:
-            break
+        key = (it.get("category", ""), it.get("title", ""), (it.get("content", "") or "")[:70])
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        cat = it.get("category", "")
+        out = it.get("outcome", "")
+        if cat in priority_cats:
+            rules_and_videos.append(it)
+        elif out in ("Acertó", "Falló"):
+            outcomes.append(it)
+        else:
+            recent.append(it)
+
+    combined = rules_and_videos[: max_items - 6] + outcomes[:6] + recent
+    return combined[:max_items]
+
+
+def get_memory_context_text(user_email: str, max_items: int = 20) -> str:
+    combined = _priority_knowledge_items(user_email, max_items=max_items)
     if not combined:
         return "Sin recuerdos previos todavía."
     lines = []
     for it in combined:
-        scope = "Personal" if user_email and it.get("user_email") == user_email.strip().lower() else "Global"
-        lines.append(f"- [{scope} | {it['category']}] {it['title']} ({it['outcome']}): {it['content'][:220]}")
+        scope = "Personal" if user_email and (it.get("user_email") or "").lower() == user_email.strip().lower() else "Global"
+        lines.append(f"- [{scope} | {it['category']}] {it['title']} ({it['outcome']}): {(it['content'] or '')[:320]}")
     return "\n".join(lines)
+
+
+def extract_trading_rules_flags(user_email: str, ticker: str = "") -> dict:
+    """Convierte las reglas, videos y aciertos/fallos guardados en filtros ejecutables para el cerebro técnico."""
+    items = _priority_knowledge_items(user_email, max_items=30)
+    full_blob = " ".join(
+        f"{it.get('title', '')} {it.get('content', '')}".lower()
+        for it in items
+        if it.get("category") in ("Regla Usuario", "Estudio Video", "Conocimiento Guardado")
+        or it.get("outcome") in ("Acertó", "Falló")
+    )
+    flags = {
+        "strict_ema": bool(re.search(r"ema\s*(50|200)|contra\s*tendencia|a\s*favor\s*de\s*tendencia", full_blob)),
+        "require_volume": bool(re.search(r"volumen|sin\s*volumen|falsa\s*ruptura|fakeout", full_blob)),
+        "avoid_range": bool(re.search(r"rango|lateral|consolidaci[oó]n|adx|sin\s*fuerza", full_blob)),
+        "require_wick_or_sr": bool(re.search(r"mecha|rechazo|soporte|resistencia|pin\s*bar|envolvente", full_blob)),
+        "active_rules_count": sum(1 for it in items if it.get("category") in ("Regla Usuario", "Estudio Video", "Conocimiento Guardado")),
+        "applied_labels": [],
+    }
+    if flags["strict_ema"]:
+        flags["applied_labels"].append("Filtro EMA/Tendencia")
+    if flags["require_volume"]:
+        flags["applied_labels"].append("Confirmación de Volumen")
+    if flags["avoid_range"]:
+        flags["applied_labels"].append("Evitar Rango Lateral")
+    if flags["require_wick_or_sr"]:
+        flags["applied_labels"].append("Soporte/Resistencia y Mechas")
+    return flags

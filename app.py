@@ -38,7 +38,7 @@ except ImportError:
 from core.atlas_mind import ask_atlas_mind
 from core.supabase_store import is_supabase_configured, sb_delete, sb_insert, sb_select
 from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
-from core.memory import add_memory, get_global_memories, get_global_stats, get_memories, get_memory_context_text, init_memory_db, update_memory_outcome
+from core.memory import add_memory, get_global_memories, get_global_stats, get_memories, get_memory_context_text, get_trade_history, init_memory_db, log_trade_operation, update_memory_outcome
 from core.otc_vision import analyze_otc_image
 from core.regime import detect_market_regime
 from core.tournament import run_strategy_tournament
@@ -3412,6 +3412,17 @@ if active_tab == "Nube":
                 st.markdown(f"- **[{gm['category']}] {gm['title']}** (`{gm['outcome']}`): {gm['content'][:180]}")
 
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
+    st.subheader("📒 Registro Permanente de Operaciones (Sin Pérdidas)")
+    _trade_ops = get_trade_history(user["email"], limit=20)
+    if not _trade_ops:
+        st.caption("Aún no hay operaciones registradas. Cada análisis en Spot, Futuros u OTC se guarda automáticamente aquí.")
+    else:
+        for _op in _trade_ops[:12]:
+            _p_info = f" · Entrada `{_op['entry_price']:.6g}` | SL `{_op['stop_loss']:.6g}` | TP `{_op['take_profit']:.6g}`" if _op["entry_price"] else ""
+            st.markdown(f"- **[{_op['market_mode']}] {_op['asset']} ({_op['timeframe']})** → `{_op['direction']}` ({_op['confidence']}%){_p_info} · _{_op['created_at']}_")
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
     st.subheader("📚 Historial de Memoria y Aprendizaje")
     if not memories:
         st.info("Aún no hay recuerdos guardados. Escanea cualquier mercado o sube un video para que ATLAS empiece a aprender.")
@@ -4166,13 +4177,14 @@ elif active_tab == "OTC":
                     "confidence": res_vis.get("confidence", 0),
                 }
                 st.session_state["_otc_speak_now"] = True
-                add_memory(
-                    user["email"],
-                    "OTC Visual",
-                    f"{res_vis['pair']} ({res_vis['signal']})",
-                    res_vis["markdown"][:420],
-                    outcome="pendiente",
-                    is_global=True,
+                log_trade_operation(
+                    user_email=user["email"],
+                    market_mode="OTC Visual",
+                    asset=res_vis.get("pair", "OTC"),
+                    timeframe="OTC",
+                    direction=res_vis.get("signal", "ESPERAR"),
+                    confidence=int(res_vis.get("confidence", 0)),
+                    notes=res_vis.get("markdown", "")[:350],
                 )
 
         if "otc_last_analysis" in st.session_state:
@@ -4213,7 +4225,7 @@ else:
                     _mh = float(_macd.iloc[-1, 1]) if _macd is not None and not _macd.dropna().empty else 0.0
                     _va = float(_df["Volume"].tail(20).mean()) or 1.0
                     _vr = float(_df["Volume"].iloc[-1]) / _va
-                    _br = institutional_trade_brain(_df, sym, _reg, _w, _rn, _e20, _e50, _mh, _av, _vr, first_name, "ahora")
+                    _br = institutional_trade_brain(_df, sym, _reg, _w, _rn, _e20, _e50, _mh, _av, _vr, first_name, "ahora", user_email=user["email"])
                     _score = max(_br["bull_score"], _br["bear_score"])
                     _badge = "✅ COMPRAR" if _br["decision"] == "COMPRAR" else ("🔻 VENDER" if _br["decision"] == "VENDER" else "⏸️ ESPERAR")
                     return {
@@ -4356,6 +4368,7 @@ else:
                 first_name=first_name,
                 next_window=next_window,
                 is_welcome=_pending_welcome,
+                user_email=user["email"],
             )
             if _pending_welcome:
                 st.session_state["welcome_spoken"] = True
@@ -4370,8 +4383,23 @@ else:
             with bento_left:
                 st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
                 st.markdown(f'<div class="{sig_cls}">{sig_txt}</div>', unsafe_allow_html=True)
-                sl_val = (last_price - 1.5*atr_val) if "COMPRAR" in sig_txt else ((last_price + 1.5*atr_val) if "VENDER" in sig_txt else None)
-                tp_val = (last_price + 2.5*atr_val) if "COMPRAR" in sig_txt else ((last_price - 2.5*atr_val) if "VENDER" in sig_txt else None)
+                _is_long = any(k in sig_txt.upper() for k in ("LONG", "COMPRAR", "COMPRA"))
+                _is_short = any(k in sig_txt.upper() for k in ("SHORT", "VENDER", "VENTA"))
+                sl_val = (last_price - 1.5*atr_val) if _is_long else ((last_price + 1.5*atr_val) if _is_short else None)
+                tp_val = (last_price + 2.5*atr_val) if _is_long else ((last_price - 2.5*atr_val) if _is_short else None)
+                if _is_long or _is_short:
+                    log_trade_operation(
+                        user_email=user["email"],
+                        market_mode=active_tab,
+                        asset=ticker,
+                        timeframe=interval,
+                        direction="COMPRA" if _is_long else "VENTA",
+                        entry_price=last_price,
+                        stop_loss=sl_val or 0.0,
+                        take_profit=tp_val or 0.0,
+                        confidence=int(buy_pct if _is_long else (100 - buy_pct)),
+                        notes=sig_txt[:300],
+                    )
                 render_clean_area_chart(df, ticker, sl_price=sl_val, tp_price=tp_val)
                 st.markdown("</div>", unsafe_allow_html=True)
 
