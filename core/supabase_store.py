@@ -117,3 +117,21 @@ def sb_delete(table: str, filters: dict[str, str], timeout: float = 6.0) -> bool
         return resp.status_code in (200, 204)
     except Exception:
         return False
+
+
+def test_supabase_connection() -> tuple[bool, str]:
+    url, key = get_supabase_config()
+    if not url or not key:
+        return False, "Faltan SUPABASE_URL o SUPABASE_KEY en Secrets."
+    try:
+        resp = _SB_SESSION.get(
+            f"{url}/rest/v1/atlas_memory",
+            headers=_headers(key),
+            params={"select": "id", "limit": "1"},
+            timeout=5.0,
+        )
+        if resp.status_code == 200:
+            return True, "Conexión real verificada con tabla atlas_memory."
+        return False, f"Supabase respondió HTTP {resp.status_code}: {resp.text[:140]}"
+    except Exception as exc:
+        return False, f"Error de red con Supabase: {exc}"

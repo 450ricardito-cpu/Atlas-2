@@ -164,7 +164,7 @@ def get_trade_history(user_email: str, limit: int = 40) -> list[dict]:
             """,
             (clean_email, limit),
         ).fetchall()
-    return [
+    res = [
         {
             "id": r[0],
             "market_mode": r[1],
@@ -182,6 +182,33 @@ def get_trade_history(user_email: str, limit: int = 40) -> list[dict]:
         }
         for r in rows
     ]
+    if not res and is_supabase_configured() and clean_email:
+        sb_ops = sb_select(
+            "atlas_memory",
+            {
+                "user_email": f"eq.{clean_email}",
+                "category": "like.Operaci*",
+                "order": "id.desc",
+                "limit": str(limit),
+            },
+        ) or []
+        for s in sb_ops:
+            res.append({
+                "id": s.get("id", 0),
+                "market_mode": (s.get("category") or "Operación").replace("Operación ", ""),
+                "asset": s.get("title", ""),
+                "timeframe": "",
+                "direction": s.get("outcome", "pendiente"),
+                "entry_price": 0.0,
+                "stop_loss": 0.0,
+                "take_profit": 0.0,
+                "confidence": 0,
+                "candle_timing": "",
+                "notes": s.get("content", ""),
+                "outcome": s.get("outcome", "pendiente"),
+                "created_at": s.get("created_at", ""),
+            })
+    return res
 
 
 def get_memories(user_email: str, limit: int = 80) -> list[dict]:
@@ -220,8 +247,9 @@ def get_memories(user_email: str, limit: int = 80) -> list[dict]:
         }
         for r in rows
     ]
+    sb_rows = [r for r in sb_rows if r.get("category") != "CuentaATLAS"]
     if not sb_rows:
-        return local_rows
+        return [r for r in local_rows if r.get("category") != "CuentaATLAS"]
     seen = {(r.get("title", ""), r.get("content", "")[:80]) for r in sb_rows}
     merged = list(sb_rows)
     for lr in local_rows:
@@ -267,8 +295,9 @@ def get_global_memories(limit: int = 80) -> list[dict]:
         }
         for r in rows
     ]
+    sb_rows = [r for r in sb_rows if r.get("category") != "CuentaATLAS"]
     if not sb_rows:
-        return local_rows
+        return [r for r in local_rows if r.get("category") != "CuentaATLAS"]
     seen = {(r.get("title", ""), r.get("content", "")[:80]) for r in sb_rows}
     merged = list(sb_rows)
     for lr in local_rows:
