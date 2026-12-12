@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-from core.memory import get_memory_context_text
+from core.memory import extract_trading_rules_flags, get_memory_context_text
 
 _KNOWN_CURRENCIES = (
     "EUR", "USD", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD",
@@ -241,7 +241,7 @@ def _get_pair_personality(pair_str: str) -> str:
     return "Estructura OTC estándar; priorizar confluencia múltiple de tendencia, zona S/R y confirmación de vela sin perseguir impulsos agotados."
 
 
-def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_question: str = "") -> dict[str, Any]:
+def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_question: str = "", user_email: str = "") -> dict[str, Any]:
     """Motor visual OTC avanzado: reconstruye velas, mechas de rechazo, S/R, BOS, agotamiento y confluencia."""
     rgb = image.convert("RGB")
     w, h = rgb.size
@@ -445,6 +445,18 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
         call_score -= 22
         put_score -= 22
 
+    # Aplicar reglas aprendidas del usuario / Nube Global
+    try:
+        kb_flags = extract_trading_rules_flags(user_email, pair_detected)
+        if kb_flags.get("require_wick_or_sr") and not (near_support or near_resistance or bull_pinbar or bear_pinbar or bull_sweep or bear_sweep):
+            call_score -= 10
+            put_score -= 10
+        if kb_flags.get("avoid_range") and doji_chop:
+            call_score -= 12
+            put_score -= 12
+    except Exception:
+        pass
+
     # Umbral Institucional Estricto: mínimo 75% de confluencia y +20 pts de ventaja (cero entradas débiles de 62%)
     has_pa_call = bull_pinbar or bull_engulf or morning_star or bull_sweep or bull_bos
     has_pa_put = bear_pinbar or bear_engulf or evening_star or bear_sweep or bear_bos
@@ -567,14 +579,14 @@ def analyze_otc_image(
 ) -> dict[str, Any]:
     """Analiza una captura o pantalla compartida OTC: identifica la moneda real, lee velas/mechas y define entrada exacta."""
     if not api_key:
-        return _local_otc_cv_analysis(image, pair_hint=pair_hint, user_question=user_question)
+        return _local_otc_cv_analysis(image, pair_hint=pair_hint, user_question=user_question, user_email=user_email)
 
     try:
         from google import genai
         from google.genai import types
 
         client = genai.Client(api_key=api_key)
-        mem_ctx = get_memory_context_text(user_email, max_items=10)
+        mem_ctx = get_memory_context_text(user_email, max_items=24)
         ocr_pre = _ocr_detect_pair(image)
         q_extra = f"\nPregunta específica del usuario: {user_question}" if user_question else ""
         hint_extra = f"\nReferencia opcional: {pair_hint}" if pair_hint else ""
@@ -647,4 +659,4 @@ def analyze_otc_image(
             "spoken": spoken_out,
         }
     except Exception:
-        return _local_otc_cv_analysis(image, pair_hint=pair_hint, user_question=user_question)
+        return _local_otc_cv_analysis(image, pair_hint=pair_hint, user_question=user_question, user_email=user_email)
