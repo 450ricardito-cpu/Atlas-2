@@ -1819,7 +1819,26 @@ if st.session_state["user"] is None:
             hr_now = datetime.now().hour
             greet_lbl = "Buenos días" if hr_now < 12 else ("Buenas tardes" if hr_now < 19 else "Buenas noches")
 
-            # 1. "Buenas noches," centrado arriba en la web de afuera
+            # SEO semántico + Google Analytics / WhatsApp opcionales desde secrets
+            _ga_id = (_get_secret("GA_MEASUREMENT_ID") or "").strip()
+            if _ga_id and _ga_id.startswith("G-"):
+                components.html(
+                    f"""<script async src="https://www.googletagmanager.com/gtag/js?id={_ga_id}"></script>
+                    <script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments);}}
+                    gtag('js',new Date());gtag('config','{_ga_id}');</script>""",
+                    height=0,
+                )
+            _wa_num = re.sub(r"\D", "", _get_secret("WHATSAPP_NUMBER") or "")
+            if _wa_num:
+                st.markdown(
+                    f'<a href="https://wa.me/{_wa_num}?text=Hola%2C%20vengo%20de%20ATLAS%20Trading" target="_blank" '
+                    f'style="position:fixed;bottom:22px;right:22px;z-index:9999;background:#22C55E;color:#FFFFFF;'
+                    f'padding:0.68rem 1.05rem;border-radius:999px;font-weight:800;font-size:0.86rem;'
+                    f'text-decoration:none;box-shadow:0 10px 28px rgba(34,197,94,0.42);">💬 WhatsApp</a>',
+                    unsafe_allow_html=True,
+                )
+
+            # 1. "Buenas noches," centrado arriba en la web de afuera + H1 SEO
             st.markdown(
                 f"""
                 <div class="ag-greeting" style="margin:0.25rem 0 0.7rem 0;">
@@ -1836,7 +1855,7 @@ if st.session_state["user"] is None:
                       <path d="M4 19C7.5 19 9.5 5 12 5C14.5 5 16.5 19 20 19" stroke="url(#agLg)" stroke-width="3.2" stroke-linecap="round"/>
                     </svg>
                   </span>
-                  <span class="ag-greeting-txt">{greet_lbl},</span>
+                  <h1 style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">ATLAS Trading — Inteligencia Artificial para Spot, Futuros y OTC | Rojas Corporation</h1><span class="ag-greeting-txt">{greet_lbl},</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -2179,6 +2198,36 @@ if st.session_state["user"] is None:
                 """,
                 unsafe_allow_html=True,
             )
+            leg1, leg2, leg3 = st.columns(3, gap="small")
+            with leg1:
+                with st.popover("⚖️ Aviso Legal", use_container_width=True):
+                    st.markdown(
+                        "**Aviso Legal — Rojas Corporation (ATLAS)**\n\n"
+                        "ATLAS es una plataforma de análisis cuantitativo, educación financiera y asistencia con IA. "
+                        "Ningún análisis, señal o proyección constituye asesoría financiera personalizada ni garantiza rendimientos futuros."
+                    )
+            with leg2:
+                with st.popover("🔒 Política de Privacidad", use_container_width=True):
+                    st.markdown(
+                        "**Política de Privacidad**\n\n"
+                        "Los datos de registro (nombre y correo) se utilizan exclusivamente para autenticar tu cuenta y "
+                        "guardar tu historial y preferencias en la Nube de ATLAS. No vendemos ni compartimos tus datos con terceros."
+                    )
+            with leg3:
+                with st.popover("🍪 Política de Cookies", use_container_width=True):
+                    st.markdown(
+                        "**Política de Cookies**\n\n"
+                        "ATLAS utiliza cookies técnicas y almacenamiento de sesión estrictamente necesarios para mantener "
+                        "tu sesión iniciada, recordar tu preferencia de voz y acelerar la carga de la plataforma."
+                    )
+            if not st.session_state.get("cookies_accepted", False):
+                ck_l, ck_r = st.columns([4, 1], vertical_alignment="center")
+                with ck_l:
+                    st.caption("🍪 Usamos cookies técnicas esenciales para mantener tu sesión y mejorar la velocidad de ATLAS.")
+                with ck_r:
+                    if st.button("Aceptar cookies", key="accept_cookies_btn", use_container_width=True):
+                        st.session_state["cookies_accepted"] = True
+                        st.rerun()
 
         # --- VISTA 2: HABLA CON ATLAS (CONVERSACIÓN COMPLETA) ---
         elif cur_lt == "habla":
