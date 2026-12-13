@@ -20,7 +20,7 @@ import pandas as pd
 from core.memory import add_memory, get_memory_context_text, get_video_knowledge_summary
 from core.supabase_store import is_supabase_configured, sb_insert, sb_select
 try:
-    from core.data_loader import load_market_data
+    from core.data_loader import fetch_binance_live_snapshot, load_market_data
 except Exception:
     load_market_data = None  # type: ignore[assignment]
 
@@ -214,53 +214,175 @@ def _compute_atr_val(df: pd.DataFrame, period: int = 14) -> float:
     return float(val) if pd.notna(val) else float(close.iloc[-1] * 0.015)
 
 
+_STOPWORDS_TICKER = {
+    "QUE", "COMO", "ESTA", "ESTE", "ESTO", "PARA", "CON", "POR", "UNA", "UNO", "UNOS", "LOS", "LAS",
+    "DEL", "DESDE", "HACIA", "SOBRE", "ENTRE", "PERO", "SINO", "PORQUE", "CUANDO", "DONDE", "QUIEN",
+    "CUAL", "HOLA", "ATLAS", "PRECIO", "VALOR", "MONEDA", "TOKEN", "CRIPTO", "CRYPTO", "SPOT",
+    "FUTUROS", "FUTURES", "BINANCE", "BYBIT", "OKX", "KUCOIN", "LONG", "SHORT", "COMPRA", "VENTA",
+    "ANALIZA", "ANALISIS", "ANÁLISIS", "MERCADO", "TENDENCIA", "ENTRADA", "SALIDA", "STOP", "LOSS",
+    "TAKE", "PROFIT", "RSI", "ADX", "ATR", "MACD", "EMA", "SMC", "FVG", "BOS", "CHOCH", "USDT", "USD",
+    "BUSD", "USDC", "HOY", "AHORA", "VIVO", "REAL", "MAS", "MÁS", "MUY", "BIEN", "MAL", "MEJOR",
+    "TODO", "TODA", "TODOS", "ALGO", "NADA", "TIENE", "PUEDO", "PUEDE", "SUBIR", "BAJAR", "SUBE",
+    "BAJA", "DIME", "CUANTO", "CUÁNTO", "CUESTA", "VALE", "OPERO", "OPERAR", "OPERANDO", "EJEMPLO",
+    "DOLAR", "DÓLAR", "DOLARES", "DÓLARES", "EUR", "PESOS", "TIEMPO", "HORA", "DIA", "DÍA", "SEMANA",
+}
+
+
 def _detect_tickers_in_query(query: str) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     seen_tickers: set[str] = set()
+
     for pattern, ticker, label in _ASSET_ALIASES:
         if pattern.search(query) and ticker not in seen_tickers:
             seen_tickers.add(ticker)
             found.append((ticker, label))
-    if _TRADING_CONTEXT_RE.search(query):
+
+    # Pares explícitos tipo ICNT/USDT, BTC/USDT, ICNTUSDT
+    for m in re.finditer(r"\b([A-Za-z0-9]{2,10})(?:/USDT|USDT)\b", query, re.I):
+        base = m.group(1).upper()
+        if base not in _STOPWORDS_TICKER:
+            tk = f"{base}/USDT"
+            if tk not in seen_tickers and f"{base}-USD" not in seen_tickers:
+                seen_tickers.add(tk)
+                found.append((tk, f"{base} ({base}/USDT)"))
+
+    if _TRADING_CONTEXT_RE.search(query) or any(w in query.lower() for w in ("binance", "spot", "futuros", "moneda", "token", "cuesta", "vale", "precio", "operando", "opero")):
         ambiguous_trading = [
-            (re.compile(r"\bsol\b", re.I), "SOL-USD", "Solana (SOL/USD)"),
-            (re.compile(r"\blink\b", re.I), "LINK-USD", "Chainlink (LINK/USD)"),
-            (re.compile(r"\bsui\b", re.I), "SUI20947-USD", "Sui (SUI/USD)"),
+            (re.compile(r"\bsol\b", re.I), "SOL/USDT", "Solana (SOL/USDT)"),
+            (re.compile(r"\blink\b", re.I), "LINK/USDT", "Chainlink (LINK/USDT)"),
+            (re.compile(r"\bsui\b", re.I), "SUI/USDT", "Sui (SUI/USDT)"),
             (re.compile(r"\bmeta\b", re.I), "META", "Meta Platforms (META)"),
         ]
         for pat, tk, lbl in ambiguous_trading:
             if pat.search(query) and tk not in seen_tickers:
                 seen_tickers.add(tk)
                 found.append((tk, lbl))
-        # Detectar tickers explícitos tipo $NVDA o AAPL
-        for m in re.finditer(r"\$([A-Z]{1,5})\b", query):
-            tk = m.group(1)
-            if tk not in seen_tickers:
-                seen_tickers.add(tk)
-                found.append((tk, tk))
+
+        # Tickers con $ explícito ($NVDA, $ICNT)
+        for m in re.finditer(r"\$([A-Za-z0-9]{2,10})\b", query):
+            tk_raw = m.group(1).upper()
+            if tk_raw not in _STOPWORDS_TICKER:
+                snap = fetch_binance_live_snapshot(tk_raw)
+                tk = f"{tk_raw}/USDT" if snap else tk_raw
+                if tk not in seen_tickers:
+                    seen_tickers.add(tk)
+                    found.append((tk, f"{tk_raw} ({tk})" if snap else tk_raw))
+
+        # Cualquier token cripto alfanumérico (ej: icnt, 0g, hype, virtual) validado contra Binance/Bybit en vivo
+        if len(found) < 2:
+            for m in re.finditer(r"\b([A-Za-z0-9]{2,10})\b", query):
+                cand = m.group(1).upper()
+                if cand in _STOPWORDS_TICKER or cand.isdigit():
+                    continue
+                if any(cand in s for s in seen_tickers):
+                    continue
+                if f"{cand}/USDT" in seen_tickers or f"{cand}-USD" in seen_tickers:
+                    continue
+                snap = fetch_binance_live_snapshot(cand)
+                if snap:
+                    tk = f"{cand}/USDT"
+                    seen_tickers.add(tk)
+                    found.append((tk, f"{cand} ({cand}/USDT)"))
+                    if len(found) >= 2:
+                        break
+
     return found[:2]
+
+
+def _tf_bias_summary(df_tf) -> dict[str, Any] | None:
+    try:
+        if df_tf is None or df_tf.empty or len(df_tf) < 22:
+            return None
+        c = df_tf["Close"].astype(float)
+        p = float(c.iloc[-1])
+        e20 = float(c.ewm(span=20, adjust=False).mean().iloc[-1])
+        e50 = float(c.ewm(span=50, adjust=False).mean().iloc[-1])
+        rsi = _compute_rsi(c, 14)
+        bias = "alcista" if p > e20 > e50 else ("bajista" if p < e20 < e50 else "mixto")
+        return {"bias": bias, "rsi": rsi, "ema20": e20, "ema50": e50}
+    except Exception:
+        return None
+
+
+def _active_session_utc() -> str:
+    try:
+        from datetime import datetime, timezone
+        h = datetime.now(timezone.utc).hour
+        if 12 <= h < 16:
+            return "Solapamiento Londres–Nueva York (máxima liquidez institucional)"
+        if 7 <= h < 12:
+            return "Sesión de Londres (expansión europea)"
+        if 16 <= h < 21:
+            return "Sesión de Nueva York (tarde)"
+        return "Sesión Asiática / Pre-Londres (rango y acumulación)"
+    except Exception:
+        return "Sesión global"
 
 
 def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
     try:
-        df_1d = load_market_data(ticker, period="6mo", interval="1d")
-        if df_1d is None or df_1d.empty or len(df_1d) < 25:
-            return None
+        is_crypto = ticker.endswith("-USD") or "/USDT" in ticker
+        base_sym = ticker.split("/")[0].replace("-USD", "").strip().upper() if is_crypto else None
+        live_snap = fetch_binance_live_snapshot(base_sym) if base_sym else None
+
+        df_1d = None
+        if is_crypto and base_sym:
+            # Priorizar Binance Spot -> Binance Futuros -> Yahoo Finance
+            for tk_try in (f"{base_sym}/USDT", f"{base_sym}/USDT:USDT", f"{base_sym}-USD"):
+                try:
+                    df_try = load_market_data(tk_try, period="6mo", interval="1d")
+                    if df_try is not None and not df_try.empty and len(df_try) >= 15:
+                        df_1d = df_try
+                        ticker = tk_try
+                        break
+                except Exception:
+                    continue
+        else:
+            df_1d = load_market_data(ticker, period="6mo", interval="1d")
+
+        if df_1d is None or df_1d.empty or len(df_1d) < 12:
+            # Si es moneda nueva con menos de 12 velas diarias, usar velas de 1H para análisis técnico real
+            if is_crypto and base_sym:
+                for tk_try in (f"{base_sym}/USDT:USDT", f"{base_sym}/USDT"):
+                    try:
+                        df_try = load_market_data(tk_try, period="1mo", interval="1h")
+                        if df_try is not None and not df_try.empty and len(df_try) >= 20:
+                            df_1d = df_try
+                            ticker = tk_try
+                            break
+                    except Exception:
+                        continue
+            if df_1d is None or df_1d.empty or len(df_1d) < 12:
+                return None
 
         close = df_1d["Close"].astype(float)
+        high = df_1d["High"].astype(float)
+        low = df_1d["Low"].astype(float)
+        open_s = df_1d["Open"].astype(float) if "Open" in df_1d.columns else close
+        vol_s = df_1d["Volume"].astype(float) if "Volume" in df_1d.columns else pd.Series(np.ones(len(close)), index=close.index)
+
+        # Precio real en vivo desde Binance Spot/Futuros si existe, si no último cierre
         price = float(close.iloc[-1])
+        if live_snap:
+            live_p = live_snap.get("spot_price") or live_snap.get("futures_price")
+            if live_p and live_p > 0:
+                price = float(live_p)
+
         prev_1d = float(close.iloc[-2]) if len(close) >= 2 else price
         prev_5d = float(close.iloc[-6]) if len(close) >= 6 else price
-        chg_1d = ((price / prev_1d) - 1.0) * 100.0 if prev_1d else 0.0
+        chg_1d = float(live_snap["chg_24h"]) if (live_snap and live_snap.get("chg_24h") is not None) else (((price / prev_1d) - 1.0) * 100.0 if prev_1d else 0.0)
         chg_5d = ((price / prev_5d) - 1.0) * 100.0 if prev_5d else 0.0
 
-        ema20 = float(close.ewm(span=20, adjust=False).mean().iloc[-1])
-        ema50 = float(close.ewm(span=50, adjust=False).mean().iloc[-1])
+        ema20 = float(close.ewm(span=min(20, len(close)), adjust=False).mean().iloc[-1])
+        ema50 = float(close.ewm(span=min(50, len(close)), adjust=False).mean().iloc[-1])
         ema200 = float(close.ewm(span=200, adjust=False).mean().iloc[-1]) if len(close) >= 120 else None
         rsi14 = _compute_rsi(close, 14)
         adx14 = _compute_adx_val(df_1d, 14)
         atr14 = _compute_atr_val(df_1d, 14)
         atr_pct = (atr14 / price) * 100.0 if price else 0.0
+
+        avg_vol_20 = float(vol_s.tail(20).mean()) if len(vol_s) >= 5 else 1.0
+        vol_ratio = float(vol_s.iloc[-1]) / max(1e-9, avg_vol_20)
 
         ema12 = close.ewm(span=12, adjust=False).mean()
         ema26 = close.ewm(span=26, adjust=False).mean()
@@ -268,22 +390,108 @@ def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
         macd_sig = macd_line.ewm(span=9, adjust=False).mean()
         macd_hist = float((macd_line - macd_sig).iloc[-1])
 
-        swing_high_20 = float(df_1d["High"].tail(20).max())
-        swing_low_20 = float(df_1d["Low"].tail(20).min())
+        # Bandas de Bollinger (20, 2)
+        sma20 = float(close.tail(20).mean())
+        std20 = float(close.tail(20).std()) if len(close) >= 20 else atr14
+        if not np.isfinite(std20) or std20 <= 0:
+            std20 = max(atr14, price * 0.005)
+        bb_upper = sma20 + 2.0 * std20
+        bb_lower = sma20 - 2.0 * std20
+        bb_pos_pct = ((price - bb_lower) / max(1e-9, bb_upper - bb_lower)) * 100.0
 
-        # Lectura horaria (1h) para precisión táctica intradía
+        # Swing 20D + Fibonacci + Zona Discount/Premium
+        swing_high_20 = float(high.tail(20).max())
+        swing_low_20 = float(low.tail(20).min())
+        rng_20 = max(1e-9, swing_high_20 - swing_low_20)
+        eq_50 = (swing_high_20 + swing_low_20) * 0.5
+        fib_382 = swing_high_20 - 0.382 * rng_20
+        fib_618 = swing_high_20 - 0.618 * rng_20
+        zone_pos = "Discount (<50%)" if price <= eq_50 else "Premium (>50%)"
+
+        # Estructura SMC: BOS / CHoCH + FVG + Order Block
+        prev_hi_12 = float(high.iloc[-18:-5].max()) if len(df_1d) >= 18 else swing_high_20
+        prev_lo_12 = float(low.iloc[-18:-5].min()) if len(df_1d) >= 18 else swing_low_20
+        smc_struct = "Consolidación interna"
+        if price > prev_hi_12 and price > ema50:
+            smc_struct = "BOS Alcista (ruptura de máximo previo)"
+        elif price < prev_lo_12 and price < ema50:
+            smc_struct = "BOS Bajista (ruptura de mínimo previo)"
+        elif price > prev_hi_12 and price < ema50:
+            smc_struct = "Posible CHoCH Alcista (giro temprano)"
+        elif price < prev_lo_12 and price > ema50:
+            smc_struct = "Posible CHoCH Bajista (giro temprano)"
+
+        fvg_note = "Sin FVG reciente sin mitigar"
+        for idx in range(len(df_1d) - 1, max(2, len(df_1d) - 12), -1):
+            c_low_now = float(low.iloc[idx])
+            c_high_2ago = float(high.iloc[idx - 2])
+            c_high_now = float(high.iloc[idx])
+            c_low_2ago = float(low.iloc[idx - 2])
+            if c_low_now > c_high_2ago:
+                fvg_note = f"FVG Alcista en {_format_price(c_high_2ago)}–{_format_price(c_low_now)}"
+                break
+            if c_high_now < c_low_2ago:
+                fvg_note = f"FVG Bajista en {_format_price(c_high_now)}–{_format_price(c_low_2ago)}"
+                break
+
+        ob_note = "Sin Order Block claro reciente"
+        for idx in range(len(df_1d) - 2, max(1, len(df_1d) - 10), -1):
+            body_prev = float(close.iloc[idx] - open_s.iloc[idx])
+            body_next = float(close.iloc[idx + 1] - open_s.iloc[idx + 1])
+            if body_prev < 0 and body_next > abs(body_prev) * 1.4:
+                ob_note = f"Order Block Alcista ({_format_price(float(low.iloc[idx]))}–{_format_price(float(high.iloc[idx]))})"
+                break
+            if body_prev > 0 and body_next < -abs(body_prev) * 1.4:
+                ob_note = f"Order Block Bajista ({_format_price(float(low.iloc[idx]))}–{_format_price(float(high.iloc[idx]))})"
+                break
+
+        # Confluencia Multi-Temporal: 15m, 1h, 4h y 1D
+        tf_biases: dict[str, str] = {"1D": "alcista" if price > ema20 > ema50 else ("bajista" if price < ema20 < ema50 else "mixto")}
         h1_note = ""
         try:
             df_1h = load_market_data(ticker, period="1mo", interval="1h")
-            if df_1h is not None and len(df_1h) >= 25:
-                c1h = df_1h["Close"].astype(float)
-                rsi_1h = _compute_rsi(c1h, 14)
-                e20_1h = float(c1h.ewm(span=20, adjust=False).mean().iloc[-1])
-                e50_1h = float(c1h.ewm(span=50, adjust=False).mean().iloc[-1])
-                bias_1h = "alcista" if e20_1h > e50_1h else "bajista"
-                h1_note = f"1H: sesgo {bias_1h}, RSI(14)={rsi_1h:.1f}"
+            s1h = _tf_bias_summary(df_1h)
+            if s1h:
+                tf_biases["1H"] = s1h["bias"]
+                h1_note = f"1H: {s1h['bias']} (RSI {s1h['rsi']:.1f})"
+            if df_1h is not None and len(df_1h) >= 80:
+                df_4h = df_1h.resample("4h").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"}).dropna()
+                s4h = _tf_bias_summary(df_4h)
+                if s4h:
+                    tf_biases["4H"] = s4h["bias"]
         except Exception:
             pass
+        try:
+            df_15m = load_market_data(ticker, period="5d", interval="15m")
+            s15m = _tf_bias_summary(df_15m)
+            if s15m:
+                tf_biases["15M"] = s15m["bias"]
+        except Exception:
+            pass
+
+        bull_tfs = sum(1 for v in tf_biases.values() if v == "alcista")
+        bear_tfs = sum(1 for v in tf_biases.values() if v == "bajista")
+        total_tfs = len(tf_biases)
+        mtf_summary = ", ".join(f"{k}:{v}" for k, v in tf_biases.items())
+
+        # Derivados Futuros (Funding Rate, Open Interest, Basis Spot vs Futuros, Apalancamiento seguro)
+        fut_note = ""
+        if live_snap:
+            parts_f = []
+            if live_snap.get("spot_price"):
+                parts_f.append(f"Spot={_format_price(live_snap['spot_price'])}")
+            if live_snap.get("futures_price"):
+                parts_f.append(f"Futuros={_format_price(live_snap['futures_price'])}")
+            if live_snap.get("funding_rate_pct") is not None:
+                fr = live_snap["funding_rate_pct"]
+                fr_tag = "sobre-apalancado alcista" if fr > 0.03 else ("presión corta / posible short squeeze" if fr < -0.015 else "neutro")
+                parts_f.append(f"Funding={fr:+.4f}% ({fr_tag})")
+            if live_snap.get("open_interest"):
+                parts_f.append(f"OI={live_snap['open_interest']:,.0f} {base_sym}")
+            if parts_f:
+                fut_note = " | ".join(parts_f)
+
+        max_lev = "2x–3x" if atr_pct >= 6.0 else ("4x–5x" if atr_pct >= 3.0 else "6x–10x")
 
         # Régimen y sesgo institucional
         if adx14 < 18.0:
@@ -295,21 +503,26 @@ def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
         else:
             regime = "Transición / Consolidación Mixta"
 
-        # Filtro anti-sobreoperación (1:1.85 R:R)
-        sl_dist = max(atr14 * 1.5, price * 0.005)
-        tp_dist = sl_dist * 1.85
-        if adx14 >= 18.0 and price > ema20 > ema50 and rsi14 < 72.0 and macd_hist > 0:
-            action = "SESGO ALCISTA (Long en retroceso a EMA20 / zona de demanda)"
+        # Plan Operativo con TP1 (1:1.25), TP2 (1:1.85), TP3 (1:2.50) e Invalidación
+        sl_dist = max(atr14 * 1.4, price * 0.006)
+        if adx14 >= 18.0 and price > ema20 > ema50 and rsi14 < 73.0 and (macd_hist > 0 or bull_tfs >= 2):
+            action = f"SESGO ALCISTA ({bull_tfs}/{total_tfs} temporalidades a favor; ideal pullback a EMA20/Discount, máx. {max_lev} en Futuros)"
             sl_price = price - sl_dist
-            tp_price = price + tp_dist
-        elif adx14 >= 18.0 and price < ema20 < ema50 and rsi14 > 28.0 and macd_hist < 0:
-            action = "SESGO BAJISTA (Short en rebote a EMA20 / zona de oferta)"
+            tp1_price = price + sl_dist * 1.25
+            tp_price = price + sl_dist * 1.85
+            tp3_price = price + sl_dist * 2.50
+        elif adx14 >= 18.0 and price < ema20 < ema50 and rsi14 > 27.0 and (macd_hist < 0 or bear_tfs >= 2):
+            action = f"SESGO BAJISTA ({bear_tfs}/{total_tfs} temporalidades a favor; ideal rebote a EMA20/Premium, máx. {max_lev} en Futuros)"
             sl_price = price + sl_dist
-            tp_price = price - tp_dist
+            tp1_price = price - sl_dist * 1.25
+            tp_price = price - sl_dist * 1.85
+            tp3_price = price - sl_dist * 2.50
         else:
-            action = "ESPERAR / SIN CONFLUENCIA LIMPIA (no forzar entrada)"
+            action = f"ESPERAR / SIN CONFLUENCIA LIMPIA ({mtf_summary}; esperar ruptura confirmada o retorno a Fib 0.618, máx. {max_lev})"
             sl_price = None
+            tp1_price = None
             tp_price = None
+            tp3_price = None
 
         return {
             "ticker": ticker,
@@ -324,13 +537,31 @@ def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
             "adx14": adx14,
             "atr14": atr14,
             "atr_pct": atr_pct,
+            "vol_ratio": vol_ratio,
             "macd_hist": macd_hist,
+            "bb_upper": bb_upper,
+            "bb_lower": bb_lower,
+            "bb_pos_pct": bb_pos_pct,
             "swing_high_20": swing_high_20,
             "swing_low_20": swing_low_20,
+            "eq_50": eq_50,
+            "fib_382": fib_382,
+            "fib_618": fib_618,
+            "zone_pos": zone_pos,
+            "smc_struct": smc_struct,
+            "fvg_note": fvg_note,
+            "ob_note": ob_note,
+            "mtf_summary": mtf_summary,
+            "session": _active_session_utc(),
+            "fut_note": fut_note,
+            "max_lev": max_lev,
+            "exchange_src": (live_snap.get("exchange") if live_snap else "Mercado en vivo"),
             "regime": regime,
             "action": action,
             "sl_price": sl_price,
+            "tp1_price": tp1_price,
             "tp_price": tp_price,
+            "tp3_price": tp3_price,
             "h1_note": h1_note,
             "last_bar_date": str(df_1d.index[-1])[:16],
         }
@@ -355,21 +586,26 @@ def _format_live_market_block(metrics: dict[str, Any]) -> str:
     lo_str = _format_price(metrics["swing_low_20"])
 
     dir_txt = "subió" if metrics["chg_1d"] >= 0 else "bajó"
+    src_tag = metrics.get("exchange_src") or "Mercado en vivo"
     spoken_intro = (
-        f"**{metrics['label']}** cotiza ahora mismo en **{p_str} dólares**, y {dir_txt} un **{abs(metrics['chg_1d']):.2f}%** en el último día. "
-        f"El mercado muestra **{metrics['regime'].lower()}**, con un soporte clave cerca de **{lo_str} dólares** y resistencia en **{hi_str} dólares**. "
-        f"La recomendación actual es: **{metrics['action'].lower()}**."
+        f"**{metrics['label']}** ({src_tag}) cotiza ahora mismo en **{p_str} dólares**, y {dir_txt} un **{abs(metrics['chg_1d']):.2f}%** en 24h "
+        f"({metrics['chg_5d']:+.2f}% en 5 días). Muestra **{metrics['regime'].lower()}**, con soporte clave en **{lo_str} dólares** y resistencia en **{hi_str} dólares**. "
+        f"Veredicto actual: **{metrics['action'].lower()}**."
     )
     lines = [
         spoken_intro,
         "",
-        f"- **Estructura EMA (1D):** EMA20={e20_str} USD | EMA50={e50_str} USD | EMA200={e200_str}",
-        f"- **Momentum y Fuerza:** RSI(14)={metrics['rsi14']:.1f} | ADX(14)={metrics['adx14']:.1f} | Hist. MACD={metrics['macd_hist']:+.4f}",
-        f"- **Volatilidad (20D):** ATR(14)={_format_price(metrics['atr14'])} USD ({metrics['atr_pct']:.2f}%)" + (f" | {metrics['h1_note']}" if metrics["h1_note"] else ""),
+        f"- **Confluencia Multi-Temporal:** `{metrics['mtf_summary']}` | **Sesión:** {metrics['session']}",
+        f"- **Estructura EMA:** EMA20={e20_str} USD | EMA50={e50_str} USD | EMA200={e200_str}",
+        f"- **SMC & Zonas:** {metrics['smc_struct']} | {metrics['ob_note']} | {metrics['fvg_note']}",
+        f"- **Fibonacci (20D) & Bollinger:** Zona **{metrics['zone_pos']}** (Eq 50%={_format_price(metrics['eq_50'])} USD, Fib 0.382={_format_price(metrics['fib_382'])} USD, Fib 0.618={_format_price(metrics['fib_618'])} USD) | BB Pos={metrics['bb_pos_pct']:.0f}%",
+        f"- **Momentum, Volumen y Volatilidad:** RSI(14)={metrics['rsi14']:.1f} | ADX(14)={metrics['adx14']:.1f} | MACD={metrics['macd_hist']:+.4f} | Vol={metrics.get('vol_ratio', 1.0):.2f}x | ATR={_format_price(metrics['atr14'])} USD ({metrics['atr_pct']:.2f}%)",
     ]
+    if metrics.get("fut_note"):
+        lines.append(f"- **Spot & Futuros en vivo:** {metrics['fut_note']} | Apalancamiento máx. sugerido: **{metrics['max_lev']}**")
     if metrics["sl_price"] is not None and metrics["tp_price"] is not None:
         lines.append(
-            f"- **Niveles de referencia (1:1.85):** Stop Loss={_format_price(metrics['sl_price'])} USD | Take Profit={_format_price(metrics['tp_price'])} USD"
+            f"- **Plan Operativo (1:1.25 / 1:1.85 / 1:2.50):** SL/Invalidación={_format_price(metrics['sl_price'])} USD | TP1={_format_price(metrics['tp1_price'])} USD | TP2={_format_price(metrics['tp_price'])} USD | TP3={_format_price(metrics['tp3_price'])} USD"
         )
     return "\n".join(lines)
 
@@ -1381,7 +1617,7 @@ def ask_atlas_mind(
                 "2. CERO ALUCINACIONES: Nunca inventes precios de mercado, porcentajes, noticias, fechas ni citas. Si un dato en vivo o cifra exacta no aparece en el contexto o en Google Search, dilo con honestidad en lugar de rellenar.\n"
                 "3. TRADING Y MERCADOS CON RIGOR: Cuando analices activos (Spot, Futuros, Forex, Cripto, OTC), integra los DATOS DE MERCADO EN VIVO (precio en dólares '$XX,XXX USD', EMA 20/50/200, RSI, ADX, ATR, liquidez/SMC y gestión de riesgo 1:1.85) explicando el porqué de cada nivel.\n"
                 "4. MEMORIA ACTIVA DE VIDEOS Y REGLAS: Si hay estrategias aprendidas de los videos o reglas guardadas del usuario relevantes, aplícalas activamente y menciónalo con naturalidad.\n"
-                "5. DIRECTO AL PUNTO: Arranca respondiendo desde la primera frase sin saludos repetitivos ni relleno."
+                "5. PRECIO EXACTO DE EXCHANGE: Si aparece un precio en DATOS DE MERCADO EN VIVO (Binance Spot/Futuros), usa ESE precio exacto; jamás lo reemplaces por cifras viejas de búsquedas web.\n                6. DIRECTO AL PUNTO: Arranca respondiendo desde la primera frase sin saludos repetitivos ni relleno."
             )
 
             ctx_parts: list[str] = []

@@ -1,3 +1,4 @@
+import re
 import ccxt
 import pandas as pd
 import yfinance as yf
@@ -46,9 +47,9 @@ def load_market_data(ticker: str = "BTC-USD", period: str = "2y", interval: str 
         is_futures = ":" in ticker
         mode_key = "futures" if is_futures else "spot"
         base_order = (
-            ["kucoinfutures", "okx", "bybit", "binanceusdm"]
+            ["binanceusdm", "bybit", "okx", "kucoinfutures"]
             if is_futures
-            else ["kucoin", "okx", "bybit", "binance"]
+            else ["binance", "bybit", "okx", "kucoin"]
         )
         cached_ex = _WORKING_EXCHANGE.get(mode_key)
         exchange_order = ([cached_ex] + [e for e in base_order if e != cached_ex]) if cached_ex else base_order
@@ -157,7 +158,7 @@ def load_resampled_intraday(ticker: str, tf_label: str) -> pd.DataFrame:
 def list_all_crypto_pairs(futures: bool = False) -> list[str]:
     """Obtiene pares en Binance/KuCoin/Bybit con timeout rápido y respaldo instantáneo."""
     mode_key = "futures" if futures else "spot"
-    base_order = ["kucoinfutures", "bybit", "binanceusdm"] if futures else ["kucoin", "bybit", "binance"]
+    base_order = ["binanceusdm", "bybit", "kucoinfutures"] if futures else ["binance", "bybit", "kucoin"]
     cached_ex = _WORKING_PAIRS_EXCHANGE.get(mode_key)
     exchange_order = ([cached_ex] + [e for e in base_order if e != cached_ex]) if cached_ex else base_order
     priority = [
@@ -187,3 +188,111 @@ def list_all_crypto_pairs(futures: bool = False) -> list[str]:
         except Exception:
             continue
     return _FALLBACK_FUTURES_PAIRS if futures else _FALLBACK_SPOT_PAIRS
+
+
+def fetch_binance_live_snapshot(symbol_base: str) -> dict | None:
+    """Obtiene precio exacto en tiempo real desde Binance Spot y Binance Futuros (con respaldo Bybit/OKX)."""
+    import requests
+
+    sym = re.sub(r"[^A-Z0-9]", "", (symbol_base or "").upper())
+    if not sym:
+        return None
+    pair = f"{sym}USDT"
+    out: dict = {
+        "symbol": sym,
+        "pair": f"{sym}/USDT",
+        "spot_price": None,
+        "futures_price": None,
+        "mark_price": None,
+        "chg_24h": None,
+        "volume_24h": None,
+        "funding_rate_pct": None,
+        "open_interest": None,
+        "exchange": None,
+    }
+
+    # 1. Binance Spot 24h
+    try:
+        r = requests.get(f"https://api.binance.com/api/v3/ticker/24hr?symbol={pair}", timeout=2.5)
+        if r.status_code == 200:
+            d = r.json()
+            p = float(d.get("lastPrice") or 0)
+            if p > 0:
+                out["spot_price"] = p
+                out["chg_24h"] = float(d.get("priceChangePercent") or 0)
+                out["volume_24h"] = float(d.get("quoteVolume") or 0)
+                out["exchange"] = "Binance Spot"
+    except Exception:
+        pass
+
+    # 2. Binance Futures USDT-M (24hr + premiumIndex + Open Interest)
+    try:
+        r = requests.get(f"https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={pair}", timeout=2.5)
+        if r.status_code == 200:
+            d = r.json()
+            fp = float(d.get("lastPrice") or 0)
+            if fp > 0:
+                out["futures_price"] = fp
+                if out["chg_24h"] is None:
+                    out["chg_24h"] = float(d.get("priceChangePercent") or 0)
+                if out["volume_24h"] is None:
+                    out["volume_24h"] = float(d.get("quoteVolume") or 0)
+                out["exchange"] = "Binance Spot + Futuros" if out["spot_price"] else "Binance Futuros"
+    except Exception:
+        pass
+
+    try:
+        r = requests.get(f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={pair}", timeout=2.5)
+        if r.status_code == 200:
+            d = r.json()
+            mp = float(d.get("markPrice") or 0)
+            fr = float(d.get("lastFundingRate") or 0) * 100.0
+            if mp > 0:
+                out["mark_price"] = mp
+                out["funding_rate_pct"] = fr
+                if out["futures_price"] is None:
+                    out["futures_price"] = mp
+                    out["exchange"] = out["exchange"] or "Binance Futuros"
+    except Exception:
+        pass
+
+    try:
+        r = requests.get(f"https://fapi.binance.com/fapi/v1/openInterest?symbol={pair}", timeout=2.5)
+        if r.status_code == 200:
+            d = r.json()
+            oi = float(d.get("openInterest") or 0)
+            if oi > 0:
+                out["open_interest"] = oi
+    except Exception:
+        pass
+
+    # 3. Respaldo Bybit Spot / Linear si Binance no devolvió precio (ej. IP restringida o listado en Bybit)
+    if out["spot_price"] is None and out["futures_price"] is None:
+        for cat in ("linear", "spot"):
+            try:
+                r = requests.get(f"https://api.bybit.com/v5/market/tickers?category={cat}&symbol={pair}", timeout=2.5)
+                if r.status_code == 200:
+                    lst = (r.json().get("result") or {}).get("list") or []
+                    if lst:
+                        it = lst[0]
+                        lp = float(it.get("lastPrice") or 0)
+                        if lp > 0:
+                            if cat == "linear":
+                                out["futures_price"] = lp
+                                if it.get("fundingRate"):
+                                    out["funding_rate_pct"] = float(it["fundingRate"]) * 100.0
+                                if it.get("openInterest"):
+                                    out["open_interest"] = float(it["openInterest"])
+                            else:
+                                out["spot_price"] = lp
+                            if out["chg_24h"] is None and it.get("price24hPcnt"):
+                                out["chg_24h"] = float(it["price24hPcnt"]) * 100.0
+                            if out["volume_24h"] is None and it.get("turnover24h"):
+                                out["volume_24h"] = float(it["turnover24h"])
+                            out["exchange"] = f"Bybit ({cat})"
+            except Exception:
+                continue
+
+    if out["spot_price"] is None and out["futures_price"] is None:
+        return None
+    return out

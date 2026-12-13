@@ -346,6 +346,13 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
     avg_rng_prev = float(np.mean([c["range"] for c in candles[-6:-1]])) if len(candles) >= 6 else last_c["range"]
     squeeze_breakout = last_c["range"] > avg_rng_prev * 1.35 and last_c["body_ratio"] >= 0.50
 
+    # Aceleración de momentum y FVG visual (desequilibrio de 3 velas)
+    prev_body_avg = float(np.mean([c["body_ratio"] for c in candles[-9:-3]])) if len(candles) >= 9 else 0.35
+    rec_body_avg = float(np.mean([c["body_ratio"] for c in last3]))
+    mom_accel = rec_body_avg / max(0.08, prev_body_avg)
+    bull_fvg_vis = c_prev2["high_y"] > last_c["low_y"] and prev_c["dir"] > 0 and prev_c["body_ratio"] >= 0.45
+    bear_fvg_vis = c_prev2["low_y"] < last_c["high_y"] and prev_c["dir"] < 0 and prev_c["body_ratio"] >= 0.45
+
     doji_chop = sum(1 for c in last3 if c["dir"] == 0 or c["body_ratio"] < 0.20) >= 2
     pair_profile = _get_pair_personality(pair_detected)
 
@@ -417,6 +424,18 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
     elif squeeze_breakout and last_c["dir"] < 0:
         put_score += 14
         put_reasons.append("expansión bajista tras compresión")
+
+    if bull_fvg_vis:
+        call_score += 10
+        call_reasons.append("desequilibrio FVG alcista")
+    if bear_fvg_vis:
+        put_score += 10
+        put_reasons.append("desequilibrio FVG bajista")
+    if mom_accel >= 1.25:
+        if micro_slope > 0:
+            call_score += 8
+        elif micro_slope < 0:
+            put_score += 8
 
     if bull_pct >= 62:
         call_score += 12
@@ -557,7 +576,8 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
         f"- **🕯️ En qué vela entrar:** **{candle_timing}**\n"
         f"- **🎯 Plan / Entrada:** {entry_desc}\n"
         f"- **📊 Estructura:** Macro **{macro_txt}** | Micro **{micro_txt}** | Ubicación: **{zone_txt}**\n"
-        f"- **🕯️ Acción del Precio:** {last_candle_txt} | Presión reciente: **{bull_pct:.0f}% verde / {bear_pct:.0f}% roja**"
+        f"- **🕯️ Acción del Precio:** {last_candle_txt} | Presión: **{bull_pct:.0f}% verde / {bear_pct:.0f}% roja** | Aceleración: **{mom_accel:.2f}x**"
+        f"\n- **📐 Matriz de Confluencia:** Score CALL **{max(0, call_score)} pts** vs PUT **{max(0, put_score)} pts**"
         + (f"\n- **⚠️ Alerta de Riesgo:** {exhaustion_warn or trap_warn}" if (exhaustion_warn or trap_warn) else "")
     )
     return {
