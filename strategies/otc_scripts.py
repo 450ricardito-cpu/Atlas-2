@@ -71,8 +71,22 @@ def evaluate_otc_strategies(df: pd.DataFrame, expiry_candles: int = 1) -> list[d
     c6 = (low < prev_lo) & (close > prev_lo) & (lower_wick >= 0.38) & (rsi7 <= 42)
     p6 = (high > prev_hi) & (close < prev_hi) & (upper_wick >= 0.38) & (rsi7 >= 58)
 
+    # 7. Patrón 1-2 Pullback + Continuación Limpia (1 impulso fuerte + 1 retroceso débil + giro)
+    big_bull_2 = (close.shift(2) > open_p.shift(2)) & (body.shift(2) > body.rolling(10).mean().shift(2) * 1.15)
+    weak_red_1 = (close.shift(1) < open_p.shift(1)) & (body.shift(1) < body.shift(2) * 0.65)
+    c7 = big_bull_2 & weak_red_1 & bull_candle & (close > ema21) & (adx >= 16)
+    big_bear_2 = (close.shift(2) < open_p.shift(2)) & (body.shift(2) > body.rolling(10).mean().shift(2) * 1.15)
+    weak_green_1 = (close.shift(1) > open_p.shift(1)) & (body.shift(1) < body.shift(2) * 0.65)
+    p7 = big_bear_2 & weak_green_1 & bear_candle & (close < ema21) & (adx >= 16)
+
+    # 8. Divergencia RSI(7) + Rechazo en Banda Extrema
+    c8 = (low <= low.rolling(8).min().shift(1)) & (rsi7 > rsi7.shift(4) + 3.0) & (rsi7 <= 44) & (lower_wick >= 0.30)
+    p8 = (high >= high.rolling(8).max().shift(1)) & (rsi7 < rsi7.shift(4) - 3.0) & (rsi7 >= 56) & (upper_wick >= 0.30)
+
     defs = [
         ("liquidity_sweep", "1. Barrida de Liquidez + Rechazo (Smart Money)", "Captura trampas en pisos/techos de 10 velas con mecha institucional", c6, p6),
+        ("pullback_12", "7. Patrón 1-2 Pullback + Continuación Limpia", "Impulso fuerte + retroceso débil + vela limpia a favor de EMA 21", c7, p7),
+        ("rsi_div_extremo", "8. Divergencia RSI(7) + Rechazo en Extremo", "Detecta agotamiento real cuando el precio barre extremo sin fuerza RSI", c8, p8),
         ("sniper_bb", "2. Francotirador RSI(4) + Bollinger 2.2", "Entra solo en extremos con mecha previa y vela de giro confirmada", c1, p1),
         ("pullback_ema", "3. Pullback Tendencia EMA 21/50 + ADX", "Opera retrocesos limpios con fuerza ADX >= 17 y sin agotamiento", c2, p2),
         ("stoch_extreme", "4. Estocástico Extremo + Banda + Mecha", "Captura reversiones de alta probabilidad en pisos/techos", c3, p3),
@@ -192,6 +206,30 @@ put_sig  = close < e50 and rsi4 >= 78 and k >= 80 and close < open and clean_bod
 
 plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
 plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
+            "pullback_12": """instrument { name = "Atlas - Patron 1-2 Pullback Limpio", overlay = true }
+
+e21 = ema(close, 21)
+b0 = abs(close - open)
+b1 = abs(close[1] - open[1])
+b2 = abs(close[2] - open[2])
+
+call_sig = close[2] > open[2] and close[1] < open[1] and b1 < b2 * 0.65 and close > open and close > e21
+put_sig  = close[2] < open[2] and close[1] > open[1] and b1 < b2 * 0.65 and close < open and close < e21
+
+plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
+plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
+            "rsi_div_extremo": """instrument { name = "Atlas - Divergencia RSI7 + Rechazo", overlay = true }
+
+rsi7 = rsi(close, 7)
+rng = max(high - low, 0.00001)
+l_wick = (min(open, close) - low) / rng
+u_wick = (high - max(open, close)) / rng
+
+call_sig = low <= lowest(low[1], 8) and rsi7 > rsi7[4] + 3 and rsi7 <= 44 and l_wick >= 0.30
+put_sig  = high >= highest(high[1], 8) and rsi7 < rsi7[4] - 3 and rsi7 >= 56 and u_wick >= 0.30
+
+plot_shape(call_sig, "CALL", shape_style.triangleup, shape_size.large, "#22C55E", shape_location.belowbar)
+plot_shape(put_sig, "PUT", shape_style.triangledown, shape_size.large, "#EF4444", shape_location.abovebar)""",
         }
         return scripts.get(strategy_key, scripts["liquidity_sweep"])
 
@@ -261,6 +299,25 @@ k = ta.sma(ta.stoch(close, high, low, 5), 3)
 cleanBody = math.abs(close - open) / math.max(high - low, 0.00001) >= 0.30
 callSig = close > e50 and rsi4 <= 22 and k <= 20 and close > open and cleanBody
 putSig  = close < e50 and rsi4 >= 78 and k >= 80 and close < open and cleanBody
+plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
+plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
+        "pullback_12": """//@version=5
+indicator("Atlas - Patron 1-2 Pullback Limpio", overlay=true)
+e21 = ta.ema(close, 21)
+b1 = math.abs(close[1] - open[1])
+b2 = math.abs(close[2] - open[2])
+callSig = close[2] > open[2] and close[1] < open[1] and b1 < b2 * 0.65 and close > open and close > e21
+putSig  = close[2] < open[2] and close[1] > open[1] and b1 < b2 * 0.65 and close < open and close < e21
+plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
+plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
+        "rsi_div_extremo": """//@version=5
+indicator("Atlas - Divergencia RSI7 + Rechazo", overlay=true)
+rsi7 = ta.rsi(close, 7)
+rng = math.max(high - low, 0.00001)
+lWick = (math.min(open, close) - low) / rng
+uWick = (high - math.max(open, close)) / rng
+callSig = low <= ta.lowest(low[1], 8) and rsi7 > rsi7[4] + 3 and rsi7 <= 44 and lWick >= 0.30
+putSig  = high >= ta.highest(high[1], 8) and rsi7 < rsi7[4] - 3 and rsi7 >= 56 and uWick >= 0.30
 plotshape(callSig, title="COMPRA", style=shape.triangleup, location=location.belowbar, color=color.green, size=size.small)
 plotshape(putSig, title="VENTA", style=shape.triangledown, location=location.abovebar, color=color.red, size=size.small)""",
     }

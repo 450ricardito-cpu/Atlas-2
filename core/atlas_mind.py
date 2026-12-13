@@ -479,6 +479,36 @@ def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
         total_tfs = len(tf_biases)
         mtf_summary = ", ".join(f"{k}:{v}" for k, v in tf_biases.items())
 
+        # Barridas de Liquidez (Sweeps), Divergencia RSI, Bollinger Squeeze y Comité 4-Agentes
+        last_hi_v = float(high.iloc[-1])
+        last_lo_v = float(low.iloc[-1])
+        last_op_v = float(open_s.iloc[-1])
+        last_rng_v = max(1e-9, last_hi_v - last_lo_v)
+        l_wick_v = (min(last_op_v, price) - last_lo_v) / last_rng_v
+        u_wick_v = (last_hi_v - max(last_op_v, price)) / last_rng_v
+        p10_lo = float(low.iloc[-11:-1].min()) if len(low) >= 12 else swing_low_20
+        p10_hi = float(high.iloc[-11:-1].max()) if len(high) >= 12 else swing_high_20
+        sweep_note = "Sin barrida reciente"
+        if last_lo_v < p10_lo and price > p10_lo and l_wick_v >= 0.30:
+            sweep_note = "Barrida de Liquidez Alcista (stops absorbidos en piso)"
+        elif last_hi_v > p10_hi and price < p10_hi and u_wick_v >= 0.30:
+            sweep_note = "Barrida de Liquidez Bajista (stops absorbidos en techo)"
+
+        bb_squeeze_note = "Compresión Bollinger (explosión próxima)" if ((bb_upper - bb_lower) / max(1e-9, sma20)) < 0.04 else "Expansión normal"
+        div_note = "Sin divergencia"
+        if len(close) >= 14:
+            p12_v = float(close.iloc[-12])
+            if price < p12_v * 0.992 and rsi14 > 38 and macd_hist > 0:
+                div_note = "Divergencia Alcista (agotamiento vendedor)"
+            elif price > p12_v * 1.008 and rsi14 < 62 and macd_hist < 0:
+                div_note = "Divergencia Bajista (agotamiento comprador)"
+
+        ag_struct = "ALCISTA" if ("Alcista" in smc_struct or "Alcista" in sweep_note) else ("BAJISTA" if ("Bajista" in smc_struct or "Bajista" in sweep_note) else "NEUTRO")
+        ag_flow = "ALCISTA" if (bull_tfs >= 2 and macd_hist > 0) else ("BAJISTA" if (bear_tfs >= 2 and macd_hist < 0) else "MIXTO")
+        ag_risk = "APROBADO" if (adx14 >= 18.0 and vol_ratio >= 0.75) else "CAUTELA (bajo volumen/rango)"
+        ag_crit = "SIN TRAMPA" if not ((bb_pos_pct > 92 and "BOS Alcista" not in smc_struct) or (bb_pos_pct < 8 and "BOS Bajista" not in smc_struct)) else "ALERTA DE TRAMPA EN EXTREMO"
+        committee_note = f"Estructura={ag_struct} | Momentum/MTF={ag_flow} | Riesgo={ag_risk} | Crítico={ag_crit}" 
+
         # Derivados Futuros (Funding Rate, Open Interest, Basis Spot vs Futuros, Apalancamiento seguro)
         fut_note = ""
         if live_snap:
@@ -554,6 +584,10 @@ def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
             "fib_618": fib_618,
             "zone_pos": zone_pos,
             "smc_struct": smc_struct,
+            "sweep_note": sweep_note,
+            "bb_squeeze_note": bb_squeeze_note,
+            "div_note": div_note,
+            "committee_note": committee_note,
             "fvg_note": fvg_note,
             "ob_note": ob_note,
             "mtf_summary": mtf_summary,
@@ -602,7 +636,8 @@ def _format_live_market_block(metrics: dict[str, Any]) -> str:
         "",
         f"- **Confluencia Multi-Temporal:** `{metrics['mtf_summary']}` | **Sesión:** {metrics['session']}",
         f"- **Estructura EMA:** EMA20={e20_str} USD | EMA50={e50_str} USD | EMA200={e200_str}",
-        f"- **SMC & Zonas:** {metrics['smc_struct']} | {metrics['ob_note']} | {metrics['fvg_note']}",
+        f"- **SMC & Liquidez:** {metrics['smc_struct']} | {metrics.get('sweep_note', 'Sin barrida')} | {metrics['ob_note']} | {metrics['fvg_note']}",
+        f"- **Comité 4-Agentes & Volatilidad:** {metrics.get('committee_note', '')} | {metrics.get('div_note', '')} | {metrics.get('bb_squeeze_note', '')}",
         f"- **Fibonacci (20D) & Bollinger:** Zona **{metrics['zone_pos']}** (Eq 50%={_format_price(metrics['eq_50'])} USD, Fib 0.382={_format_price(metrics['fib_382'])} USD, Fib 0.618={_format_price(metrics['fib_618'])} USD) | BB Pos={metrics['bb_pos_pct']:.0f}%",
         f"- **Momentum, Volumen y Volatilidad:** RSI(14)={metrics['rsi14']:.1f} | ADX(14)={metrics['adx14']:.1f} | MACD={metrics['macd_hist']:+.4f} | Vol={metrics.get('vol_ratio', 1.0):.2f}x | ATR={_format_price(metrics['atr14'])} USD ({metrics['atr_pct']:.2f}%)",
     ]
@@ -1627,7 +1662,12 @@ def ask_atlas_mind(
 
             ctx_parts: list[str] = []
             if live_market_text:
-                ctx_parts.append(f"DATOS DE MERCADO EN VIVO (VERIFICADOS - USA EXACTAMENTE ESTOS PRECIOS, NUNCA PRECIOS VIEJOS DE NOTICIAS):\n{live_market_text}")
+                ctx_parts.append(
+                "PROTOCOLO COMITÉ MULTI-AGENTE (SPOT/FUTUROS): Evalúa 1) Estructura SMC + Barrida de Liquidez, "
+                "2) Order Flow / MTF / Funding / OI, 3) Crítico Anti-Trampas (¿hay agotamiento o choque contra techo/piso?), "
+                "4) Gestión de Riesgo (invalidación estructural + apalancamiento seguro).\n"
+                f"DATOS DE MERCADO EN VIVO (VERIFICADOS - USA EXACTAMENTE ESTOS PRECIOS, NUNCA PRECIOS VIEJOS DE NOTICIAS):\n{live_market_text}"
+            )
             if econ_trading_kb:
                 ctx_parts.append(f"MARCO TÉCNICO Y ECONÓMICO DE REFERENCIA:\n{econ_trading_kb}")
             if universal_kb:

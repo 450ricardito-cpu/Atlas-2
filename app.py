@@ -3821,6 +3821,36 @@ elif active_tab == "OTC":
                 bull_score = max(0, bull_score - 16)
                 bear_score = max(0, bear_score - 16)
 
+            # Divergencia RSI(7) + Patrón 1-2 Pullback + Anti-Chop (dojis consecutivos)
+            try:
+                rsi7_s = ta.rsi(close_s, length=7)
+                if len(close_s) >= 8 and len(rsi7_s.dropna()) >= 6:
+                    if last_l <= float(low_s.iloc[-8:-1].min()) and rsi7 > float(rsi7_s.iloc[-5]) + 3.0 and rsi7 <= 45:
+                        bull_score += 14
+                        bull_reasons.append("divergencia alcista RSI(7)")
+                    elif last_h >= float(high_s.iloc[-8:-1].max()) and rsi7 < float(rsi7_s.iloc[-5]) - 3.0 and rsi7 >= 55:
+                        bear_score += 14
+                        bear_reasons.append("divergencia bajista RSI(7)")
+                if len(close_s) >= 4:
+                    b0 = abs(float(close_s.iloc[-1]) - float(open_s.iloc[-1]))
+                    b1 = abs(float(close_s.iloc[-2]) - float(open_s.iloc[-2]))
+                    b2 = abs(float(close_s.iloc[-3]) - float(open_s.iloc[-3]))
+                    if float(close_s.iloc[-3]) > float(open_s.iloc[-3]) and float(close_s.iloc[-2]) < float(open_s.iloc[-2]) and b1 < b2 * 0.65 and last_p > last_o and last_p > ema21:
+                        bull_score += 12
+                        bull_reasons.append("patrón 1-2 pullback alcista")
+                    elif float(close_s.iloc[-3]) < float(open_s.iloc[-3]) and float(close_s.iloc[-2]) > float(open_s.iloc[-2]) and b1 < b2 * 0.65 and last_p < last_o and last_p < ema21:
+                        bear_score += 12
+                        bear_reasons.append("patrón 1-2 pullback bajista")
+                last4_dojis = sum(
+                    1 for idx_d in range(-4, 0)
+                    if abs(float(close_s.iloc[idx_d]) - float(open_s.iloc[idx_d])) / max(1e-9, float(high_s.iloc[idx_d]) - float(low_s.iloc[idx_d])) < 0.22
+                )
+                if last4_dojis >= 3:
+                    bull_score = max(0, bull_score - 16)
+                    bear_score = max(0, bear_score - 16)
+            except Exception:
+                pass
+
             # Penalizaciones anti-trampa y anti-agotamiento
             if same_bull_streak:
                 bull_score = max(0, bull_score - 18)

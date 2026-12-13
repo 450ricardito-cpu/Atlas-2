@@ -451,6 +451,18 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
         put_score -= 30
         trap_warn = "Precio pegado a soporte sin ruptura confirmada (alto riesgo de rebote en contra)."
 
+    # Patrón 3-Push & Stall (3 velas del mismo color con cuerpos decrecientes o mecha de rechazo)
+    if len(recent_5) >= 3:
+        c_a, c_b, c_c = recent_5[-3], recent_5[-2], recent_5[-1]
+        if c_a["dir"] > 0 and c_b["dir"] > 0 and c_c["dir"] > 0 and c_c["body_ratio"] < c_a["body_ratio"] * 0.80 and c_c["upper_wick_ratio"] >= 0.28:
+            put_score += 18
+            put_reasons.append("patrón 3-Push alcista agotado con rechazo superior")
+            call_score -= 16
+        elif c_a["dir"] < 0 and c_b["dir"] < 0 and c_c["dir"] < 0 and c_c["body_ratio"] < c_a["body_ratio"] * 0.80 and c_c["lower_wick_ratio"] >= 0.28:
+            call_score += 18
+            call_reasons.append("patrón 3-Push bajista agotado con rechazo inferior")
+            put_score -= 16
+
     # Filtro anti-agotamiento OTC
     exhaustion_warn = ""
     if streak_len >= 4 and streak_dir > 0 and (near_resistance or last_c["upper_wick_ratio"] >= 0.28):
@@ -610,13 +622,19 @@ def analyze_otc_image(
         video_ctx = get_video_knowledge_summary(user_email, max_items=8)
         video_block = f"\nESTRATEGIAS APRENDIDAS DE LOS VIDEOS QUE TE MANDÓ EL USUARIO (ÚSALAS COMO REGLA PRIORITARIA):\n{video_ctx}\n" if video_ctx else ""
         ocr_pre = _ocr_detect_pair(image)
+        cv_pre = _local_otc_cv_analysis(image, pair_hint=pair_hint, user_question=user_question, user_email=user_email)
+        cv_summary = (
+            f"\nTELEMETRÍA CUANTITATIVA LOCAL (CV PÍXEL A PÍXEL): Par={cv_pre.get('pair')} | "
+            f"Señal CV={cv_pre.get('signal')} ({cv_pre.get('confidence')}%) | "
+            f"{cv_pre.get('spoken', '')}"
+        )
         q_extra = f"\nPregunta específica del usuario: {user_question}" if user_question else ""
         hint_extra = f"\nReferencia opcional: {pair_hint}" if pair_hint else ""
         ocr_extra = f"\nLectura OCR previa detectada: {ocr_pre}" if ocr_pre else ""
 
         prompt = (
             "Eres ATLAS, analista institucional de élite especializada en gráficos OTC (IQ Option, Quotex, Pocket Option, Olymp Trade, TradingView).\n"
-            f"Conocimiento aprendido en la Nube Global:\n{mem_ctx}{video_block}\n{ocr_extra}{hint_extra}{q_extra}\n\n"
+            f"Conocimiento aprendido en la Nube Global:\n{mem_ctx}{video_block}{cv_summary}\n{ocr_extra}{hint_extra}{q_extra}\n\n"
             "INSTRUCCIONES CRÍTICAS:\n"
             "1. MONEDA EXACTA: Lee la pestaña superior izquierda, barra superior o marca de agua central para decir el par EXACTO (ej. EUR/USD (OTC), GBP/JPY (OTC), USD/BRL (OTC), Crypto IDX, Oro). Nunca inventes un par distinto al que aparece en la imagen.\n"
             "2. LECTURA PROFUNDA DE ACCIÓN DEL PRECIO: Evalúa estructura macro y micro, últimas 5–10 velas, barridas de liquidez (fakeouts), rompimientos (BOS), Pin Bars, envolventes, agotamiento tras rachas de 4+ velas, soportes/resistencias e indicadores visibles (EMA, RSI, Estocástico, Bollinger).\n"

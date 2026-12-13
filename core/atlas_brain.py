@@ -181,6 +181,22 @@ def institutional_trade_brain(
     bos_bull = last_price > hi_prev and lo_recent >= lo_prev * 0.996
     bos_bear = last_price < lo_prev and hi_recent <= hi_prev * 1.004
 
+    # Barridas de Liquidez (Liquidity Sweeps) y Bollinger Squeeze
+    open_s = pd.to_numeric(df["Open"], errors="coerce").ffill().bfill() if "Open" in df.columns else close_s
+    last_hi = _sf(df["High"].iloc[-1], last_price)
+    last_lo = _sf(df["Low"].iloc[-1], last_price)
+    last_op = _sf(open_s.iloc[-1], last_price)
+    last_rng = max(1e-9, last_hi - last_lo)
+    lower_wick_r = (min(last_op, last_price) - last_lo) / last_rng
+    upper_wick_r = (last_hi - max(last_op, last_price)) / last_rng
+    prev10_lo = float(df["Low"].iloc[-11:-1].min()) if len(df) >= 12 else lo_recent
+    prev10_hi = float(df["High"].iloc[-11:-1].max()) if len(df) >= 12 else hi_recent
+    bull_sweep = last_lo < prev10_lo and last_price > prev10_lo and lower_wick_r >= 0.32
+    bear_sweep = last_hi > prev10_hi and last_price < prev10_hi and upper_wick_r >= 0.32
+
+    bb_width = (bb_upper - bb_lower) / max(1e-9, sma20)
+    bb_squeeze = bb_width < 0.035
+
     bull_score = 0
     bear_score = 0
 
@@ -238,13 +254,29 @@ def institutional_trade_brain(
         if bos_bear:
             bear_score -= 10
 
-    # Divergencia simple precio vs fuerza en últimas 12 velas
+    # Barridas de liquidez institucionales + Divergencia precio vs RSI/MACD + Agente Crítico Anti-Trampas
+    if bull_sweep:
+        bull_score += 18
+    if bear_sweep:
+        bear_score += 18
+
     if len(close_s) >= 14:
         p_12 = _sf(close_s.iloc[-12], last_price)
         if last_price < p_12 * 0.992 and rsi_now > 38 and macd_hist > 0:
-            bull_score += 8  # Posible agotamiento bajista / divergencia alcista
+            bull_score += 10  # Divergencia alcista
         elif last_price > p_12 * 1.008 and rsi_now < 62 and macd_hist < 0:
-            bear_score += 8  # Posible agotamiento alcista / divergencia bajista
+            bear_score += 10  # Divergencia bajista
+
+    # Agente Crítico (Abogado del Diablo): penalizar entradas pegadas a techo/piso sin ruptura o en rango sucio
+    dist_top = (hi_20 - last_price) / max(1e-9, hi_20 - lo_20)
+    dist_bot = (last_price - lo_20) / max(1e-9, hi_20 - lo_20)
+    if dist_top <= 0.08 and not bos_bull and not bear_sweep:
+        bull_score -= 12  # Comprar pegado a resistencia sin ruptura
+    if dist_bot <= 0.08 and not bos_bear and not bull_sweep:
+        bear_score -= 12  # Vender pegado a soporte sin ruptura
+    if bb_squeeze and adx_val < 16.0 and not (bull_sweep or bear_sweep):
+        bull_score -= 8
+        bear_score -= 8
 
     # 6. Aplicar conocimiento aprendido (reglas del usuario, videos estudiados y Nube Global)
     applied_rules = []
