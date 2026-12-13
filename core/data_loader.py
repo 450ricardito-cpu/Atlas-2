@@ -35,6 +35,42 @@ def _resample_ohlcv(df: pd.DataFrame, rule: str) -> pd.DataFrame:
     ).dropna()
 
 
+
+def _fetch_binance_vision_klines(base_sym: str, tf: str, limit: int = 300) -> pd.DataFrame | None:
+    """Descarga velas reales de Binance desde data-api.binance.vision (funciona en servidores US como Streamlit Cloud)."""
+    import requests
+    sym_pair = base_sym.replace("/USDT", "USDT").replace("/USD", "USDT").replace("/", "").upper()
+    for host in ("https://data-api.binance.vision", "https://api.binance.com"):
+        try:
+            r = requests.get(
+                f"{host}/api/v3/klines",
+                params={"symbol": sym_pair, "interval": tf, "limit": limit},
+                timeout=3.0,
+            )
+            if r.status_code == 200:
+                rows = r.json()
+                if isinstance(rows, list) and rows:
+                    df = pd.DataFrame(
+                        [
+                            {
+                                "Timestamp": int(x[0]),
+                                "Open": float(x[1]),
+                                "High": float(x[2]),
+                                "Low": float(x[3]),
+                                "Close": float(x[4]),
+                                "Volume": float(x[5]),
+                            }
+                            for x in rows
+                        ]
+                    )
+                    df["Timestamp"] = pd.to_datetime(df["Timestamp"], unit="ms")
+                    df = df.set_index("Timestamp").dropna()
+                    if not df.empty:
+                        return df
+        except Exception:
+            continue
+    return None
+
 def load_market_data(ticker: str = "BTC-USD", period: str = "2y", interval: str = "1d") -> pd.DataFrame:
     """
     Descarga datos OHLCV reales priorizando Binance (Spot y Futuros USDT-M) con respaldo automático
@@ -47,13 +83,17 @@ def load_market_data(ticker: str = "BTC-USD", period: str = "2y", interval: str 
         is_futures = ":" in ticker
         mode_key = "futures" if is_futures else "spot"
         base_order = (
-            ["binanceusdm", "bybit", "okx", "kucoinfutures"]
+            ["binanceusdm", "okx", "gate", "kucoinfutures", "bybit"]
             if is_futures
-            else ["binance", "bybit", "okx", "kucoin"]
+            else ["binance", "okx", "gate", "mexc", "kucoin", "bybit"]
         )
         cached_ex = _WORKING_EXCHANGE.get(mode_key)
         exchange_order = ([cached_ex] + [e for e in base_order if e != cached_ex]) if cached_ex else base_order
         base_sym = ticker.split(":")[0]
+        if not is_futures:
+            bv_df = _fetch_binance_vision_klines(base_sym, tf, limit=300)
+            if bv_df is not None:
+                return bv_df
         for ex_id in exchange_order:
             try:
                 ex_class = getattr(ccxt, ex_id)
@@ -191,7 +231,7 @@ def list_all_crypto_pairs(futures: bool = False) -> list[str]:
 
 
 def fetch_binance_live_snapshot(symbol_base: str) -> dict | None:
-    """Obtiene precio exacto en tiempo real desde Binance Spot y Binance Futuros (con respaldo Bybit/OKX)."""
+    """Obtiene precio exacto en tiempo real desde Binance Vision/Spot/Futuros, Gate.io, OKX, MEXC y Bybit (compatible con Streamlit Cloud US)."""
     import requests
 
     sym = re.sub(r"[^A-Z0-9]", "", (symbol_base or "").upper())
@@ -211,23 +251,26 @@ def fetch_binance_live_snapshot(symbol_base: str) -> dict | None:
         "exchange": None,
     }
 
-    # 1. Binance Spot 24h
-    try:
-        r = requests.get(f"https://api.binance.com/api/v3/ticker/24hr?symbol={pair}", timeout=2.5)
-        if r.status_code == 200:
-            d = r.json()
-            p = float(d.get("lastPrice") or 0)
-            if p > 0:
-                out["spot_price"] = p
-                out["chg_24h"] = float(d.get("priceChangePercent") or 0)
-                out["volume_24h"] = float(d.get("quoteVolume") or 0)
-                out["exchange"] = "Binance Spot"
-    except Exception:
-        pass
+    # 1. Binance Spot via data-api.binance.vision (no bloqueado en US/Streamlit Cloud) y api.binance.com
+    for host in ("https://data-api.binance.vision", "https://api.binance.com"):
+        if out["spot_price"] is not None:
+            break
+        try:
+            r = requests.get(f"{host}/api/v3/ticker/24hr?symbol={pair}", timeout=2.5)
+            if r.status_code == 200:
+                d = r.json()
+                p = float(d.get("lastPrice") or 0)
+                if p > 0:
+                    out["spot_price"] = p
+                    out["chg_24h"] = float(d.get("priceChangePercent") or 0)
+                    out["volume_24h"] = float(d.get("quoteVolume") or 0)
+                    out["exchange"] = "Binance Spot"
+        except Exception:
+            pass
 
-    # 2. Binance Futures USDT-M (24hr + premiumIndex + Open Interest)
+    # 2. Binance Futures USDT-M (funciona en PC local / regiones no bloqueadas)
     try:
-        r = requests.get(f"https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={pair}", timeout=2.5)
+        r = requests.get(f"https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={pair}", timeout=2.2)
         if r.status_code == 200:
             d = r.json()
             fp = float(d.get("lastPrice") or 0)
@@ -242,7 +285,7 @@ def fetch_binance_live_snapshot(symbol_base: str) -> dict | None:
         pass
 
     try:
-        r = requests.get(f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={pair}", timeout=2.5)
+        r = requests.get(f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={pair}", timeout=2.2)
         if r.status_code == 200:
             d = r.json()
             mp = float(d.get("markPrice") or 0)
@@ -257,7 +300,7 @@ def fetch_binance_live_snapshot(symbol_base: str) -> dict | None:
         pass
 
     try:
-        r = requests.get(f"https://fapi.binance.com/fapi/v1/openInterest?symbol={pair}", timeout=2.5)
+        r = requests.get(f"https://fapi.binance.com/fapi/v1/openInterest?symbol={pair}", timeout=2.2)
         if r.status_code == 200:
             d = r.json()
             oi = float(d.get("openInterest") or 0)
@@ -266,32 +309,79 @@ def fetch_binance_live_snapshot(symbol_base: str) -> dict | None:
     except Exception:
         pass
 
-    # 3. Respaldo Bybit Spot / Linear si Binance no devolvió precio (ej. IP restringida o listado en Bybit)
+    # 3. Gate.io Futures/Spot (funciona desde Streamlit Cloud US y lista tokens nuevos como ICNT)
+    if out["futures_price"] is None:
+        try:
+            r = requests.get(f"https://api.gateio.ws/api/v4/futures/usdt/tickers?contract={sym}_USDT", timeout=2.5)
+            if r.status_code == 200:
+                lst = r.json()
+                if isinstance(lst, list) and lst:
+                    it = lst[0]
+                    fp = float(it.get("last") or 0)
+                    if fp > 0:
+                        out["futures_price"] = fp
+                        if it.get("funding_rate") and out["funding_rate_pct"] is None:
+                            out["funding_rate_pct"] = float(it["funding_rate"]) * 100.0
+                        if it.get("change_percentage") and out["chg_24h"] is None:
+                            out["chg_24h"] = float(it["change_percentage"])
+                        if it.get("volume_24h_quote") and out["volume_24h"] is None:
+                            out["volume_24h"] = float(it["volume_24h_quote"])
+                        out["exchange"] = out["exchange"] or "Gate.io Futuros"
+        except Exception:
+            pass
+
+    if out["spot_price"] is None:
+        try:
+            r = requests.get(f"https://api.gateio.ws/api/v4/spot/tickers?currency_pair={sym}_USDT", timeout=2.5)
+            if r.status_code == 200:
+                lst = r.json()
+                if isinstance(lst, list) and lst:
+                    it = lst[0]
+                    sp = float(it.get("last") or 0)
+                    if sp > 0:
+                        out["spot_price"] = sp
+                        if it.get("change_percentage") and out["chg_24h"] is None:
+                            out["chg_24h"] = float(it["change_percentage"])
+                        if it.get("quote_volume") and out["volume_24h"] is None:
+                            out["volume_24h"] = float(it["quote_volume"])
+                        out["exchange"] = out["exchange"] or "Gate.io Spot"
+        except Exception:
+            pass
+
+    # 4. OKX Futures/Spot & MEXC (también accesibles desde US)
     if out["spot_price"] is None and out["futures_price"] is None:
-        for cat in ("linear", "spot"):
+        for inst, is_fut in ((f"{sym}-USDT-SWAP", True), (f"{sym}-USDT", False)):
             try:
-                r = requests.get(f"https://api.bybit.com/v5/market/tickers?category={cat}&symbol={pair}", timeout=2.5)
+                r = requests.get(f"https://www.okx.com/api/v5/market/ticker?instId={inst}", timeout=2.5)
                 if r.status_code == 200:
-                    lst = (r.json().get("result") or {}).get("list") or []
-                    if lst:
-                        it = lst[0]
-                        lp = float(it.get("lastPrice") or 0)
+                    data_okx = r.json().get("data") or []
+                    if data_okx:
+                        it = data_okx[0]
+                        lp = float(it.get("last") or 0)
                         if lp > 0:
-                            if cat == "linear":
+                            if is_fut:
                                 out["futures_price"] = lp
-                                if it.get("fundingRate"):
-                                    out["funding_rate_pct"] = float(it["fundingRate"]) * 100.0
-                                if it.get("openInterest"):
-                                    out["open_interest"] = float(it["openInterest"])
                             else:
                                 out["spot_price"] = lp
-                            if out["chg_24h"] is None and it.get("price24hPcnt"):
-                                out["chg_24h"] = float(it["price24hPcnt"]) * 100.0
-                            if out["volume_24h"] is None and it.get("turnover24h"):
-                                out["volume_24h"] = float(it["turnover24h"])
-                            out["exchange"] = f"Bybit ({cat})"
+                            open24 = float(it.get("open24h") or 0)
+                            if open24 > 0 and out["chg_24h"] is None:
+                                out["chg_24h"] = ((lp / open24) - 1.0) * 100.0
+                            out["exchange"] = out["exchange"] or ("OKX Futuros" if is_fut else "OKX Spot")
             except Exception:
                 continue
+
+    if out["spot_price"] is None and out["futures_price"] is None:
+        try:
+            r = requests.get(f"https://api.mexc.com/api/v3/ticker/24hr?symbol={pair}", timeout=2.5)
+            if r.status_code == 200:
+                d = r.json()
+                p = float(d.get("lastPrice") or 0)
+                if p > 0:
+                    out["spot_price"] = p
+                    out["chg_24h"] = float(d.get("priceChangePercent") or 0)
+                    out["exchange"] = "MEXC Spot"
+        except Exception:
+            pass
 
     if out["spot_price"] is None and out["futures_price"] is None:
         return None
