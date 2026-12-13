@@ -39,7 +39,7 @@ except ImportError:
         return f"${val:.8f}".rstrip("0").rstrip(".")
 from core.atlas_mind import ask_atlas_mind
 from core.supabase_store import is_supabase_configured, sb_delete, sb_insert, sb_select
-from core.data_loader import list_all_crypto_pairs, load_market_data, load_resampled_intraday
+from core.data_loader import fetch_binance_live_snapshot, list_all_crypto_pairs, load_market_data, load_resampled_intraday
 from core.memory import add_memory, export_knowledge_json, get_global_memories, get_global_stats, get_memories, get_memory_context_text, get_trade_history, import_knowledge_json, init_memory_db, log_trade_operation, update_memory_outcome
 from core.otc_vision import analyze_otc_image, learn_from_otc_outcome
 from core.regime import detect_market_regime
@@ -3209,7 +3209,7 @@ def cached_global_pairs(futures: bool) -> list[str]:
     return list_all_crypto_pairs(futures=futures)
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=25, show_spinner=False)
 def cached_scan(ticker: str, period: str, interval: str, goal: str):
     df = load_market_data(ticker=ticker, period=period, interval=interval)
     regime = detect_market_regime(df)
@@ -3217,7 +3217,7 @@ def cached_scan(ticker: str, period: str, interval: str, goal: str):
     return df, regime, ranking
 
 
-@st.cache_data(ttl=90, show_spinner=False)
+@st.cache_data(ttl=20, show_spinner=False)
 def cached_otc_scan(ticker: str, tf_label: str):
     return load_resampled_intraday(ticker=ticker, tf_label=tf_label)
 
@@ -4518,6 +4518,22 @@ else:
                 df, regime, ranking = cached_scan(ticker, period, interval, goal)
 
             last_price = float(df["Close"].iloc[-1])
+            live_src_tag = f"{interval} en vivo"
+            if "/" in ticker or ticker.endswith("-USD"):
+                _base_tk = ticker.split("/")[0].replace("-USD", "").strip().upper()
+                _snap = fetch_binance_live_snapshot(_base_tk)
+                if _snap:
+                    _is_fut_tk = ":" in ticker or active_tab == "Futuros"
+                    _lp = (_snap.get("futures_price") or _snap.get("spot_price")) if _is_fut_tk else (_snap.get("spot_price") or _snap.get("futures_price"))
+                    if _lp and float(_lp) > 0:
+                        last_price = float(_lp)
+                        try:
+                            df = df.copy()
+                            df.iloc[-1, df.columns.get_loc("Close")] = last_price
+                        except Exception:
+                            pass
+                        if _snap.get("exchange"):
+                            live_src_tag = f"{interval} · {_snap['exchange']}"
             winner = ranking.iloc[0]
             support_20 = float(df["Low"].tail(20).min())
             resist_20 = float(df["High"].tail(20).max())
@@ -4530,7 +4546,7 @@ else:
 <div class="bento-kpi-white">
 <div class="bento-kpi-top"><span class="bento-kpi-lbl">Precio Real ({ticker})</span><span class="bento-kpi-ico">💲</span></div>
 <div class="bento-kpi-val">{_fmt_p(last_price)}</div>
-<span class="bento-kpi-delta">{interval} en vivo</span>
+<span class="bento-kpi-delta">{live_src_tag}</span>
 </div>
 <div class="bento-kpi-white">
 <div class="bento-kpi-top"><span class="bento-kpi-lbl">Régimen Actual</span><span class="bento-kpi-ico">📊</span></div>

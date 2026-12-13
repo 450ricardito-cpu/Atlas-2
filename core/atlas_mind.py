@@ -225,6 +225,8 @@ _STOPWORDS_TICKER = {
     "TODO", "TODA", "TODOS", "ALGO", "NADA", "TIENE", "PUEDO", "PUEDE", "SUBIR", "BAJAR", "SUBE",
     "BAJA", "DIME", "CUANTO", "CUÁNTO", "CUESTA", "VALE", "OPERO", "OPERAR", "OPERANDO", "EJEMPLO",
     "DOLAR", "DÓLAR", "DOLARES", "DÓLARES", "EUR", "PESOS", "TIEMPO", "HORA", "DIA", "DÍA", "SEMANA",
+    "DICE", "ESTOY", "ES", "SON", "HAY", "VER", "SIGUE", "SIGUEN", "DISPAREJO", "DISPAREJOS",
+    "GATE", "BITGET", "MEXC", "TRADING", "AUN", "AÚN", "Y", "O", "EL", "LA", "DE", "EN", "UN",
 }
 
 
@@ -246,7 +248,7 @@ def _detect_tickers_in_query(query: str) -> list[tuple[str, str]]:
                 seen_tickers.add(tk)
                 found.append((tk, f"{base} ({base}/USDT)"))
 
-    if _TRADING_CONTEXT_RE.search(query) or any(w in query.lower() for w in ("binance", "spot", "futuros", "moneda", "token", "cuesta", "vale", "precio", "operando", "opero")):
+    if _TRADING_CONTEXT_RE.search(query) or len(query.split()) <= 4 or any(w in query.lower() for w in ("binance", "spot", "futuros", "moneda", "token", "cuesta", "vale", "precio", "operando", "opero", "cotiza", "como ves", "cómo ves")):
         ambiguous_trading = [
             (re.compile(r"\bsol\b", re.I), "SOL/USDT", "Solana (SOL/USDT)"),
             (re.compile(r"\blink\b", re.I), "LINK/USDT", "Chainlink (LINK/USDT)"),
@@ -361,10 +363,13 @@ def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
         open_s = df_1d["Open"].astype(float) if "Open" in df_1d.columns else close
         vol_s = df_1d["Volume"].astype(float) if "Volume" in df_1d.columns else pd.Series(np.ones(len(close)), index=close.index)
 
-        # Precio real en vivo desde Binance Spot/Futuros si existe, si no último cierre
+        # Precio real en vivo desde Exchange (priorizando Futuros si el ticker es :USDT, si no Spot)
         price = float(close.iloc[-1])
         if live_snap:
-            live_p = live_snap.get("spot_price") or live_snap.get("futures_price")
+            if ":" in ticker:
+                live_p = live_snap.get("futures_price") or live_snap.get("spot_price")
+            else:
+                live_p = live_snap.get("spot_price") or live_snap.get("futures_price")
             if live_p and live_p > 0:
                 price = float(live_p)
 
@@ -1622,7 +1627,7 @@ def ask_atlas_mind(
 
             ctx_parts: list[str] = []
             if live_market_text:
-                ctx_parts.append(f"DATOS DE MERCADO EN VIVO (VERIFICADOS):\n{live_market_text}")
+                ctx_parts.append(f"DATOS DE MERCADO EN VIVO (VERIFICADOS - USA EXACTAMENTE ESTOS PRECIOS, NUNCA PRECIOS VIEJOS DE NOTICIAS):\n{live_market_text}")
             if econ_trading_kb:
                 ctx_parts.append(f"MARCO TÉCNICO Y ECONÓMICO DE REFERENCIA:\n{econ_trading_kb}")
             if universal_kb:
