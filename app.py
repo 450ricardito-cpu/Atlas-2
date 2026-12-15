@@ -243,39 +243,39 @@ OTC_BROKERS = [
 ]
 
 OTC_PAIRS = {
-    "EURUSD=X": "EUR/USD (OTC)",
-    "GBPUSD=X": "GBP/USD (OTC)",
-    "USDJPY=X": "USD/JPY (OTC)",
-    "AUDUSD=X": "AUD/USD (OTC)",
-    "USDCAD=X": "USD/CAD (OTC)",
-    "USDCHF=X": "USD/CHF (OTC)",
-    "NZDUSD=X": "NZD/USD (OTC)",
-    "EURGBP=X": "EUR/GBP (OTC)",
-    "EURJPY=X": "EUR/JPY (OTC)",
-    "GBPJPY=X": "GBP/JPY (OTC)",
-    "AUDJPY=X": "AUD/JPY (OTC)",
-    "CADJPY=X": "CAD/JPY (OTC)",
-    "EURCHF=X": "EUR/CHF (OTC)",
-    "EURAUD=X": "EUR/AUD (OTC)",
-    "GBPAUD=X": "GBP/AUD (OTC)",
-    "USDMXN=X": "USD/MXN (OTC)",
-    "USDBRL=X": "USD/BRL (OTC)",
-    "USDZAR=X": "USD/ZAR (OTC)",
-    "BTC-USD": "BTC/USD (OTC)",
-    "ETH-USD": "ETH/USD (OTC)",
-    "SOL-USD": "SOL/USD (OTC)",
-    "XRP-USD": "XRP/USD (OTC)",
-    "BNB-USD": "BNB/USD (OTC)",
-    "DOGE-USD": "DOGE/USD (OTC)",
-    "LTC-USD": "LTC/USD (OTC)",
-    "ADA-USD": "ADA/USD (OTC)",
-    "AVAX-USD": "AVAX/USD (OTC)",
-    "GC=F": "Gold (OTC / XAU)",
-    "SI=F": "Silver (OTC / XAG)",
-    "CL=F": "WTI Crude (OTC)",
-    "^GSPC": "US 500 (OTC)",
-    "^NDX": "US 100 (OTC)",
-    "^DJI": "US 30 (OTC)",
+    "EURUSD=X": "EUR/USD OTC",
+    "GBPUSD=X": "GBP/USD OTC",
+    "USDJPY=X": "USD/JPY OTC",
+    "AUDUSD=X": "AUD/USD OTC",
+    "USDCAD=X": "USD/CAD OTC",
+    "USDCHF=X": "USD/CHF OTC",
+    "NZDUSD=X": "NZD/USD OTC",
+    "EURGBP=X": "EUR/GBP OTC",
+    "EURJPY=X": "EUR/JPY OTC",
+    "GBPJPY=X": "GBP/JPY OTC",
+    "AUDJPY=X": "AUD/JPY OTC",
+    "CADJPY=X": "CAD/JPY OTC",
+    "EURCHF=X": "EUR/CHF OTC",
+    "EURAUD=X": "EUR/AUD OTC",
+    "GBPAUD=X": "GBP/AUD OTC",
+    "USDMXN=X": "USD/MXN OTC",
+    "USDBRL=X": "USD/BRL OTC",
+    "USDZAR=X": "USD/ZAR OTC",
+    "BTC-USD": "BTC/USD OTC",
+    "ETH-USD": "ETH/USD OTC",
+    "SOL-USD": "SOL/USD OTC",
+    "XRP-USD": "XRP/USD OTC",
+    "BNB-USD": "BNB/USD OTC",
+    "DOGE-USD": "DOGE/USD OTC",
+    "LTC-USD": "LTC/USD OTC",
+    "ADA-USD": "ADA/USD OTC",
+    "AVAX-USD": "AVAX/USD OTC",
+    "GC=F": "Gold OTC",
+    "SI=F": "Silver OTC",
+    "CL=F": "WTI Crude OTC",
+    "^GSPC": "US 500 OTC",
+    "^NDX": "US 100 OTC",
+    "^DJI": "US 30 OTC",
 }
 
 OTC_TIMEFRAMES = ["1min", "2min", "3min", "4min", "5min", "10min", "15min", "1hr"]
@@ -3681,15 +3681,11 @@ elif active_tab == "OTC":
         with b_col:
             broker = st.selectbox("Bróker", options=OTC_BROKERS, key="otc_broker")
         with p_col:
-            try:
-                all_ccxt = cached_global_pairs(futures=False)
-            except Exception:
-                all_ccxt = []
-            pair_keys = list(OTC_PAIRS.keys()) + [p for p in all_ccxt if p not in OTC_PAIRS] + ["CUSTOM"]
+            pair_keys = list(OTC_PAIRS.keys()) + ["CUSTOM"]
             sel_pair = st.selectbox(
-                f"Moneda / Par ({len(pair_keys)-1} disponibles)",
+                f"Par OTC ({len(pair_keys)-1} disponibles)",
                 options=pair_keys,
-                format_func=lambda k: "Otro (escribir par)" if k == "CUSTOM" else (f"{OTC_PAIRS[k]} ({k})" if k in OTC_PAIRS else k),
+                format_func=lambda k: "Otro (escribir par)" if k == "CUSTOM" else OTC_PAIRS.get(k, k),
                 key="otc_pair_sel",
             )
 
@@ -3733,9 +3729,9 @@ elif active_tab == "OTC":
 
         selected_tf = st.session_state["otc_tf"]
         selected_focus = st.session_state["otc_focus"]
+        otc_label = OTC_PAIRS.get(otc_ticker, otc_ticker)
         st.caption(
-            f"Bróker: **{broker}** · Par: **{otc_ticker}** · Tiempo: **{selected_tf}** · Enfoque: **{selected_focus}** "
-            "(Motor v86 Pro: 3 Sub-motores + Checklist 6/6 + Reloj :00)."
+            f"Bróker: **{broker}** · Par: **{otc_label}** · Tiempo: **{selected_tf}** · Enfoque: **{selected_focus}**"
         )
 
         def _analyze_otc_df(_df_in: pd.DataFrame, _focus_in: str) -> dict:
@@ -3951,8 +3947,7 @@ elif active_tab == "OTC":
                         _sig_lbl = "🟢 CALL ▲" if _r["dir"] == "CALL" else ("🔴 PUT ▼" if _r["dir"] == "PUT" else ("⚠️ SERRUCHO" if _r["dir"] == "SERRUCHO" else "⏸️ ESPERAR"))
                         return {
                             "Par": OTC_PAIRS.get(_sym, _sym),
-                            "Ticker": _sym,
-                            "Señal": _sig_lbl,
+                                                        "Señal": _sig_lbl,
                             "Enfoque": _r["used_mode"],
                             "Checklist": f"{_r['chk_ok']}/6",
                             "Confianza": _r["conf"],
@@ -3983,11 +3978,36 @@ elif active_tab == "OTC":
         try:
             broker_feed_msg = ""
             df_otc = pd.DataFrame()
-            with st.spinner(f"ATLAS v86 analizando {otc_ticker} ({selected_tf} · {selected_focus})..."):
+            with st.spinner(f"ATLAS v86 analizando {otc_label} ({selected_tf} · {selected_focus})..."):
+                _from_broker = False
                 if otc_ssid and otc_ssid.strip():
                     df_otc, broker_feed_msg = fetch_broker_otc_candles(broker, otc_ticker, selected_tf, otc_ssid)
+                    _from_broker = df_otc is not None and not df_otc.empty
                 if df_otc is None or df_otc.empty:
-                    df_otc = cached_otc_scan(otc_ticker, selected_tf)
+                    df_otc = cached_otc_scan(otc_ticker, selected_tf).copy()
+                    # Sincronizar el último cierre con el precio en vivo exacto antes de analizar
+                    try:
+                        _live_p_otc = None
+                        if otc_ticker.endswith("-USD") or otc_ticker == "GC=F":
+                            _btk = "PAXG" if otc_ticker == "GC=F" else otc_ticker.replace("-USD", "")
+                            _sn = fetch_binance_live_snapshot(_btk)
+                            if _sn and _sn.get("spot_price"):
+                                _live_p_otc = float(_sn["spot_price"])
+                        elif otc_ticker.endswith("=X") and len(otc_ticker) >= 6:
+                            _r_fx = requests.get(f"https://open.er-api.com/v6/latest/{otc_ticker[:3]}", timeout=2.5)
+                            if _r_fx.ok:
+                                _live_p_otc = float(_r_fx.json().get("rates", {}).get(otc_ticker[3:6], 0) or 0) or None
+                        if not _live_p_otc:
+                            _fi = yf.Ticker(otc_ticker).fast_info
+                            _live_p_otc = float(_fi.get("last_price") or _fi.get("lastPrice") or 0) or None
+                        if _live_p_otc and _live_p_otc > 0 and not df_otc.empty:
+                            df_otc.iloc[-1, df_otc.columns.get_loc("Close")] = _live_p_otc
+                            if _live_p_otc > float(df_otc["High"].iloc[-1]):
+                                df_otc.iloc[-1, df_otc.columns.get_loc("High")] = _live_p_otc
+                            if _live_p_otc < float(df_otc["Low"].iloc[-1]):
+                                df_otc.iloc[-1, df_otc.columns.get_loc("Low")] = _live_p_otc
+                    except Exception:
+                        pass
 
             if broker_feed_msg:
                 if broker_feed_msg.startswith("✅"):
@@ -4129,8 +4149,8 @@ elif active_tab == "OTC":
                     """,
                     height=74,
                 )
-                render_live_asset_widget(ticker=otc_ticker, initial_price=float(df_otc["Close"].iloc[-1]), dark_mode=(st.session_state.get("theme_mode", "Oscuro") == "Oscuro"))
-                render_clean_area_chart(df_otc, f"{otc_ticker} ({selected_tf})")
+                render_live_asset_widget(ticker=otc_ticker, initial_price=float(df_otc["Close"].iloc[-1]), dark_mode=(st.session_state.get("theme_mode", "Oscuro") == "Oscuro"), display_name=otc_label)
+                render_clean_area_chart(df_otc, f"{otc_label} ({selected_tf})")
             with c_otc_r:
                 st.markdown('<div class="bento-black-card">', unsafe_allow_html=True)
                 st.markdown(f"**Confianza {checks_passed}/6 · {selected_tf}**")

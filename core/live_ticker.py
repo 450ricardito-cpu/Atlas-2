@@ -226,6 +226,7 @@ def render_live_asset_widget(
     tp_price: float | None = None,
     dark_mode: bool = True,
     is_futures: bool = False,
+    display_name: str = "",
 ) -> None:
     """Widget en tiempo real para cualquier activo (Crypto Spot/Futuros, Forex, Oro, Índices y Acciones) con distancia viva a SL/TP."""
     bsym = _extract_binance_symbol(ticker)
@@ -240,8 +241,10 @@ def render_live_asset_widget(
     if initial_price < 0.01:
         dec = 6
 
+    shown_name = display_name.strip() or ticker
     payload = json.dumps({
         "ticker": ticker,
+        "shownName": shown_name,
         "bsym": bsym.lower(),
         "bsymUpper": bsym,
         "isFut": is_fut,
@@ -286,7 +289,7 @@ def render_live_asset_widget(
           <span class="badge"><span class="dot"></span> VIVO</span>
           <div>
             <div class="prc" id="livePrc">—</div>
-            <div class="meta" id="liveMeta">{ticker} · Tiempo real</div>
+            <div class="meta" id="liveMeta">{shown_name} · Tiempo real</div>
           </div>
         </div>
         <div class="right" id="liveRight"></div>
@@ -312,7 +315,7 @@ def render_live_asset_widget(
             setTimeout(() => {{ prcEl.className = "prc"; }}, 420);
           }}
           const chgStr = chgPct !== undefined ? ` · 24h: ${{chgPct >= 0 ? "+" : ""}}${{chgPct.toFixed(2)}}%` : "";
-          metaEl.textContent = `${{CFG.ticker}}${{chgStr}} · ${{srcLabel}}`;
+          metaEl.textContent = `${{CFG.shownName}}${{chgStr}} · ${{srcLabel}}`;
 
           let pills = "";
           if (CFG.sl && CFG.tp) {{
