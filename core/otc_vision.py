@@ -467,6 +467,7 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
             call_reasons.append("doble suelo (W) en soporte")
 
     # Patrón 3-Push & Stall (3 velas del mismo color con cuerpos decrecientes o mecha de rechazo)
+    recent_5 = candles[-5:]
     if len(recent_5) >= 3:
         c_a, c_b, c_c = recent_5[-3], recent_5[-2], recent_5[-1]
         if c_a["dir"] > 0 and c_b["dir"] > 0 and c_c["dir"] > 0 and c_c["body_ratio"] < c_a["body_ratio"] * 0.80 and c_c["upper_wick_ratio"] >= 0.28:
