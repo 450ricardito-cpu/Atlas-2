@@ -52,7 +52,7 @@ st.set_page_config(
     page_title="Atlas | Tu IA para el trading",
     page_icon="🌐",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 # --- BASE CSS COMÚN + TIPOGRAFÍA INTER ---
@@ -2789,9 +2789,23 @@ st.markdown(
 
     @media (max-width: 768px) {{
         .main .block-container {{
-            margin: 6px !important;
-            padding: 0.95rem 0.8rem 2rem 0.8rem !important;
-            border-radius: 18px !important;
+            margin: 4px !important;
+            padding: 0.7rem 0.6rem 5.5rem 0.6rem !important;
+            border-radius: 16px !important;
+        }}
+        iframe {{ max-width: 100% !important; }}
+        .main div[data-testid="stHorizontalBlock"] {{
+            flex-wrap: wrap !important;
+            gap: 0.4rem !important;
+        }}
+        .main div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {{
+            min-width: calc(25% - 0.35rem) !important;
+            flex: 1 1 auto !important;
+        }}
+        .main .stButton > button {{
+            min-height: 38px !important;
+            padding: 0.38rem 0.55rem !important;
+            font-size: 0.80rem !important;
         }}
         .bento-hello-title {{ font-size: 1.45rem !important; }}
         .bento-hello-sub {{ font-size: 0.78rem !important; }}
@@ -3230,7 +3244,29 @@ def cached_scan(ticker: str, period: str, interval: str, goal: str):
     return df, regime, ranking
 
 
-@st.cache_data(ttl=20, show_spinner=False)
+@st.cache_data(ttl=5, show_spinner=False)
+def _cached_live_otc_tick(otc_ticker: str):
+    try:
+        if otc_ticker.endswith("-USD") or otc_ticker == "GC=F":
+            _btk = "PAXG" if otc_ticker == "GC=F" else otc_ticker.replace("-USD", "")
+            _sn = fetch_binance_live_snapshot(_btk)
+            if _sn and _sn.get("spot_price"):
+                return float(_sn["spot_price"])
+        elif otc_ticker.endswith("=X") and len(otc_ticker) >= 6:
+            _r_fx = requests.get(f"https://open.er-api.com/v6/latest/{otc_ticker[:3]}", timeout=1.5)
+            if _r_fx.ok:
+                val = float(_r_fx.json().get("rates", {}).get(otc_ticker[3:6], 0) or 0)
+                if val > 0:
+                    return val
+        import yfinance as yf
+        _fi = yf.Ticker(otc_ticker).fast_info
+        val = float(_fi.get("last_price") or _fi.get("lastPrice") or 0)
+        return val if val > 0 else None
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=25, show_spinner=False)
 def cached_otc_scan(ticker: str, tf_label: str):
     return load_resampled_intraday(ticker=ticker, tf_label=tf_label)
 
@@ -3290,7 +3326,7 @@ def render_clean_area_chart(df, ticker: str, sl_price: float | None = None, tp_p
         xaxis=dict(showgrid=False),
         yaxis=dict(gridcolor=t_cfg["chart_grid"]),
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
 
 
 def render_ring_gauge(confidence_pct: float):
@@ -3320,7 +3356,7 @@ def render_ring_gauge(confidence_pct: float):
             )
         ],
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
 
 
 # ==============================================================================
@@ -3985,21 +4021,9 @@ elif active_tab == "OTC":
                     _from_broker = df_otc is not None and not df_otc.empty
                 if df_otc is None or df_otc.empty:
                     df_otc = cached_otc_scan(otc_ticker, selected_tf).copy()
-                    # Sincronizar el último cierre con el precio en vivo exacto antes de analizar
+                    # Sincronizar el último cierre con el precio en vivo exacto (con caché 5s para máxima velocidad)
                     try:
-                        _live_p_otc = None
-                        if otc_ticker.endswith("-USD") or otc_ticker == "GC=F":
-                            _btk = "PAXG" if otc_ticker == "GC=F" else otc_ticker.replace("-USD", "")
-                            _sn = fetch_binance_live_snapshot(_btk)
-                            if _sn and _sn.get("spot_price"):
-                                _live_p_otc = float(_sn["spot_price"])
-                        elif otc_ticker.endswith("=X") and len(otc_ticker) >= 6:
-                            _r_fx = requests.get(f"https://open.er-api.com/v6/latest/{otc_ticker[:3]}", timeout=2.5)
-                            if _r_fx.ok:
-                                _live_p_otc = float(_r_fx.json().get("rates", {}).get(otc_ticker[3:6], 0) or 0) or None
-                        if not _live_p_otc:
-                            _fi = yf.Ticker(otc_ticker).fast_info
-                            _live_p_otc = float(_fi.get("last_price") or _fi.get("lastPrice") or 0) or None
+                        _live_p_otc = _cached_live_otc_tick(otc_ticker)
                         if _live_p_otc and _live_p_otc > 0 and not df_otc.empty:
                             df_otc.iloc[-1, df_otc.columns.get_loc("Close")] = _live_p_otc
                             if _live_p_otc > float(df_otc["High"].iloc[-1]):

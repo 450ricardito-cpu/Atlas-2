@@ -184,7 +184,7 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
               }}
             }}
           }} catch (_) {{}}
-          for (const a of ASSETS.filter(x => x.fxBase)) {{
+          await Promise.allSettled(ASSETS.filter(x => x.fxBase).map(async (a) => {{
             try {{
               const fx = await fetch("https://open.er-api.com/v6/latest/" + a.fxBase);
               if (fx.ok) {{
@@ -192,8 +192,8 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
                 if (jd?.rates?.[a.fxQuote]) updateTick(getKey(a), jd.rates[a.fxQuote], undefined);
               }}
             }} catch (_) {{}}
-          }}
-          for (const a of ASSETS.filter(x => x.yf)) {{
+          }}));
+          await Promise.allSettled(ASSETS.filter(x => x.yf).map(async (a) => {{
             try {{
               const url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(a.yf) + "?interval=1m&range=1d";
               const r = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(url));
@@ -208,7 +208,7 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
                 }}
               }}
             }} catch (_) {{}}
-          }}
+          }}));
         }}
         pollRest();
         setInterval(pollRest, 6000);
