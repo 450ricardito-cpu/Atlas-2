@@ -494,7 +494,9 @@ def _analyze_single_asset(ticker: str, label: str) -> dict[str, Any] | None:
         elif last_hi_v > p10_hi and price < p10_hi and u_wick_v >= 0.30:
             sweep_note = "Barrida de Liquidez Bajista (stops absorbidos en techo)"
 
-        bb_squeeze_note = "Compresión Bollinger (explosión próxima)" if ((bb_upper - bb_lower) / max(1e-9, sma20)) < 0.04 else "Expansión normal"
+        std20_m = float(close.tail(20).std()) if len(close) >= 20 else max(1e-9, atr14)
+        z_score_m = (price - sma20) / max(1e-9, std20_m)
+        bb_squeeze_note = f"Z-Score={z_score_m:+.2f} | " + ("Compresión Bollinger (explosión próxima)" if ((bb_upper - bb_lower) / max(1e-9, sma20)) < 0.04 else "Expansión normal")
         div_note = "Sin divergencia"
         if len(close) >= 14:
             p12_v = float(close.iloc[-12])
@@ -645,7 +647,10 @@ def _format_live_market_block(metrics: dict[str, Any]) -> str:
         lines.append(f"- **Spot & Futuros en vivo:** {metrics['fut_note']} | Apalancamiento máx. sugerido: **{metrics['max_lev']}**")
     if metrics["sl_price"] is not None and metrics["tp_price"] is not None:
         lines.append(
-            f"- **Plan Operativo (1:1.25 / 1:1.85 / 1:2.50):** SL/Invalidación={_format_price(metrics['sl_price'])} USD | TP1={_format_price(metrics['tp1_price'])} USD | TP2={_format_price(metrics['tp_price'])} USD | TP3={_format_price(metrics['tp3_price'])} USD"
+            f"- **Plan A (1:1.25 / 1:1.85 / 1:2.50):** SL/Invalidación={_format_price(metrics['sl_price'])} USD | TP1={_format_price(metrics['tp1_price'])} USD | TP2={_format_price(metrics['tp_price'])} USD | TP3={_format_price(metrics['tp3_price'])} USD"
+        )
+        lines.append(
+            f"- **Plan B (Si invalida SL):** No promediar en contra; esperar cierre 1H fuera de {_format_price(metrics['sl_price'])} USD y re-evaluar liquidez en {_format_price(metrics['eq_50'])} USD."
         )
     return "\n".join(lines)
 

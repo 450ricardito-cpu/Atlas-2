@@ -254,6 +254,91 @@ def institutional_trade_brain(
         if bos_bear:
             bear_score -= 10
 
+        # v84 Quantum Apex: VWAP Institucional + Fair Value Gaps (FVG) + Order Flow Delta Absorption
+    vwap_now = last_price
+    fvg_bull_zone = None
+    fvg_bear_zone = None
+    of_delta = 0.0
+    try:
+        if len(df) >= 20:
+            tp_s = (df["High"].astype(float) + df["Low"].astype(float) + close_s) / 3.0
+            vol_s = df["Volume"].astype(float).clip(lower=1.0) if "Volume" in df.columns else pd.Series(1.0, index=df.index)
+            vwap_now = float((tp_s.tail(30) * vol_s.tail(30)).sum() / max(1e-9, vol_s.tail(30).sum()))
+            # Order Flow Delta proxy across last 5 candles
+            rng_5 = (df["High"].astype(float).tail(5) - df["Low"].astype(float).tail(5)).clip(lower=1e-9)
+            buy_pres = ((close_s.tail(5) - df["Low"].astype(float).tail(5)) / rng_5) * 2.0 - 1.0
+            of_delta = float((buy_pres * vol_s.tail(5)).sum() / max(1e-9, vol_s.tail(5).sum()))
+            # Scan last 14 candles for unmitigated 3-candle Fair Value Gaps (FVG)
+            hi_arr = df["High"].astype(float).tail(16).values
+            lo_arr = df["Low"].astype(float).tail(16).values
+            for k in range(2, len(hi_arr) - 1):
+                if lo_arr[k] > hi_arr[k - 2] * 1.0008:
+                    fvg_bull_zone = (float(hi_arr[k - 2]), float(lo_arr[k]))
+                if hi_arr[k] < lo_arr[k - 2] * 0.9992:
+                    fvg_bear_zone = (float(hi_arr[k]), float(lo_arr[k - 2]))
+    except Exception:
+        pass
+
+    if last_price >= vwap_now and of_delta > 0.18:
+        bull_score += 9
+    elif last_price <= vwap_now and of_delta < -0.18:
+        bear_score += 9
+    if fvg_bull_zone and fvg_bull_zone[0] * 0.997 <= last_price <= fvg_bull_zone[1] * 1.003:
+        bull_score += 8
+    if fvg_bear_zone and fvg_bear_zone[0] * 0.997 <= last_price <= fvg_bear_zone[1] * 1.003:
+        bear_score += 8
+
+    # v85 Quantum Apex: Z-Score + TTM Squeeze (BB vs Keltner) + Order Blocks + StochRSI
+    z_score = (last_price - sma20) / max(1e-9, std20)
+    kc_upper = sma20 + 1.5 * atr_val
+    kc_lower = sma20 - 1.5 * atr_val
+    ttm_squeeze = (bb_upper < kc_upper) and (bb_lower > kc_lower)
+
+    ob_bull = None
+    ob_bear = None
+    stoch_rsi = 50.0
+    try:
+        if len(df) >= 25:
+            op_arr = open_s.tail(25).values
+            cl_arr = close_s.tail(25).values
+            hi25 = df["High"].astype(float).tail(25).values
+            lo25 = df["Low"].astype(float).tail(25).values
+            for idx_k in range(2, len(cl_arr) - 3):
+                # Bullish OB: bearish candle followed by strong bullish expansion
+                if cl_arr[idx_k] < op_arr[idx_k] and cl_arr[idx_k + 2] > hi25[idx_k]:
+                    ob_bull = (float(lo25[idx_k]), float(hi25[idx_k]))
+                # Bearish OB: bullish candle followed by strong bearish expansion
+                if cl_arr[idx_k] > op_arr[idx_k] and cl_arr[idx_k + 2] < lo25[idx_k]:
+                    ob_bear = (float(lo25[idx_k]), float(hi25[idx_k]))
+        if len(close_s) >= 20:
+            delta_s = close_s.diff()
+            gain_s = delta_s.clip(lower=0).rolling(14).mean()
+            loss_s = (-delta_s.clip(upper=0)).rolling(14).mean()
+            rs_s = gain_s / loss_s.replace(0, np.nan)
+            rsi_s = 100.0 - (100.0 / (1.0 + rs_s))
+            r_min = float(rsi_s.tail(14).min())
+            r_max = float(rsi_s.tail(14).max())
+            if np.isfinite(r_min) and np.isfinite(r_max) and (r_max - r_min) > 1e-6:
+                stoch_rsi = float(np.clip((rsi_now - r_min) / (r_max - r_min) * 100.0, 0.0, 100.0))
+    except Exception:
+        pass
+
+    if z_score <= -1.85 and (bull_sweep or stoch_rsi < 25.0):
+        bull_score += 10
+    elif z_score >= 1.85 and (bear_sweep or stoch_rsi > 75.0):
+        bear_score += 10
+
+    if ob_bull and ob_bull[0] * 0.996 <= last_price <= ob_bull[1] * 1.004:
+        bull_score += 12
+    if ob_bear and ob_bear[0] * 0.996 <= last_price <= ob_bear[1] * 1.004:
+        bear_score += 12
+
+    if ttm_squeeze and vol_ratio >= 1.15:
+        if macd_hist > 0:
+            bull_score += 8
+        elif macd_hist < 0:
+            bear_score += 8
+
     # Barridas de liquidez institucionales + Divergencia precio vs RSI/MACD + Agente Crítico Anti-Trampas
     if bull_sweep:
         bull_score += 18
@@ -469,5 +554,16 @@ def institutional_trade_brain(
         "ema200": ema200_now,
         "bull_score": bull_score,
         "bear_score": bear_score,
+        "vwap": vwap_now,
+        "of_delta": of_delta,
+        "fvg_bull": fvg_bull_zone,
+        "fvg_bear": fvg_bear_zone,
+        "z_score": float(z_score),
+        "ttm_squeeze": bool(ttm_squeeze),
+        "ob_bull": ob_bull,
+        "ob_bear": ob_bear,
+        "stoch_rsi": float(stoch_rsi),
+        "win_prob_est": float(min(0.82, max(0.38, max(buy_pct, 100 - buy_pct) / 100.0))),
+        "kelly_pct": float(round(max(0.5, min(5.0, ((min(0.82, max(0.40, max(buy_pct, 100 - buy_pct) / 100.0)) * 2.85 - 1.0) / 1.85) * 25.0)), 2)),
         "spoken_summary": spoken_summary,
     }

@@ -451,6 +451,21 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
         put_score -= 30
         trap_warn = "Precio pegado a soporte sin ruptura confirmada (alto riesgo de rebote en contra)."
 
+    # Patrón M / W (Doble Techo / Doble Suelo) sobre la ventana de velas extraídas
+    if len(candles) >= 14:
+        hi_vals = [c["high_y"] for c in candles[-14:]]  # menor y = más alto en pantalla
+        lo_vals = [c["low_y"] for c in candles[-14:]]   # mayor y = más bajo en pantalla
+        first_peak = min(hi_vals[:7])
+        second_peak = min(hi_vals[7:])
+        if abs(first_peak - second_peak) <= 0.04 and last_c["dir"] < 0 and near_resistance:
+            put_score += 14
+            put_reasons.append("doble techo (M) en resistencia")
+        first_trough = max(lo_vals[:7])
+        second_trough = max(lo_vals[7:])
+        if abs(first_trough - second_trough) <= 0.04 and last_c["dir"] > 0 and near_support:
+            call_score += 14
+            call_reasons.append("doble suelo (W) en soporte")
+
     # Patrón 3-Push & Stall (3 velas del mismo color con cuerpos decrecientes o mecha de rechazo)
     if len(recent_5) >= 3:
         c_a, c_b, c_c = recent_5[-3], recent_5[-2], recent_5[-1]

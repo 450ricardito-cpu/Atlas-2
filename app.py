@@ -38,6 +38,7 @@ except ImportError:
             return f"${val:.5f}".rstrip("0").rstrip(".")
         return f"${val:.8f}".rstrip("0").rstrip(".")
 from core.atlas_mind import ask_atlas_mind
+from core.live_ticker import render_live_market_tape, render_live_asset_widget
 from core.supabase_store import is_supabase_configured, sb_delete, sb_insert, sb_select
 from core.data_loader import fetch_binance_live_snapshot, list_all_crypto_pairs, load_market_data, load_resampled_intraday
 from core.memory import add_memory, export_knowledge_json, get_global_memories, get_global_stats, get_memories, get_memory_context_text, get_trade_history, import_knowledge_json, init_memory_db, log_trade_operation, update_memory_outcome
@@ -3085,6 +3086,7 @@ st.markdown(
 """,
     unsafe_allow_html=True,
 )
+render_live_market_tape(dark_mode=(st.session_state.get("theme_mode", "Oscuro") == "Oscuro"))
 
 
 # --- VISTA DE PERFIL ---
@@ -3908,6 +3910,7 @@ elif active_tab == "OTC":
             c_otc_l, c_otc_r = st.columns([2.1, 1.0], gap="medium")
             with c_otc_l:
                 st.markdown(f'<div class="{otc_cls}">{otc_msg}</div>', unsafe_allow_html=True)
+                render_live_asset_widget(ticker=otc_ticker, initial_price=float(close_s.iloc[-1]), dark_mode=(st.session_state.get("theme_mode", "Oscuro") == "Oscuro"))
                 render_clean_area_chart(df_otc, f"{otc_ticker} ({selected_tf})")
             with c_otc_r:
                 st.markdown('<div class="bento-black-card">', unsafe_allow_html=True)
@@ -4660,6 +4663,15 @@ else:
                         confidence=int(buy_pct if _is_long else (100 - buy_pct)),
                         notes=sig_txt[:300],
                     )
+                render_live_asset_widget(ticker=ticker, initial_price=last_price, sl_price=sl_val, tp_price=tp_val, dark_mode=(st.session_state.get("theme_mode", "Oscuro") == "Oscuro"))
+                _vwap_v = float(brain.get("vwap", last_price) or last_price)
+                _ofd_v = float(brain.get("of_delta", 0.0) or 0.0)
+                _fvg_txt = "FVG Alcista" if brain.get("fvg_bull") else ("FVG Bajista" if brain.get("fvg_bear") else "Sin Imbalance")
+                _z_v = float(brain.get("z_score", 0.0) or 0.0)
+                _sq_txt = " · 🔥TTM Squeeze" if brain.get("ttm_squeeze") else ""
+                _ob_txt = " · OB Alcista" if brain.get("ob_bull") else (" · OB Bajista" if brain.get("ob_bear") else "")
+                _kelly_v = float(brain.get("kelly_pct", 1.5) or 1.5)
+                st.caption(f"🧠 Quantum Apex v85 · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
                 render_clean_area_chart(df, ticker, sl_price=sl_val, tp_price=tp_val)
                 st.markdown("</div>", unsafe_allow_html=True)
 
