@@ -14,3 +14,4 @@ gTTS
 google-genai
 pypdf
 pytesseract
+websocket-client

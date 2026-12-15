@@ -39,6 +39,7 @@ except ImportError:
         return f"${val:.8f}".rstrip("0").rstrip(".")
 from core.atlas_mind import ask_atlas_mind
 from core.live_ticker import render_live_market_tape, render_live_asset_widget
+from core.otc_broker_feed import fetch_broker_otc_candles
 from core.supabase_store import is_supabase_configured, sb_delete, sb_insert, sb_select
 from core.data_loader import fetch_binance_live_snapshot, list_all_crypto_pairs, load_market_data, load_resampled_intraday
 from core.memory import add_memory, export_knowledge_json, get_global_memories, get_global_stats, get_memories, get_memory_context_text, get_trade_history, import_knowledge_json, init_memory_db, log_trade_operation, update_memory_outcome
@@ -242,39 +243,39 @@ OTC_BROKERS = [
 ]
 
 OTC_PAIRS = {
-    "EURUSD=X": "EUR/USD",
-    "GBPUSD=X": "GBP/USD",
-    "USDJPY=X": "USD/JPY",
-    "AUDUSD=X": "AUD/USD",
-    "USDCAD=X": "USD/CAD",
-    "USDCHF=X": "USD/CHF",
-    "NZDUSD=X": "NZD/USD",
-    "EURGBP=X": "EUR/GBP",
-    "EURJPY=X": "EUR/JPY",
-    "GBPJPY=X": "GBP/JPY",
-    "AUDJPY=X": "AUD/JPY",
-    "CADJPY=X": "CAD/JPY",
-    "EURCHF=X": "EUR/CHF",
-    "EURAUD=X": "EUR/AUD",
-    "GBPAUD=X": "GBP/AUD",
-    "USDMXN=X": "USD/MXN",
-    "USDBRL=X": "USD/BRL",
-    "BTC-USD": "BTC/USD",
-    "ETH-USD": "ETH/USD",
-    "SOL-USD": "SOL/USD",
-    "XRP-USD": "XRP/USD",
-    "BNB-USD": "BNB/USD",
-    "DOGE-USD": "DOGE/USD",
-    "LTC-USD": "LTC/USD",
-    "GC=F": "Gold OTC (XAU/USD)",
-    "SI=F": "Plata (XAG/USD)",
-    "CL=F": "Petróleo WTI",
-    "^GSPC": "US 500 OTC (S&P 500)",
-    "^NDX": "US 100 OTC (Nasdaq)",
-    "^DJI": "US 30 OTC (Dow Jones)",
-    "ADA-USD": "ADA/USD",
-    "AVAX-USD": "AVAX/USD",
-    "USDZAR=X": "USD/ZAR",
+    "EURUSD=X": "EUR/USD (OTC)",
+    "GBPUSD=X": "GBP/USD (OTC)",
+    "USDJPY=X": "USD/JPY (OTC)",
+    "AUDUSD=X": "AUD/USD (OTC)",
+    "USDCAD=X": "USD/CAD (OTC)",
+    "USDCHF=X": "USD/CHF (OTC)",
+    "NZDUSD=X": "NZD/USD (OTC)",
+    "EURGBP=X": "EUR/GBP (OTC)",
+    "EURJPY=X": "EUR/JPY (OTC)",
+    "GBPJPY=X": "GBP/JPY (OTC)",
+    "AUDJPY=X": "AUD/JPY (OTC)",
+    "CADJPY=X": "CAD/JPY (OTC)",
+    "EURCHF=X": "EUR/CHF (OTC)",
+    "EURAUD=X": "EUR/AUD (OTC)",
+    "GBPAUD=X": "GBP/AUD (OTC)",
+    "USDMXN=X": "USD/MXN (OTC)",
+    "USDBRL=X": "USD/BRL (OTC)",
+    "USDZAR=X": "USD/ZAR (OTC)",
+    "BTC-USD": "BTC/USD (OTC)",
+    "ETH-USD": "ETH/USD (OTC)",
+    "SOL-USD": "SOL/USD (OTC)",
+    "XRP-USD": "XRP/USD (OTC)",
+    "BNB-USD": "BNB/USD (OTC)",
+    "DOGE-USD": "DOGE/USD (OTC)",
+    "LTC-USD": "LTC/USD (OTC)",
+    "ADA-USD": "ADA/USD (OTC)",
+    "AVAX-USD": "AVAX/USD (OTC)",
+    "GC=F": "Gold (OTC / XAU)",
+    "SI=F": "Silver (OTC / XAG)",
+    "CL=F": "WTI Crude (OTC)",
+    "^GSPC": "US 500 (OTC)",
+    "^NDX": "US 100 (OTC)",
+    "^DJI": "US 30 (OTC)",
 }
 
 OTC_TIMEFRAMES = ["1min", "2min", "3min", "4min", "5min", "10min", "15min", "1hr"]
@@ -3966,9 +3967,33 @@ elif active_tab == "OTC":
                     _odf = pd.DataFrame(_ores).sort_values(by="Confianza", ascending=False)
                     st.dataframe(_odf, use_container_width=True, hide_index=True)
 
+        with st.expander("🔌 Conectar Feed OTC Directo del Bróker (IQ Option / Pocket Option / Quotex)", expanded=False):
+            st.caption(
+                "Pega el **SSID** de tu sesión para intentar leer las velas OTC reales directamente del WebSocket de tu bróker "
+                '(IQ Option: `F12 → Application → Cookies → ssid`; Pocket Option / Quotex: `F12 → Network → WS → 42["auth",...]`). '
+                "Se guarda solo en tu sesión actual."
+            )
+            otc_ssid = st.text_input(
+                f"SSID de {broker} (opcional)",
+                type="password",
+                key="otc_broker_ssid",
+                placeholder="Pega aquí tu ssid o token de sesión WebSocket...",
+            )
+
         try:
+            broker_feed_msg = ""
+            df_otc = pd.DataFrame()
             with st.spinner(f"ATLAS v86 analizando {otc_ticker} ({selected_tf} · {selected_focus})..."):
-                df_otc = cached_otc_scan(otc_ticker, selected_tf)
+                if otc_ssid and otc_ssid.strip():
+                    df_otc, broker_feed_msg = fetch_broker_otc_candles(broker, otc_ticker, selected_tf, otc_ssid)
+                if df_otc is None or df_otc.empty:
+                    df_otc = cached_otc_scan(otc_ticker, selected_tf)
+
+            if broker_feed_msg:
+                if broker_feed_msg.startswith("✅"):
+                    st.success(broker_feed_msg)
+                else:
+                    st.info(broker_feed_msg)
 
             otc_res = _analyze_otc_df(df_otc, selected_focus)
             last_p = otc_res["last_p"]
