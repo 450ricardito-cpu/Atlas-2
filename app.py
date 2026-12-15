@@ -3266,7 +3266,7 @@ def _cached_live_otc_tick(otc_ticker: str):
         return None
 
 
-@st.cache_data(ttl=25, show_spinner=False)
+@st.cache_data(ttl=8, show_spinner=False)
 def cached_otc_scan(ticker: str, tf_label: str):
     return load_resampled_intraday(ticker=ticker, tf_label=tf_label)
 
@@ -3782,6 +3782,7 @@ elif active_tab == "OTC":
 
             _rsi_s = ta.rsi(_c, length=7)
             _rsi = float(_rsi_s.iloc[-1]) if _rsi_s is not None and not _rsi_s.dropna().empty else 50.0
+            _rsi_prev = float(_rsi_s.iloc[-2]) if _rsi_s is not None and len(_rsi_s.dropna()) >= 2 else _rsi
             _e9 = float(ta.ema(_c, length=9).iloc[-1])
             _e21 = float(ta.ema(_c, length=21).iloc[-1])
             _e50 = float(ta.ema(_c, length=50).iloc[-1]) if len(_c) >= 50 else _e21
@@ -3800,124 +3801,127 @@ elif active_tab == "OTC":
             _body = abs(_lp - _lo) / _rng
             _lwick = (min(_lo, _lp) - _ll) / _rng
             _uwick = (_lh - max(_lo, _lp)) / _rng
+            _is_green_now = _lp > _lo
+            _is_red_now = _lp < _lo
 
             _p12_lo = float(_l.iloc[-13:-1].min()) if len(_l) >= 14 else float(_l.min())
             _p12_hi = float(_h.iloc[-13:-1].max()) if len(_h) >= 14 else float(_h.max())
-            _brk_up = _lp > _p12_hi and _body >= 0.35
-            _brk_dn = _lp < _p12_lo and _body >= 0.35
+            _brk_up = _lp > _p12_hi and _is_green_now and _body >= 0.42
+            _brk_dn = _lp < _p12_lo and _is_red_now and _body >= 0.42
 
             _rec = (_c.tail(6) > _o.tail(6)).tolist()
             _flips = sum(1 for i in range(1, len(_rec)) if _rec[i] != _rec[i - 1])
             _dojis = sum(
                 1 for idx_d in range(-4, 0)
-                if abs(float(_c.iloc[idx_d]) - float(_o.iloc[idx_d])) / max(1e-9, float(_h.iloc[idx_d]) - float(_l.iloc[idx_d])) < 0.18
+                if abs(float(_c.iloc[idx_d]) - float(_o.iloc[idx_d])) / max(1e-9, float(_h.iloc[idx_d]) - float(_l.iloc[idx_d])) < 0.20
             ) if len(_c) >= 4 else 0
-            _serrucho = (_flips >= 5 and _dojis >= 3) or (_dojis >= 4)
+            _serrucho = (_flips >= 4 and _dojis >= 2) or (_dojis >= 3) or (_adx < 14.5 and _flips >= 4)
 
-            _same_bull = len(_rec) >= 3 and all(_rec[-3:])
-            _same_bear = len(_rec) >= 3 and not any(_rec[-3:])
+            _same_bull = len(_rec) >= 4 and all(_rec[-4:])
+            _same_bear = len(_rec) >= 4 and not any(_rec[-4:])
             _p10_lo = float(_l.iloc[-11:-1].min()) if len(_l) >= 12 else float(_l.min())
             _p10_hi = float(_h.iloc[-11:-1].max()) if len(_h) >= 12 else float(_h.max())
-            _sw_bull = _ll < _p10_lo and _lp > _p10_lo and _lwick >= 0.30
-            _sw_bear = _lh > _p10_hi and _lp < _p10_hi and _uwick >= 0.30
+            _sw_bull = _ll < _p10_lo and _lp > _p10_lo and _lwick >= 0.36
+            _sw_bear = _lh > _p10_hi and _lp < _p10_hi and _uwick >= 0.36
 
             def _eval_mode(_mode: str):
                 _bs, _ss = 0.0, 0.0
                 _br, _sr = [], []
                 if _mode == "Impulso":
                     if _e9 > _e21 and _lp > _e50:
-                        _bs += 28; _br.append("tendencia alcista EMA 9/21/50")
-                    elif _e9 > _e21 or _lp > _e21:
-                        _bs += 18; _br.append("estructura sobre EMA 21")
+                        _bs += 26; _br.append("tendencia alineada EMA 9/21/50")
+                    elif _e9 > _e21 and _lp > _e21:
+                        _bs += 16; _br.append("estructura alcista sobre EMA 21")
                     if _e9 < _e21 and _lp < _e50:
-                        _ss += 28; _sr.append("tendencia bajista EMA 9/21/50")
-                    elif _e9 < _e21 or _lp < _e21:
-                        _ss += 18; _sr.append("estructura bajo EMA 21")
+                        _ss += 26; _sr.append("tendencia alineada bajo EMA 9/21/50")
+                    elif _e9 < _e21 and _lp < _e21:
+                        _ss += 16; _sr.append("estructura bajista bajo EMA 21")
 
-                    if 46 <= _rsi <= 68:
-                        _bs += 18; _br.append(f"RSI(7) en impulso alcista ({_rsi:.0f})")
-                    if 32 <= _rsi <= 54:
-                        _ss += 18; _sr.append(f"RSI(7) en impulso bajista ({_rsi:.0f})")
+                    if 48 <= _rsi <= 65 and _rsi >= _rsi_prev:
+                        _bs += 20; _br.append(f"RSI(7) en impulso alcista ({_rsi:.0f})")
+                    if 35 <= _rsi <= 52 and _rsi <= _rsi_prev:
+                        _ss += 20; _sr.append(f"RSI(7) en impulso bajista ({_rsi:.0f})")
 
-                    if _mch > 0 or _mch > _mch_prev:
-                        _bs += 16; _br.append("MACD acelerando al alza")
-                    if _mch < 0 or _mch < _mch_prev:
-                        _ss += 16; _sr.append("MACD acelerando a la baja")
+                    if _mch > 0 and _mch >= _mch_prev:
+                        _bs += 18; _br.append("MACD acelerando al alza")
+                    if _mch < 0 and _mch <= _mch_prev:
+                        _ss += 18; _sr.append("MACD acelerando a la baja")
 
-                    if _lp > _lo and _body >= 0.38:
-                        _bs += 16; _br.append("vela de cuerpo comprador")
-                    elif _lp < _lo and _body >= 0.38:
-                        _ss += 16; _sr.append("vela de cuerpo vendedor")
+                    if _is_green_now and _body >= 0.42:
+                        _bs += 18; _br.append("vela viva compradora sólida")
+                    elif _is_red_now and _body >= 0.42:
+                        _ss += 18; _sr.append("vela viva vendedora sólida")
 
-                    if _adx >= 18:
-                        if _bs >= _ss: _bs += 14
-                        else: _ss += 14
+                    if _adx >= 20:
+                        if _bs > _ss: _bs += 12
+                        elif _ss > _bs: _ss += 12
                 elif _mode == "Reversión":
-                    if _rsi <= 35:
-                        _bs += 26; _br.append(f"sobreventa RSI(7)={_rsi:.0f}")
-                    if _rsi >= 65:
-                        _ss += 26; _sr.append(f"sobrecompra RSI(7)={_rsi:.0f}")
+                    if _rsi <= 28:
+                        _bs += 26; _br.append(f"sobreventa extrema RSI(7)={_rsi:.0f}")
+                    if _rsi >= 72:
+                        _ss += 26; _sr.append(f"sobrecompra extrema RSI(7)={_rsi:.0f}")
 
-                    if _stk <= 26:
-                        _bs += 22; _br.append(f"estocástico en piso ({_stk:.0f})")
-                    if _stk >= 74:
-                        _ss += 22; _sr.append(f"estocástico en techo ({_stk:.0f})")
+                    if _stk <= 20:
+                        _bs += 20; _br.append(f"estocástico en piso ({_stk:.0f})")
+                    if _stk >= 80:
+                        _ss += 20; _sr.append(f"estocástico en techo ({_stk:.0f})")
 
-                    if _lp <= _bbl * 1.002:
-                        _bs += 22; _br.append("toque banda inferior Bollinger")
-                    if _lp >= _bbu * 0.998:
-                        _ss += 22; _sr.append("toque banda superior Bollinger")
+                    if _lp <= _bbl * 1.0012:
+                        _bs += 20; _br.append("rechazo en banda inferior Bollinger")
+                    if _lp >= _bbu * 0.9988:
+                        _ss += 20; _sr.append("rechazo en banda superior Bollinger")
 
-                    if _sw_bull or _lwick >= 0.34:
-                        _bs += 20; _br.append("mecha de rechazo comprador")
-                    if _sw_bear or _uwick >= 0.34:
-                        _ss += 20; _sr.append("mecha de rechazo vendedor")
+                    if _sw_bull or _lwick >= 0.38:
+                        _bs += 22; _br.append("mecha fuerte de rechazo comprador")
+                    if _sw_bear or _uwick >= 0.38:
+                        _ss += 22; _sr.append("mecha fuerte de rechazo vendedor")
 
-                    if _same_bear and _rsi <= 42:
-                        _bs += 14; _br.append("agotamiento tras 3+ velas rojas")
-                    if _same_bull and _rsi >= 58:
-                        _ss += 14; _sr.append("agotamiento tras 3+ velas verdes")
+                    if _same_bear and _rsi <= 35:
+                        _bs += 12; _br.append("agotamiento tras 4 velas rojas")
+                    if _same_bull and _rsi >= 65:
+                        _ss += 12; _sr.append("agotamiento tras 4 velas verdes")
                 else:  # Ruptura
                     if _brk_up:
                         _bs += 34; _br.append("ruptura alcista de resistencia 12V")
-                    elif _lp > _e9 and _lp > _e21 and _body >= 0.42 and _lp > _lo:
-                        _bs += 20; _br.append("expansión alcista sobre medias")
                     if _brk_dn:
                         _ss += 34; _sr.append("ruptura bajista de soporte 12V")
-                    elif _lp < _e9 and _lp < _e21 and _body >= 0.42 and _lp < _lo:
-                        _ss += 20; _sr.append("expansión bajista bajo medias")
 
-                    if _e9 > _e21:
-                        _bs += 18; _br.append("alineación alcista EMA 9/21")
-                    elif _e9 < _e21:
-                        _ss += 18; _sr.append("alineación bajista EMA 9/21")
+                    if _e9 > _e21 and _lp > _e9:
+                        _bs += 20; _br.append("alineación alcista EMA 9/21")
+                    elif _e9 < _e21 and _lp < _e9:
+                        _ss += 20; _sr.append("alineación bajista EMA 9/21")
 
-                    if _mch > 0:
-                        _bs += 16; _br.append("presión MACD positiva")
-                    elif _mch < 0:
-                        _ss += 16; _sr.append("presión MACD negativa")
+                    if _mch > 0 and _mch >= _mch_prev:
+                        _bs += 18; _br.append("presión MACD positiva")
+                    elif _mch < 0 and _mch <= _mch_prev:
+                        _ss += 18; _sr.append("presión MACD negativa")
 
-                    if 52 <= _rsi <= 74:
-                        _bs += 16; _br.append(f"fuerza compradora RSI { _rsi:.0f}")
-                    elif 26 <= _rsi <= 48:
+                    if 54 <= _rsi <= 72:
+                        _bs += 16; _br.append(f"fuerza compradora RSI {_rsi:.0f}")
+                    elif 28 <= _rsi <= 46:
                         _ss += 16; _sr.append(f"fuerza vendedora RSI {_rsi:.0f}")
 
-                    if _adx >= 18:
-                        if _bs >= _ss: _bs += 12
-                        else: _ss += 12
+                    if _adx >= 20:
+                        if _bs > _ss: _bs += 12
+                        elif _ss > _bs: _ss += 12
+
+                # Regla Anti-Trampa: nunca disparar CALL contra vela roja fuerte sin mecha inferior, ni PUT contra vela verde fuerte
+                if _is_red_now and _body >= 0.45 and _lwick < 0.25:
+                    _bs = max(0.0, _bs - 28)
+                if _is_green_now and _body >= 0.45 and _uwick < 0.25:
+                    _ss = max(0.0, _ss - 28)
                 return _bs, _ss, _br, _sr, _mode
 
             if _focus_in == "Automático":
                 _cands = [_eval_mode("Impulso"), _eval_mode("Reversión"), _eval_mode("Ruptura")]
-                # Elegir el sub-motor con mayor ventaja neta
-                _best_cand = max(_cands, key=lambda x: max(x[0], x[1]) + abs(x[0] - x[1]) * 0.25)
+                _best_cand = max(_cands, key=lambda x: max(x[0], x[1]) + abs(x[0] - x[1]) * 0.30)
                 bull_s, bear_s, bull_rs, bear_rs, used_mode = _best_cand
             else:
                 bull_s, bear_s, bull_rs, bear_rs, used_mode = _eval_mode(_focus_in)
 
             if _serrucho:
-                bull_s = min(bull_s, 42.0)
-                bear_s = min(bear_s, 42.0)
+                bull_s = min(bull_s, 40.0)
+                bear_s = min(bear_s, 40.0)
 
             bias_bull = bull_s >= bear_s
             top_s = int(min(96, round(max(bull_s, bear_s))))
@@ -3925,33 +3929,33 @@ elif active_tab == "OTC":
 
             if bias_bull:
                 chk_l = [
-                    ("Tendencia EMA 9/21/50", (_e9 > _e21) or (_lp > _e50)),
-                    ("Nivel / Ruptura Clave", _brk_up or _sw_bull or (_lp <= _bbl * 1.003) or (_lp > _e21)),
-                    ("Cuerpo vs Mecha", (_lwick >= 0.28) or (_body >= 0.35 and _lp > _lo)),
-                    ("Momentum RSI(7)/Stoch", (_rsi <= 36) or (46 <= _rsi <= 68) or (_stk <= 26)),
+                    ("Tendencia EMA 9/21/50", (_e9 > _e21) and (_lp > _e21)),
+                    ("Nivel / Ruptura Clave", _brk_up or _sw_bull or (_lp <= _bbl * 1.002)),
+                    ("Cuerpo vs Mecha Viva", (_lwick >= 0.34) or (_is_green_now and _body >= 0.40)),
+                    ("Momentum RSI(7)/Stoch", (_rsi <= 30) or (48 <= _rsi <= 65 and _rsi >= _rsi_prev) or (_stk <= 22)),
                     ("Filtro Anti-Serrucho", not _serrucho),
-                    ("Presión MACD / ADX", (_mch > 0) or (_mch > _mch_prev) or (_adx >= 18)),
+                    ("Presión MACD / ADX", (_mch > 0 and _mch >= _mch_prev) and (_adx >= 18)),
                 ]
             else:
                 chk_l = [
-                    ("Tendencia EMA 9/21/50", (_e9 < _e21) or (_lp < _e50)),
-                    ("Nivel / Ruptura Clave", _brk_dn or _sw_bear or (_lp >= _bbu * 0.997) or (_lp < _e21)),
-                    ("Cuerpo vs Mecha", (_uwick >= 0.28) or (_body >= 0.35 and _lp < _lo)),
-                    ("Momentum RSI(7)/Stoch", (_rsi >= 64) or (32 <= _rsi <= 54) or (_stk >= 74)),
+                    ("Tendencia EMA 9/21/50", (_e9 < _e21) and (_lp < _e21)),
+                    ("Nivel / Ruptura Clave", _brk_dn or _sw_bear or (_lp >= _bbu * 0.998)),
+                    ("Cuerpo vs Mecha Viva", (_uwick >= 0.34) or (_is_red_now and _body >= 0.40)),
+                    ("Momentum RSI(7)/Stoch", (_rsi >= 70) or (35 <= _rsi <= 52 and _rsi <= _rsi_prev) or (_stk >= 78)),
                     ("Filtro Anti-Serrucho", not _serrucho),
-                    ("Presión MACD / ADX", (_mch < 0) or (_mch < _mch_prev) or (_adx >= 18)),
+                    ("Presión MACD / ADX", (_mch < 0 and _mch <= _mch_prev) and (_adx >= 18)),
                 ]
             chk_ok = sum(1 for _, ok in chk_l if ok)
 
             if _serrucho:
                 dir_code = "SERRUCHO"
-                conf_final = max(20, min(40, top_s))
-            elif top_s >= 60 and top_s >= opp_s + 10 and chk_ok >= 4:
+                conf_final = max(18, min(38, top_s))
+            elif top_s >= 72 and top_s >= opp_s + 16 and chk_ok >= 5:
                 dir_code = "CALL" if bias_bull else "PUT"
-                conf_final = min(96, max(76, top_s + 10))
+                conf_final = min(96, max(78, top_s + 4))
             else:
                 dir_code = "WAIT"
-                conf_final = max(25, min(62, top_s))
+                conf_final = max(25, min(64, int(top_s * 0.85)))
 
             return {
                 "dir": dir_code,
@@ -3967,8 +3971,17 @@ elif active_tab == "OTC":
                 "serrucho": _serrucho,
             }
 
+        col_ref_btn, col_auto_btn = st.columns([1.2, 1.8])
+        with col_ref_btn:
+            if st.button("🔄 Analizar Al Instante Ahora", key="otc_instant_refresh", type="primary", use_container_width=True):
+                cached_otc_scan.clear()
+                _cached_live_otc_tick.clear()
+                st.rerun()
+        with col_auto_btn:
+            st.caption("⚡ Las señales son **al instante** según la hora local de tu dispositivo (no uses hora del servidor).")
+
         with st.expander("📡 Escáner Rápido OTC (Encontrar Pares con Operación Ahora)", expanded=False):
-            st.caption("Escanea en paralelo los principales pares OTC en tu temporalidad actual para ir directo al que tiene CALL o PUT.")
+            st.caption("Escanea en paralelo los principales pares OTC en tu temporalidad actual para ir directo al que tiene 5/6 o 6/6.")
             if st.button("⚡ Buscar Mejores Pares OTC Ahora", key="otc_radar_btn", type="primary", use_container_width=True):
                 from concurrent.futures import ThreadPoolExecutor as _OTCTPE
                 _otc_radar_syms = [
@@ -3983,7 +3996,7 @@ elif active_tab == "OTC":
                         _sig_lbl = "🟢 CALL ▲" if _r["dir"] == "CALL" else ("🔴 PUT ▼" if _r["dir"] == "PUT" else ("⚠️ SERRUCHO" if _r["dir"] == "SERRUCHO" else "⏸️ ESPERAR"))
                         return {
                             "Par": OTC_PAIRS.get(_sym, _sym),
-                                                        "Señal": _sig_lbl,
+                            "Señal": _sig_lbl,
                             "Enfoque": _r["used_mode"],
                             "Checklist": f"{_r['chk_ok']}/6",
                             "Confianza": _r["conf"],
@@ -3998,60 +4011,14 @@ elif active_tab == "OTC":
                     _odf = pd.DataFrame(_ores).sort_values(by="Confianza", ascending=False)
                     st.dataframe(_odf, use_container_width=True, hide_index=True)
 
-        _sec_iq = _get_secret("IQ_OPTION_SSID")
-        _sec_po = _get_secret("POCKET_OPTION_SSID")
-        _sec_qx = _get_secret("QUOTEX_SSID")
-        _sec_gen = _get_secret("OTC_BROKER_SSID")
-        _sec_brk = _get_secret("OTC_FEED_BROKER")
-
-        if "iq" in broker.lower() and _sec_iq:
-            feed_broker, _auto_ssid = "IQ Option", _sec_iq
-        elif "pocket" in broker.lower() and _sec_po:
-            feed_broker, _auto_ssid = "Pocket Option", _sec_po
-        elif "quotex" in broker.lower() and _sec_qx:
-            feed_broker, _auto_ssid = "Quotex", _sec_qx
-        elif _sec_gen:
-            feed_broker, _auto_ssid = (_sec_brk or "IQ Option"), _sec_gen
-        elif _sec_iq:
-            feed_broker, _auto_ssid = "IQ Option", _sec_iq
-        elif _sec_po:
-            feed_broker, _auto_ssid = "Pocket Option", _sec_po
-        elif _sec_qx:
-            feed_broker, _auto_ssid = "Quotex", _sec_qx
-        else:
-            feed_broker, _auto_ssid = "IQ Option", ""
-
-        otc_ssid = _auto_ssid
-        if not _auto_ssid:
-            with st.expander("🔌 Conectar Feed OTC Directo del Bróker (Opcional)", expanded=False):
-                st.caption(
-                    "Si quieres leer velas OTC privadas de tu cuenta, elige el bróker y pega tu **SSID** "
-                    "(o configúralo en Secrets como `IQ_OPTION_SSID`, `POCKET_OPTION_SSID` o `QUOTEX_SSID` para todos los usuarios)."
-                )
-                _feed_opts = ["IQ Option", "Pocket Option", "Quotex"]
-                _def_idx = next((i for i, b_opt in enumerate(_feed_opts) if b_opt.lower() in broker.lower()), 0)
-                _fc1, _fc2 = st.columns([1, 2])
-                with _fc1:
-                    feed_broker = st.selectbox("Bróker del Feed", options=_feed_opts, index=_def_idx, key="otc_feed_broker")
-                with _fc2:
-                    otc_ssid = st.text_input(
-                        f"SSID de {feed_broker} (opcional)",
-                        type="password",
-                        key="otc_broker_ssid",
-                        placeholder="Déjalo vacío o pega aquí tu ssid...",
-                    )
-
         try:
-            broker_feed_msg = ""
-            df_otc = pd.DataFrame()
-            with st.spinner(f"ATLAS v86 analizando {otc_label} ({selected_tf} · {selected_focus})..."):
+            with st.spinner(f"ATLAS v86 analizando al instante {otc_label} ({selected_tf} · {selected_focus})..."):
                 _from_broker = False
                 if otc_ssid and otc_ssid.strip():
                     df_otc, broker_feed_msg = fetch_broker_otc_candles(feed_broker, otc_ticker, selected_tf, otc_ssid)
                     _from_broker = df_otc is not None and not df_otc.empty
                 if df_otc is None or df_otc.empty:
                     df_otc = cached_otc_scan(otc_ticker, selected_tf).copy()
-                    # Sincronizar el último cierre con el precio en vivo exacto (con caché 5s para máxima velocidad)
                     try:
                         _live_p_otc = _cached_live_otc_tick(otc_ticker)
                         if _live_p_otc and _live_p_otc > 0 and not df_otc.empty:
@@ -4079,14 +4046,25 @@ elif active_tab == "OTC":
             conf_pct = float(otc_res["conf"])
             reasons_txt = ", ".join(otc_res["reasons"][:3]) if otc_res["reasons"] else "estructura institucional"
 
-            next_min = (datetime.now() + timedelta(minutes=1)).replace(second=0).strftime("%I:%M %p").lstrip("0")
+            # Usar hora local real de Venezuela (UTC-4) / dispositivo en lugar de UTC del servidor
+            from zoneinfo import ZoneInfo
+            _now_local = datetime.now(ZoneInfo("America/Caracas"))
+            _sec_now = _now_local.second
+            if _sec_now <= 20:
+                entry_timing_lbl = f"⚡ AL INSTANTE AHORA ({_now_local.strftime('%I:%M %p').lstrip('0')})"
+                entry_spoken = "entra al instante ahora mismo"
+            else:
+                _nxt = (_now_local + timedelta(minutes=1)).replace(second=0)
+                entry_timing_lbl = f"⏱️ AL CIERRE :00 ({_nxt.strftime('%I:%M %p').lstrip('0')})"
+                entry_spoken = f"entra exacto al segundo cero cero de las {_nxt.strftime('%I:%M %p').lstrip('0')}"
+
             pair_spoken = OTC_PAIRS.get(otc_ticker, otc_ticker).replace("/", " ")
 
             if otc_res["dir"] == "SERRUCHO":
                 otc_cls = "sig-badge-wait"
                 sig_dir_big = "⚠️ GRÁFICO SERRUCHO"
                 sig_dir_col = "#FACC15"
-                otc_msg = f"⚠️ GRÁFICO SERRUCHO / VOLÁTIL EN {otc_ticker} ({selected_tf}) — NO OPERAR · Confianza {checks_passed}/6 ({int(conf_pct)}%)"
+                otc_msg = f"⚠️ GRÁFICO SERRUCHO / VOLÁTIL EN {otc_label} ({selected_tf}) — NO OPERAR · Confianza {checks_passed}/6 ({int(conf_pct)}%)"
                 panorama_txt = "Velas alternadas con dojis e indecisión extrema. Riesgo alto de trampa."
                 mg_rule = "No aplica 1 MG en mercado serrucho. Espera ruptura limpia."
                 otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else "En "
@@ -4097,41 +4075,43 @@ elif active_tab == "OTC":
                 otc_cls = "sig-badge-buy"
                 sig_dir_big = "COMPRA / CALL ▲"
                 sig_dir_col = "#4ADE80"
-                otc_msg = f"● COMPRAR / CALL ({otc_ticker}) · {selected_tf} · {used_mode} • Entrada {next_min} (:00) · Confianza {checks_passed}/6 ({int(conf_pct)}%)"
-                panorama_txt = f"Escenario {used_mode} alcista confirmado ({reasons_txt}). Entra al segundo :00."
+                otc_msg = f"● COMPRAR / CALL ({otc_label}) · {selected_tf} · {used_mode} • {entry_timing_lbl} · Confianza {checks_passed}/6 ({int(conf_pct)}%)"
+                panorama_txt = f"Escenario {used_mode} alcista confirmado ({reasons_txt})."
                 mg_rule = "1 MG condicional: solo si la primera vela cierra roja dejando mecha inferior clara de rechazo comprador."
                 otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else "En "
                 if _pending_welcome:
                     st.session_state["welcome_spoken"] = True
                 otc_voice = (
-                    f"{otc_prefix}{pair_spoken} a {selected_tf} en {used_mode}, tengo compra fuerte con {checks_passed} de 6 confirmaciones y {int(conf_pct)} por ciento, "
-                    f"por {reasons_txt}. Entra exacto al segundo cero cero de las {next_min}."
+                    f"{otc_prefix}{pair_spoken} a {selected_tf} en {used_mode}, compra fuerte con {checks_passed} de 6 confirmaciones y {int(conf_pct)} por ciento, "
+                    f"por {reasons_txt}. {entry_spoken}."
                 )
             elif otc_res["dir"] == "PUT":
                 otc_cls = "sig-badge-sell"
                 sig_dir_big = "VENTA / PUT ▼"
                 sig_dir_col = "#F87171"
-                otc_msg = f"● VENDER / PUT ({otc_ticker}) · {selected_tf} · {used_mode} • Entrada {next_min} (:00) · Confianza {checks_passed}/6 ({int(conf_pct)}%)"
-                panorama_txt = f"Escenario {used_mode} bajista confirmado ({reasons_txt}). Entra al segundo :00."
+                otc_msg = f"● VENDER / PUT ({otc_label}) · {selected_tf} · {used_mode} • {entry_timing_lbl} · Confianza {checks_passed}/6 ({int(conf_pct)}%)"
+                panorama_txt = f"Escenario {used_mode} bajista confirmado ({reasons_txt})."
                 mg_rule = "1 MG condicional: solo si la primera vela cierra verde dejando mecha superior clara de rechazo vendedor."
                 otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else "En "
                 if _pending_welcome:
                     st.session_state["welcome_spoken"] = True
                 otc_voice = (
-                    f"{otc_prefix}{pair_spoken} a {selected_tf} en {used_mode}, tengo venta fuerte con {checks_passed} de 6 confirmaciones y {int(conf_pct)} por ciento, "
-                    f"por {reasons_txt}. Entra exacto al segundo cero cero de las {next_min}."
+                    f"{otc_prefix}{pair_spoken} a {selected_tf} en {used_mode}, venta fuerte con {checks_passed} de 6 confirmaciones y {int(conf_pct)} por ciento, "
+                    f"por {reasons_txt}. {entry_spoken}."
                 )
             else:
                 otc_cls = "sig-badge-wait"
                 sig_dir_big = "ESPERAR CONFIRMACIÓN ⏸"
                 sig_dir_col = "#FBBF24"
-                otc_msg = f"● ESPERAR EN {otc_ticker} ({selected_tf} · {used_mode}) · Confianza {checks_passed}/6 ({int(conf_pct)}%)"
-                panorama_txt = f"Enfoque {used_mode}: falta confirmación limpia ({reasons_txt}). Usa el Escáner Rápido arriba para ver pares con entrada activa."
-                mg_rule = "Sin señal activa. Mantente fuera hasta ver CALL o PUT confirmado."
+                otc_msg = f"● ESPERAR EN {otc_label} ({selected_tf} · {used_mode}) · Confianza {checks_passed}/6 ({int(conf_pct)}%)"
+                _missing_chks = [lbl for lbl, ok in chk_list if not ok]
+                _miss_str = ", ".join(_missing_chks[:2]) if _missing_chks else "mayor confluencia"
+                panorama_txt = f"Falta confirmar: {_miss_str} (requiere mínimo 5/6 checks para evitar entradas falsas)."
+                mg_rule = "Sin señal activa. Mantente fuera hasta ver CALL o PUT 5/6 confirmado."
                 otc_prefix = f"Hola {first_name}, ATLAS aquí. En " if _pending_welcome else "En "
                 if _pending_welcome:
                     st.session_state["welcome_spoken"] = True
-                otc_voice = f"{otc_prefix}{pair_spoken} a {selected_tf} falta confirmación limpia ({checks_passed} de 6). Usa el escáner rápido para ver qué par está listo."
+                otc_voice = f"{otc_prefix}{pair_spoken} a {selected_tf} faltan confirmaciones ({checks_passed} de 6). No entres todavía."
 
             c_otc_l, c_otc_r = st.columns([2.1, 1.0], gap="medium")
             with c_otc_l:
@@ -4147,7 +4127,7 @@ elif active_tab == "OTC":
                         <div style="text-align:right;">
                             <div style="font-size:11px;color:#94A3B8;">Confianza {checks_passed}/6</div>
                             <div style="font-size:26px;font-weight:900;color:#F8FAFC;">{int(conf_pct)}%</div>
-                            <div style="font-size:11px;color:#4ADE80;font-weight:700;">Entrada {next_min} (:00)</div>
+                            <div style="font-size:11px;color:#4ADE80;font-weight:700;">{entry_timing_lbl}</div>
                         </div>
                     </div>
                     """,
