@@ -3998,18 +3998,24 @@ elif active_tab == "OTC":
                     _odf = pd.DataFrame(_ores).sort_values(by="Confianza", ascending=False)
                     st.dataframe(_odf, use_container_width=True, hide_index=True)
 
-        with st.expander("🔌 Conectar Feed OTC Directo del Bróker (IQ Option / Pocket Option / Quotex)", expanded=False):
+        with st.expander("🔌 Conectar Feed OTC Directo del Bróker (Opcional)", expanded=False):
             st.caption(
-                "Pega el **SSID** de tu sesión para intentar leer las velas OTC reales directamente del WebSocket de tu bróker "
-                '(IQ Option: `F12 → Application → Cookies → ssid`; Pocket Option / Quotex: `F12 → Network → WS → 42["auth",...]`). '
-                "Se guarda solo en tu sesión actual."
+                "Si quieres leer velas OTC privadas de tu cuenta, elige el bróker y pega tu **SSID** "
+                "(IQ Option: `F12 → Application → Cookies → ssid` · Pocket Option/Quotex: `F12 → Network → WS`). "
+                "Si lo dejas vacío, ATLAS analiza automáticamente en vivo."
             )
-            otc_ssid = st.text_input(
-                f"SSID de {broker} (opcional)",
-                type="password",
-                key="otc_broker_ssid",
-                placeholder="Pega aquí tu ssid o token de sesión WebSocket...",
-            )
+            _feed_opts = ["IQ Option", "Pocket Option", "Quotex"]
+            _def_idx = next((i for i, b_opt in enumerate(_feed_opts) if b_opt.lower() in broker.lower()), 0)
+            _fc1, _fc2 = st.columns([1, 2])
+            with _fc1:
+                feed_broker = st.selectbox("Bróker del Feed", options=_feed_opts, index=_def_idx, key="otc_feed_broker")
+            with _fc2:
+                otc_ssid = st.text_input(
+                    f"SSID de {feed_broker} (opcional)",
+                    type="password",
+                    key="otc_broker_ssid",
+                    placeholder="Déjalo vacío o pega aquí tu ssid...",
+                )
 
         try:
             broker_feed_msg = ""
@@ -4017,7 +4023,7 @@ elif active_tab == "OTC":
             with st.spinner(f"ATLAS v86 analizando {otc_label} ({selected_tf} · {selected_focus})..."):
                 _from_broker = False
                 if otc_ssid and otc_ssid.strip():
-                    df_otc, broker_feed_msg = fetch_broker_otc_candles(broker, otc_ticker, selected_tf, otc_ssid)
+                    df_otc, broker_feed_msg = fetch_broker_otc_candles(feed_broker, otc_ticker, selected_tf, otc_ssid)
                     _from_broker = df_otc is not None and not df_otc.empty
                 if df_otc is None or df_otc.empty:
                     df_otc = cached_otc_scan(otc_ticker, selected_tf).copy()
