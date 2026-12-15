@@ -3998,24 +3998,48 @@ elif active_tab == "OTC":
                     _odf = pd.DataFrame(_ores).sort_values(by="Confianza", ascending=False)
                     st.dataframe(_odf, use_container_width=True, hide_index=True)
 
-        with st.expander("🔌 Conectar Feed OTC Directo del Bróker (Opcional)", expanded=False):
-            st.caption(
-                "Si quieres leer velas OTC privadas de tu cuenta, elige el bróker y pega tu **SSID** "
-                "(IQ Option: `F12 → Application → Cookies → ssid` · Pocket Option/Quotex: `F12 → Network → WS`). "
-                "Si lo dejas vacío, ATLAS analiza automáticamente en vivo."
-            )
-            _feed_opts = ["IQ Option", "Pocket Option", "Quotex"]
-            _def_idx = next((i for i, b_opt in enumerate(_feed_opts) if b_opt.lower() in broker.lower()), 0)
-            _fc1, _fc2 = st.columns([1, 2])
-            with _fc1:
-                feed_broker = st.selectbox("Bróker del Feed", options=_feed_opts, index=_def_idx, key="otc_feed_broker")
-            with _fc2:
-                otc_ssid = st.text_input(
-                    f"SSID de {feed_broker} (opcional)",
-                    type="password",
-                    key="otc_broker_ssid",
-                    placeholder="Déjalo vacío o pega aquí tu ssid...",
+        _sec_iq = _get_secret("IQ_OPTION_SSID")
+        _sec_po = _get_secret("POCKET_OPTION_SSID")
+        _sec_qx = _get_secret("QUOTEX_SSID")
+        _sec_gen = _get_secret("OTC_BROKER_SSID")
+        _sec_brk = _get_secret("OTC_FEED_BROKER")
+
+        if "iq" in broker.lower() and _sec_iq:
+            feed_broker, _auto_ssid = "IQ Option", _sec_iq
+        elif "pocket" in broker.lower() and _sec_po:
+            feed_broker, _auto_ssid = "Pocket Option", _sec_po
+        elif "quotex" in broker.lower() and _sec_qx:
+            feed_broker, _auto_ssid = "Quotex", _sec_qx
+        elif _sec_gen:
+            feed_broker, _auto_ssid = (_sec_brk or "IQ Option"), _sec_gen
+        elif _sec_iq:
+            feed_broker, _auto_ssid = "IQ Option", _sec_iq
+        elif _sec_po:
+            feed_broker, _auto_ssid = "Pocket Option", _sec_po
+        elif _sec_qx:
+            feed_broker, _auto_ssid = "Quotex", _sec_qx
+        else:
+            feed_broker, _auto_ssid = "IQ Option", ""
+
+        otc_ssid = _auto_ssid
+        if not _auto_ssid:
+            with st.expander("🔌 Conectar Feed OTC Directo del Bróker (Opcional)", expanded=False):
+                st.caption(
+                    "Si quieres leer velas OTC privadas de tu cuenta, elige el bróker y pega tu **SSID** "
+                    "(o configúralo en Secrets como `IQ_OPTION_SSID`, `POCKET_OPTION_SSID` o `QUOTEX_SSID` para todos los usuarios)."
                 )
+                _feed_opts = ["IQ Option", "Pocket Option", "Quotex"]
+                _def_idx = next((i for i, b_opt in enumerate(_feed_opts) if b_opt.lower() in broker.lower()), 0)
+                _fc1, _fc2 = st.columns([1, 2])
+                with _fc1:
+                    feed_broker = st.selectbox("Bróker del Feed", options=_feed_opts, index=_def_idx, key="otc_feed_broker")
+                with _fc2:
+                    otc_ssid = st.text_input(
+                        f"SSID de {feed_broker} (opcional)",
+                        type="password",
+                        key="otc_broker_ssid",
+                        placeholder="Déjalo vacío o pega aquí tu ssid...",
+                    )
 
         try:
             broker_feed_msg = ""
