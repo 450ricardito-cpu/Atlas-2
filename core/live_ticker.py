@@ -5,6 +5,8 @@ import streamlit.components.v1 as components
 def _extract_binance_symbol(ticker: str) -> str:
     t = (ticker or "BTC/USDT").upper().strip()
     t = t.split(":")[0]
+    if t == "GC=F":
+        return "PAXGUSDT"
     if "=X" in t or "=F" in t or "^" in t:
         return ""
     if "/" in t:
@@ -19,7 +21,7 @@ def _extract_binance_symbol(ticker: str) -> str:
 
 
 def render_live_market_tape(dark_mode: bool = True) -> None:
-    """Renderiza una cinta de precios en tiempo real (WebSocket Binance + REST multi-mercado) sin recargar la página."""
+    """Renderiza una cinta de precios en tiempo real (Crypto Spot/Futuros, Oro, Forex e Índices) sin recargar la página."""
     bg = "rgba(10, 14, 24, 0.88)" if dark_mode else "rgba(255, 255, 255, 0.92)"
     border = "rgba(56, 189, 248, 0.25)" if dark_mode else "rgba(15, 23, 42, 0.12)"
     txt = "#f8fafc" if dark_mode else "#0f172a"
@@ -85,10 +87,14 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
           {{ sym: "DOGE/USDT", ws: "dogeusdt", dec: 5 }},
           {{ sym: "ADA/USDT", ws: "adausdt", dec: 4 }},
           {{ sym: "AVAX/USDT", ws: "avaxusdt", dec: 2 }},
-          {{ sym: "LINK/USDT", ws: "linkusdt", dec: 2 }},
-          {{ sym: "SUI/USDT", ws: "suiusdt", dec: 4 }},
-          {{ sym: "ORO (PAXG)", ws: "paxgusdt", dec: 2 }},
-          {{ sym: "EUR/USD", fx: "EUR", dec: 5 }}
+          {{ sym: "ORO (XAU)", ws: "paxgusdt", dec: 2 }},
+          {{ sym: "EUR/USD", fxBase: "EUR", fxQuote: "USD", dec: 5 }},
+          {{ sym: "GBP/USD", fxBase: "GBP", fxQuote: "USD", dec: 5 }},
+          {{ sym: "USD/JPY", fxBase: "USD", fxQuote: "JPY", dec: 3 }},
+          {{ sym: "US 500", yf: "^GSPC", dec: 2 }},
+          {{ sym: "US 100", yf: "^NDX", dec: 2 }},
+          {{ sym: "NVDA", yf: "NVDA", dec: 2 }},
+          {{ sym: "AAPL", yf: "AAPL", dec: 2 }}
         ];
         const state = {{}};
         const tape = document.getElementById("tape");
@@ -98,17 +104,22 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
           return Number(v).toLocaleString("en-US", {{ minimumFractionDigits: d, maximumFractionDigits: d }});
         }}
 
+        function getKey(a) {{
+          return a.ws || a.yf || (a.fxBase + a.fxQuote);
+        }}
+
         function renderAll() {{
           tape.innerHTML = ASSETS.map(a => {{
-            const k = a.ws || a.fx;
+            const k = getKey(a);
             const st = state[k] || {{}};
             const chg = st.chg;
             const cls = chg > 0 ? "up" : (chg < 0 ? "dn" : "flat");
             const sign = chg > 0 ? "+" : "";
             const flash = st.flash || "";
-            return `<div class="tk-item ${{flash}}" id="tk_${{k}}">
+            const prefix = a.fxBase ? "" : "$";
+            return `<div class="tk-item ${{flash}}" id="tk_${{k.replace(/[^a-zA-Z0-9]/g,'_')}}">
               <span class="tk-sym">${{a.sym}}</span>
-              <span class="tk-prc">${{st.p ? "$" + fmt(st.p, a.dec) : "..."}}</span>
+              <span class="tk-prc">${{st.p ? prefix + fmt(st.p, a.dec) : "..."}}</span>
               <span class="tk-chg ${{cls}}">${{chg !== undefined ? sign + chg.toFixed(2) + "%" : ""}}</span>
             </div>`;
           }}).join("");
@@ -120,11 +131,12 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
           if (prev !== undefined && newPrice > prev) flash = "flash-up";
           else if (prev !== undefined && newPrice < prev) flash = "flash-dn";
           state[key] = {{ p: newPrice, chg: chgPct, flash }};
-          const el = document.getElementById("tk_" + key);
+          const safeId = "tk_" + key.replace(/[^a-zA-Z0-9]/g, "_");
+          const el = document.getElementById(safeId);
           if (!el) {{ renderAll(); return; }}
-          const a = ASSETS.find(x => (x.ws || x.fx) === key);
+          const a = ASSETS.find(x => getKey(x) === key);
           el.className = "tk-item " + flash;
-          el.querySelector(".tk-prc").textContent = (a.fx ? "" : "$") + fmt(newPrice, a.dec);
+          el.querySelector(".tk-prc").textContent = (a && a.fxBase ? "" : "$") + fmt(newPrice, a ? a.dec : 2);
           const cEl = el.querySelector(".tk-chg");
           if (chgPct !== undefined) {{
             cEl.className = "tk-chg " + (chgPct > 0 ? "up" : (chgPct < 0 ? "dn" : "flat"));
@@ -157,7 +169,7 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
         }}
         connectWS();
 
-        // 2) REST fallback + Forex (EUR/USD) every 3.5s
+        // 2) REST fallback + Forex + Yahoo Indices/Stocks
         async function pollRest() {{
           try {{
             const r = await fetch("https://data-api.binance.vision/api/v3/ticker/24hr");
@@ -172,16 +184,34 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
               }}
             }}
           }} catch (_) {{}}
-          try {{
-            const fx = await fetch("https://open.er-api.com/v6/latest/EUR");
-            if (fx.ok) {{
-              const jd = await fx.json();
-              if (jd?.rates?.USD) updateTick("EUR", jd.rates.USD, 0.0);
-            }}
-          }} catch (_) {{}}
+          for (const a of ASSETS.filter(x => x.fxBase)) {{
+            try {{
+              const fx = await fetch("https://open.er-api.com/v6/latest/" + a.fxBase);
+              if (fx.ok) {{
+                const jd = await fx.json();
+                if (jd?.rates?.[a.fxQuote]) updateTick(getKey(a), jd.rates[a.fxQuote], undefined);
+              }}
+            }} catch (_) {{}}
+          }}
+          for (const a of ASSETS.filter(x => x.yf)) {{
+            try {{
+              const url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(a.yf) + "?interval=1m&range=1d";
+              const r = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(url));
+              if (r.ok) {{
+                const jd = await r.json();
+                const meta = jd?.chart?.result?.[0]?.meta;
+                if (meta?.regularMarketPrice) {{
+                  const p = parseFloat(meta.regularMarketPrice);
+                  const prev = parseFloat(meta.chartPreviousClose || p);
+                  const chg = prev > 0 ? ((p - prev) / prev) * 100 : 0;
+                  updateTick(a.yf, p, chg);
+                }}
+              }}
+            }} catch (_) {{}}
+          }}
         }}
         pollRest();
-        setInterval(pollRest, 3500);
+        setInterval(pollRest, 6000);
       </script>
     </body>
     </html>
@@ -195,9 +225,13 @@ def render_live_asset_widget(
     sl_price: float | None = None,
     tp_price: float | None = None,
     dark_mode: bool = True,
+    is_futures: bool = False,
 ) -> None:
-    """Widget en tiempo real para el activo seleccionado con WebSocket, variación 24h y distancia viva a SL/TP."""
+    """Widget en tiempo real para cualquier activo (Crypto Spot/Futuros, Forex, Oro, Índices y Acciones) con distancia viva a SL/TP."""
     bsym = _extract_binance_symbol(ticker)
+    is_fut = bool(is_futures or (":" in (ticker or "")))
+    if bsym == "PAXGUSDT":
+        is_fut = False
     bg = "rgba(15, 23, 42, 0.85)" if dark_mode else "rgba(255, 255, 255, 0.94)"
     border = "rgba(56, 189, 248, 0.30)" if dark_mode else "rgba(15, 23, 42, 0.14)"
     txt = "#f8fafc" if dark_mode else "#0f172a"
@@ -210,6 +244,7 @@ def render_live_asset_widget(
         "ticker": ticker,
         "bsym": bsym.lower(),
         "bsymUpper": bsym,
+        "isFut": is_fut,
         "initPrice": float(initial_price or 0),
         "sl": float(sl_price) if sl_price else None,
         "tp": float(tp_price) if tp_price else None,
@@ -292,40 +327,71 @@ def render_live_asset_widget(
         updateUI(CFG.initPrice, undefined, "Sincronizando...");
 
         if (CFG.bsym) {{
+          const wsUrl = CFG.isFut
+            ? ("wss://fstream.binance.com/ws/" + CFG.bsym + "@miniTicker")
+            : ("wss://stream.binance.com:9443/ws/" + CFG.bsym + "@miniTicker");
+          const restUrl = CFG.isFut
+            ? ("https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=" + CFG.bsymUpper)
+            : ("https://data-api.binance.vision/api/v3/ticker/24hr?symbol=" + CFG.bsymUpper);
+          const lbl = CFG.isFut ? "Binance Futuros Live" : (CFG.bsym === "paxgusdt" ? "Oro Spot Live" : "Binance Spot Live");
+
           function connect() {{
             try {{
-              const ws = new WebSocket("wss://stream.binance.com:9443/ws/" + CFG.bsym + "@miniTicker");
+              const ws = new WebSocket(wsUrl);
               ws.onmessage = (ev) => {{
                 const d = JSON.parse(ev.data);
                 const c = parseFloat(d.c), o = parseFloat(d.o);
                 const chg = o > 0 ? ((c - o) / o) * 100 : 0;
-                updateUI(c, chg, "WebSocket Tiempo Real");
+                updateUI(c, chg, lbl);
               }};
               ws.onclose = () => setTimeout(connect, 2500);
             }} catch (_) {{}}
           }}
           connect();
-          setInterval(async () => {{
+          async function pollBin() {{
             try {{
-              const r = await fetch("https://data-api.binance.vision/api/v3/ticker/24hr?symbol=" + CFG.bsymUpper);
+              const r = await fetch(restUrl);
               if (r.ok) {{
                 const d = await r.json();
-                updateUI(parseFloat(d.lastPrice), parseFloat(d.priceChangePercent), "Binance Live");
+                updateUI(parseFloat(d.lastPrice), parseFloat(d.priceChangePercent), lbl);
               }}
             }} catch (_) {{}}
-          }}, 4000);
+          }}
+          pollBin();
+          setInterval(pollBin, 3500);
         }} else if (CFG.ticker.includes("=X")) {{
           const base = CFG.ticker.slice(0, 3);
           const quote = CFG.ticker.slice(3, 6);
-          setInterval(async () => {{
+          async function pollFx() {{
             try {{
               const r = await fetch("https://open.er-api.com/v6/latest/" + base);
               if (r.ok) {{
                 const d = await r.json();
-                if (d?.rates?.[quote]) updateUI(d.rates[quote], undefined, "Forex Live");
+                if (d?.rates?.[quote]) updateUI(d.rates[quote], undefined, "Forex En Vivo");
               }}
             }} catch (_) {{}}
-          }}, 3500);
+          }}
+          pollFx();
+          setInterval(pollFx, 3500);
+        }} else {{
+          async function pollYahoo() {{
+            try {{
+              const url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(CFG.ticker) + "?interval=1m&range=1d";
+              const r = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(url));
+              if (r.ok) {{
+                const jd = await r.json();
+                const meta = jd?.chart?.result?.[0]?.meta;
+                if (meta?.regularMarketPrice) {{
+                  const p = parseFloat(meta.regularMarketPrice);
+                  const prev = parseFloat(meta.chartPreviousClose || p);
+                  const chg = prev > 0 ? ((p - prev) / prev) * 100 : 0;
+                  updateUI(p, chg, "Mercado En Vivo");
+                }}
+              }}
+            }} catch (_) {{}}
+          }}
+          pollYahoo();
+          setInterval(pollYahoo, 5000);
         }}
       </script>
     </body>

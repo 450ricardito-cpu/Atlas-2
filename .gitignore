@@ -5,3 +5,5 @@ data/*.db
 .env
 data/*.json
 .venv/
+.streamlit/secrets.toml
+secrets.toml
