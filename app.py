@@ -3105,7 +3105,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · Motor ATLAS v87 Ultra
+    🕒 {_utc_now.strftime('%H:%M')} UTC · Motor ATLAS v88 Sniper Pro
   </div>
 </div>
 """,
@@ -3905,11 +3905,19 @@ elif active_tab == "OTC":
                         if _bs > _ss: _bs += 12
                         elif _ss > _bs: _ss += 12
 
-                # Regla Anti-Trampa: nunca disparar CALL contra vela roja fuerte sin mecha inferior, ni PUT contra vela verde fuerte
-                if _is_red_now and _body >= 0.45 and _lwick < 0.25:
-                    _bs = max(0.0, _bs - 28)
-                if _is_green_now and _body >= 0.45 and _uwick < 0.25:
-                    _ss = max(0.0, _ss - 28)
+                # Regla Anti-Trampa + Sniper v88: nunca comprar sobrecompra extrema ni vender sobreventa extrema en Impulso/Ruptura
+                if _is_red_now and _body >= 0.40 and _lwick < 0.28:
+                    _bs = max(0.0, _bs - 32)
+                if _is_green_now and _body >= 0.40 and _uwick < 0.28:
+                    _ss = max(0.0, _ss - 32)
+                if _mode in ("Impulso", "Ruptura"):
+                    if _rsi >= 73 or _stk >= 88:
+                        _bs = max(0.0, _bs - 28)
+                    if _rsi <= 27 or _stk <= 12:
+                        _ss = max(0.0, _ss - 28)
+                if _body < 0.24 and not (_sw_bull or _sw_bear or _lwick >= 0.42 or _uwick >= 0.42):
+                    _bs = max(0.0, _bs - 18)
+                    _ss = max(0.0, _ss - 18)
                 if _tf_in in ("5s", "15s", "30s") and len(_c) >= 12:
                     _e3 = float(ta.ema(_c, length=3).iloc[-1])
                     _e8 = float(ta.ema(_c, length=8).iloc[-1])
@@ -3960,7 +3968,7 @@ elif active_tab == "OTC":
             if _serrucho:
                 dir_code = "SERRUCHO"
                 conf_final = max(18, min(38, top_s))
-            elif top_s >= 72 and top_s >= opp_s + 16 and chk_ok >= 5:
+            elif top_s >= 76 and top_s >= opp_s + 20 and chk_ok >= 5:
                 dir_code = "CALL" if bias_bull else "PUT"
                 conf_final = min(96, max(78, top_s + 4))
             else:
@@ -4067,7 +4075,7 @@ elif active_tab == "OTC":
         try:
             broker_feed_msg = ""
             df_otc = pd.DataFrame()
-            with st.spinner(f"ATLAS v86 analizando al instante {otc_label} ({selected_tf} · {selected_focus})..."):
+            with st.spinner(f"ATLAS v88 Sniper analizando al instante {otc_label} ({selected_tf} · {selected_focus})..."):
                 _from_broker = False
                 if otc_ssid and otc_ssid.strip():
                     df_otc, broker_feed_msg = fetch_broker_otc_candles(feed_broker, otc_ticker, selected_tf, otc_ssid)
@@ -5123,7 +5131,7 @@ else:
                 _sq_txt = " · 🔥TTM Squeeze" if brain.get("ttm_squeeze") else ""
                 _ob_txt = " · OB Alcista" if brain.get("ob_bull") else (" · OB Bajista" if brain.get("ob_bear") else "")
                 _kelly_v = float(brain.get("kelly_pct", 1.5) or 1.5)
-                st.caption(f"🧠 Quantum Apex v87 Ultra · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
+                st.caption(f"🧠 Sniper Pro v88 · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
                 render_clean_area_chart(df, ticker, sl_price=sl_val, tp_price=tp_val)
                 st.markdown("</div>", unsafe_allow_html=True)
 
