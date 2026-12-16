@@ -3105,7 +3105,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · Motor Institucional ATLAS v24
+    🕒 {_utc_now.strftime('%H:%M')} UTC · Motor ATLAS v87 Ultra
   </div>
 </div>
 """,
@@ -3231,7 +3231,7 @@ if st.session_state["active_view"] == "settings":
 
 
 # --- FUNCIONES DE DATOS Y GRÁFICOS ---
-@st.cache_data(ttl=7200, show_spinner=False)
+@st.cache_data(ttl=21600, show_spinner=False)
 def cached_global_pairs(futures: bool) -> list[str]:
     return list_all_crypto_pairs(futures=futures)
 
@@ -3272,9 +3272,9 @@ def cached_otc_scan(ticker: str, tf_label: str):
 
 
 def render_clean_area_chart(df, ticker: str, sl_price: float | None = None, tp_price: float | None = None):
-    sub = df.tail(90).copy()
-    sub["EMA20"] = ta.ema(df["Close"], length=20).tail(90)
-    sub["EMA50"] = ta.ema(df["Close"], length=50).tail(90)
+    sub = df.tail(70).copy()
+    sub["EMA20"] = ta.ema(df["Close"], length=20).tail(70)
+    sub["EMA50"] = ta.ema(df["Close"], length=50).tail(70)
     t_cfg = ATLAS_THEMES.get(st.session_state.get("atlas_theme", "crema"), ATLAS_THEMES["crema"])
 
     fig = go.Figure()
@@ -5123,7 +5123,7 @@ else:
                 _sq_txt = " · 🔥TTM Squeeze" if brain.get("ttm_squeeze") else ""
                 _ob_txt = " · OB Alcista" if brain.get("ob_bull") else (" · OB Bajista" if brain.get("ob_bear") else "")
                 _kelly_v = float(brain.get("kelly_pct", 1.5) or 1.5)
-                st.caption(f"🧠 Quantum Apex v86 · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
+                st.caption(f"🧠 Quantum Apex v87 Ultra · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
                 render_clean_area_chart(df, ticker, sl_price=sl_val, tp_price=tp_val)
                 st.markdown("</div>", unsafe_allow_html=True)
 

@@ -171,6 +171,7 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
 
         // 2) REST fallback + Forex + Yahoo Indices/Stocks
         async function pollRest() {{
+          if (document.hidden) return;
           try {{
             const r = await fetch("https://data-api.binance.vision/api/v3/ticker/24hr");
             if (r.ok) {{

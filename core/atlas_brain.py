@@ -288,7 +288,7 @@ def institutional_trade_brain(
     if fvg_bear_zone and fvg_bear_zone[0] * 0.997 <= last_price <= fvg_bear_zone[1] * 1.003:
         bear_score += 8
 
-    # v85 Quantum Apex: Z-Score + TTM Squeeze (BB vs Keltner) + Order Blocks + StochRSI
+    # v87 Quantum Apex Ultra: Z-Score + TTM Squeeze (BB vs Keltner) + Order Blocks + StochRSI
     z_score = (last_price - sma20) / max(1e-9, std20)
     kc_upper = sma20 + 1.5 * atr_val
     kc_lower = sma20 - 1.5 * atr_val
@@ -538,6 +538,16 @@ def institutional_trade_brain(
                     f"Te recomiendo venta táctica en {_fmt_p(entry_p)} con un apalancamiento {lev_spoken}, "
                     f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
                 )
+
+    # v87 Quantum Apex Ultra: Z-Score Overextension Guard + TTM Squeeze Momentum Boost
+    if z_score >= 2.25 and not fvg_bull_zone:
+        bull_score = max(0, bull_score - 16)
+    elif z_score <= -2.25 and not fvg_bear_zone:
+        bear_score = max(0, bear_score - 16)
+    if ttm_squeeze and of_delta > 0 and macd_hist > 0:
+        bull_score = min(98, bull_score + 12)
+    elif ttm_squeeze and of_delta < 0 and macd_hist < 0:
+        bear_score = min(98, bear_score + 12)
 
     if is_welcome:
         spoken_summary = f"Hola {first_name}, qué bueno verte en ATLAS. Ya tengo todos los mercados sincronizados. {human_msg}"
