@@ -3979,20 +3979,6 @@ elif active_tab == "OTC":
             _bull_pct = int(round((bull_s / _tot_bs) * 100))
             _bear_pct = 100 - _bull_pct
             _macro_dir = "Alcista (sobre EMA 50)" if _lp > _e50 else "Bajista (bajo EMA 50)"
-            _slope_1m = ((_lp - float(_c.iloc[-3])) / max(1e-9, float(_c.iloc[-3]))) * 100.0 if len(_c) >= 3 else 0.0
-            _atr_s = ta.atr(_h, _l, _c, length=14)
-            _atr_v = float(_atr_s.iloc[-1]) if _atr_s is not None and not _atr_s.dropna().empty else (_lh - _ll)
-            _vol_pct = (_atr_v / max(1e-9, _lp)) * 100.0
-            _readings_8 = [
-                ("Tendencia EMA", "↑ Alza" if _e9 > _e21 else "↓ Baja", _e9 > _e21),
-                ("Momentum RSI", f"{_rsi:.1f} ({'↑' if _rsi >= _rsi_prev else '↓'})", _rsi >= _rsi_prev),
-                ("Pendiente 1m", f"{_slope_1m:+.3f}%", _slope_1m >= 0),
-                ("Resumen Macro", "↑ Sobre 50" if _lp > _e50 else "↓ Bajo 50", _lp > _e50),
-                ("Volatilidad", f"{_vol_pct:.3f}%", _vol_pct >= 0.02),
-                ("Vela Actual", "↑ Verde" if _is_green_now else ("↓ Roja" if _is_red_now else "— Doji"), _is_green_now),
-                ("Soporte / Res", "↑ Cerca Sup" if abs(_lp - _p12_lo) < abs(_p12_hi - _lp) else "↓ Cerca Res", abs(_lp - _p12_lo) < abs(_p12_hi - _lp)),
-                ("Fuerza ADX", f"{_adx:.1f}", _adx >= 18),
-            ]
 
             return {
                 "dir": dir_code,
@@ -4013,18 +3999,11 @@ elif active_tab == "OTC":
                 "stoch_k": _stk,
                 "adx": _adx,
                 "serrucho": _serrucho,
-                "readings_8": _readings_8,
             }
 
         col_ref_btn, col_auto_btn = st.columns([1.2, 1.8])
         with col_ref_btn:
             if st.button("🔄 Analizar Al Instante Ahora", key="otc_instant_refresh", type="primary", use_container_width=True):
-                import time as _t_anim
-                _st_bar = st.empty()
-                for _step_msg in ("1/4 Analizando el mercado...", "2/4 Revisando indicadores...", "3/4 Confirmando tendencia...", "4/4 Calculando señal..."):
-                    _st_bar.info(_step_msg)
-                    _t_anim.sleep(0.18)
-                _st_bar.empty()
                 cached_otc_scan.clear()
                 _cached_live_otc_tick.clear()
                 st.rerun()
@@ -4256,19 +4235,6 @@ elif active_tab == "OTC":
                     """,
                     unsafe_allow_html=True,
                 )
-                _r8_cards = "".join(
-                    f'<div style="background:#1E293B;border:1px solid rgba(148,163,184,0.16);border-radius:9px;padding:6px 8px;">'
-                    f'<div style="font-size:10px;color:#94A3B8;">{r_lbl}</div>'
-                    f'<div style="font-size:12px;font-weight:800;color:{"#4ADE80" if r_ok else "#F87171"};margin-top:1px;">{r_val}</div>'
-                    f'</div>'
-                    for r_lbl, r_val, r_ok in otc_res.get("readings_8", [])
-                )
-                if _r8_cards:
-                    st.markdown(
-                        f'<div style="margin-bottom:6px;"><div style="font-size:11px;color:#94A3B8;font-weight:700;margin-bottom:4px;">Lecturas en Tiempo Real (8 de 8)</div>'
-                        f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">{_r8_cards}</div></div>',
-                        unsafe_allow_html=True,
-                    )
                 # Reloj en vivo sincronizado al segundo :00
                 components.html(
                     f"""
