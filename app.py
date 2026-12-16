@@ -283,6 +283,22 @@ OTC_TIMEFRAMES = ["5s", "15s", "30s", "1min", "2min", "5min", "15min", "1hr"]
 AVATAR_OPTIONS = ["🦊", "🦁", "🐺", "🦅", "🐉", "🤖", "💎", "⚡", "🌐", "🧠"]
 
 ATLAS_THEMES = {
+    "glassy": {
+        "label": "Glassy Dashboard V30 (Frosted Pro)",
+        "outer_bg": "radial-gradient(circle at 18% 20%, rgba(96, 165, 250, 0.24) 0%, transparent 45%), radial-gradient(circle at 82% 80%, rgba(74, 222, 128, 0.18) 0%, transparent 48%), linear-gradient(135deg, #101622 0%, #1B2433 50%, #0D121C 100%)",
+        "main_bg": "rgba(255, 255, 255, 0.045)",
+        "card_bg": "rgba(255, 255, 255, 0.075)",
+        "card_border": "rgba(255, 255, 255, 0.16)",
+        "text_primary": "#F8FAFC",
+        "text_muted": "#94A3B8",
+        "sidebar_bg": "rgba(14, 19, 30, 0.65)",
+        "accent": "#4ADE80",
+        "accent_dark": "#4ADE80",
+        "accent_soft": "rgba(74, 222, 128, 0.18)",
+        "chart_template": "plotly_dark",
+        "chart_bg": "rgba(15, 23, 42, 0.28)",
+        "chart_grid": "rgba(255, 255, 255, 0.07)",
+    },
     "crema": {
         "label": "Crema Clásico (Rojas Original)",
         "outer_bg": "linear-gradient(135deg, #2B2E43 0%, #4A4E69 50%, #24273A 100%)",
@@ -552,7 +568,7 @@ def _find_user_cloud(ident: str) -> dict | None:
                                 data.get("currency", "USD"),
                                 data.get("avatar", "🦊"),
                                 "",
-                                data.get("theme", "crema"),
+                                data.get("theme", "glassy"),
                                 1 if data.get("voice_auto", True) else 0,
                             ),
                         )
@@ -653,7 +669,7 @@ def authenticate_user(email: str, password: str) -> dict | None:
                 "avatar": cloud_u.get("avatar", "🦊"),
                 "avatar_b64": "",
                 "created_at": "",
-                "theme": cloud_u.get("theme", "crema") if cloud_u.get("theme") in ATLAS_THEMES else "crema",
+                "theme": cloud_u.get("theme", "glassy") if cloud_u.get("theme") in ATLAS_THEMES else "crema",
                 "voice_auto": bool(cloud_u.get("voice_auto", True)),
             }
         return None
@@ -1253,7 +1269,7 @@ if "sf_focus" not in st.session_state:
 if "dock_open" not in st.session_state:
     st.session_state["dock_open"] = True
 if "atlas_theme" not in st.session_state:
-    st.session_state["atlas_theme"] = "crema"
+    st.session_state["atlas_theme"] = "glassy"
 if "gemini_key" not in st.session_state:
     st.session_state["gemini_key"] = _get_secret("GEMINI_API_KEY")
 if "web_knowledge" not in st.session_state:
@@ -1347,7 +1363,7 @@ def _handle_oauth_callback():
                     ).json()
                     if info.get("email"):
                         st.session_state["user"] = upsert_oauth_user(info.get("name", ""), info["email"])
-                        st.session_state["atlas_theme"] = st.session_state["user"].get("theme", "crema")
+                        st.session_state["atlas_theme"] = st.session_state["user"].get("theme", "glassy")
                         st.session_state["voice_auto"] = st.session_state["user"].get("voice_auto", True)
                         st.query_params.clear()
                         st.rerun()
@@ -1373,7 +1389,7 @@ def _handle_oauth_callback():
                     ).json()
                     email_fb = info.get("email") or f"{info.get('id', 'fb')}@facebook.atlas"
                     st.session_state["user"] = upsert_oauth_user(info.get("name", "Usuario Facebook"), email_fb)
-                    st.session_state["atlas_theme"] = st.session_state["user"].get("theme", "crema")
+                    st.session_state["atlas_theme"] = st.session_state["user"].get("theme", "glassy")
                     st.session_state["voice_auto"] = st.session_state["user"].get("voice_auto", True)
                     st.query_params.clear()
                     st.rerun()
@@ -1400,7 +1416,7 @@ def _handle_oauth_callback():
                     ).json().get("data", {})
                     uname = info.get("username", "usuario_x")
                     st.session_state["user"] = upsert_oauth_user(info.get("name", uname), f"{uname}@x.atlas")
-                    st.session_state["atlas_theme"] = st.session_state["user"].get("theme", "crema")
+                    st.session_state["atlas_theme"] = st.session_state["user"].get("theme", "glassy")
                     st.session_state["voice_auto"] = st.session_state["user"].get("voice_auto", True)
                     st.query_params.clear()
                     st.rerun()
@@ -2624,7 +2640,7 @@ if st.session_state["user"] is None:
                                             "voice_auto": True,
                                             "created_at": datetime.now().strftime("%Y-%m-%d"),
                                         }
-                                        st.session_state["atlas_theme"] = "crema"
+                                        st.session_state["atlas_theme"] = "glassy"
                                         st.session_state["voice_auto"] = True
                                         st.session_state["welcome_spoken"] = False
                                         st.rerun()
@@ -2657,7 +2673,7 @@ if st.session_state["user"] is None:
                                     if user:
                                         _save_login_creds(email_in, pw_in, remember_me)
                                         st.session_state["user"] = user
-                                        st.session_state["atlas_theme"] = user.get("theme", "crema")
+                                        st.session_state["atlas_theme"] = user.get("theme", "glassy")
                                         st.session_state["voice_auto"] = user.get("voice_auto", True)
                                         st.session_state["welcome_spoken"] = False
                                         st.rerun()
@@ -2722,7 +2738,7 @@ user = st.session_state["user"]
 active_tab = st.session_state["market_tab"]
 first_name = user["name"].strip().split()[0]
 
-theme_key = st.session_state.get("atlas_theme") or user.get("theme", "crema")
+theme_key = st.session_state.get("atlas_theme") or user.get("theme", "glassy")
 if theme_key not in ATLAS_THEMES:
     theme_key = "crema"
 T = ATLAS_THEMES[theme_key]
@@ -2881,9 +2897,40 @@ st.markdown(
         display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.85rem; margin: 0.4rem 0 1rem 0;
     }}
     @media (max-width: 768px) {{ .bento-kpi-grid {{ grid-template-columns: repeat(2, 1fr); }} }}
+    @keyframes glassRise {{
+        0% {{ opacity: 0; transform: translateY(14px) scale(0.985); }}
+        100% {{ opacity: 1; transform: translateY(0) scale(1); }}
+    }}
+    .main .block-container,
+    section[data-testid="stSidebar"] {{
+        backdrop-filter: blur(24px) saturate(165%) !important;
+        -webkit-backdrop-filter: blur(24px) saturate(165%) !important;
+    }}
+    .bento-kpi-white, .bento-white-card, .bento-black-card, .bento-user-pill, .main div[data-testid="stExpander"] {{
+        backdrop-filter: blur(20px) saturate(160%) !important;
+        -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+        animation: glassRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease !important;
+    }}
+    .bento-kpi-white:hover, .bento-white-card:hover, .bento-black-card:hover {{
+        transform: translateY(-2px);
+        border-color: rgba(255, 255, 255, 0.30) !important;
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+    }}
+    .main .stButton > button {{
+        backdrop-filter: blur(14px) saturate(150%) !important;
+        -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease !important;
+    }}
+    .main .stButton > button:hover {{
+        transform: translateY(-1.5px);
+        border-color: rgba(255, 255, 255, 0.34) !important;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24) !important;
+    }}
     .bento-kpi-white {{
         background: {T['card_bg']}; border: 1px solid {T['card_border']}; border-radius: 18px;
-        padding: 1rem 1.15rem; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+        padding: 1rem 1.15rem;
     }}
     .bento-kpi-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; }}
     .bento-kpi-lbl {{ font-size: 0.78rem; color: {T['text_muted']} !important; font-weight: 500; }}
@@ -3158,7 +3205,7 @@ if st.session_state["active_view"] == "settings":
     st.subheader("⚙️ Configuración y Personalización de ATLAS")
 
     theme_keys = list(ATLAS_THEMES.keys())
-    cur_t = st.session_state.get("atlas_theme", "crema")
+    cur_t = st.session_state.get("atlas_theme", "glassy")
     sel_theme = st.selectbox(
         "🎨 Tema y colores de la interfaz",
         options=theme_keys,
@@ -3275,7 +3322,7 @@ def render_clean_area_chart(df, ticker: str, sl_price: float | None = None, tp_p
     sub = df.tail(70).copy()
     sub["EMA20"] = ta.ema(df["Close"], length=20).tail(70)
     sub["EMA50"] = ta.ema(df["Close"], length=50).tail(70)
-    t_cfg = ATLAS_THEMES.get(st.session_state.get("atlas_theme", "crema"), ATLAS_THEMES["crema"])
+    t_cfg = ATLAS_THEMES.get(st.session_state.get("atlas_theme", "glassy"), ATLAS_THEMES["crema"])
 
     fig = go.Figure()
     fig.add_trace(
@@ -3979,6 +4026,20 @@ elif active_tab == "OTC":
             _bull_pct = int(round((bull_s / _tot_bs) * 100))
             _bear_pct = 100 - _bull_pct
             _macro_dir = "Alcista (sobre EMA 50)" if _lp > _e50 else "Bajista (bajo EMA 50)"
+            _slope_1m = ((_lp - float(_c.iloc[-3])) / max(1e-9, float(_c.iloc[-3]))) * 100.0 if len(_c) >= 3 else 0.0
+            _atr_s = ta.atr(_h, _l, _c, length=14)
+            _atr_v = float(_atr_s.iloc[-1]) if _atr_s is not None and not _atr_s.dropna().empty else (_lh - _ll)
+            _vol_pct = (_atr_v / max(1e-9, _lp)) * 100.0
+            _readings_8 = [
+                ("Tendencia EMA", "↑ Alza" if _e9 > _e21 else "↓ Baja", _e9 > _e21),
+                ("Momentum RSI", f"{_rsi:.1f} ({'↑' if _rsi >= _rsi_prev else '↓'})", _rsi >= _rsi_prev),
+                ("Pendiente 1m", f"{_slope_1m:+.3f}%", _slope_1m >= 0),
+                ("Resumen Macro", "↑ Sobre 50" if _lp > _e50 else "↓ Bajo 50", _lp > _e50),
+                ("Volatilidad", f"{_vol_pct:.3f}%", _vol_pct >= 0.02),
+                ("Vela Actual", "↑ Verde" if _is_green_now else ("↓ Roja" if _is_red_now else "— Doji"), _is_green_now),
+                ("Soporte / Res", "↑ Cerca Sup" if abs(_lp - _p12_lo) < abs(_p12_hi - _lp) else "↓ Cerca Res", abs(_lp - _p12_lo) < abs(_p12_hi - _lp)),
+                ("Fuerza ADX", f"{_adx:.1f}", _adx >= 18),
+            ]
 
             return {
                 "dir": dir_code,
@@ -3999,11 +4060,18 @@ elif active_tab == "OTC":
                 "stoch_k": _stk,
                 "adx": _adx,
                 "serrucho": _serrucho,
+                "readings_8": _readings_8,
             }
 
         col_ref_btn, col_auto_btn = st.columns([1.2, 1.8])
         with col_ref_btn:
             if st.button("🔄 Analizar Al Instante Ahora", key="otc_instant_refresh", type="primary", use_container_width=True):
+                import time as _t_anim
+                _st_bar = st.empty()
+                for _step_msg in ("1/4 Analizando el mercado...", "2/4 Revisando indicadores...", "3/4 Confirmando tendencia...", "4/4 Calculando señal..."):
+                    _st_bar.info(_step_msg)
+                    _t_anim.sleep(0.18)
+                _st_bar.empty()
                 cached_otc_scan.clear()
                 _cached_live_otc_tick.clear()
                 st.rerun()
@@ -4235,6 +4303,19 @@ elif active_tab == "OTC":
                     """,
                     unsafe_allow_html=True,
                 )
+                _r8_cards = "".join(
+                    f'<div style="background:#1E293B;border:1px solid rgba(148,163,184,0.16);border-radius:9px;padding:6px 8px;">'
+                    f'<div style="font-size:10px;color:#94A3B8;">{r_lbl}</div>'
+                    f'<div style="font-size:12px;font-weight:800;color:{"#4ADE80" if r_ok else "#F87171"};margin-top:1px;">{r_val}</div>'
+                    f'</div>'
+                    for r_lbl, r_val, r_ok in otc_res.get("readings_8", [])
+                )
+                if _r8_cards:
+                    st.markdown(
+                        f'<div style="margin-bottom:6px;"><div style="font-size:11px;color:#94A3B8;font-weight:700;margin-bottom:4px;">Lecturas en Tiempo Real (8 de 8)</div>'
+                        f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">{_r8_cards}</div></div>',
+                        unsafe_allow_html=True,
+                    )
                 # Reloj en vivo sincronizado al segundo :00
                 components.html(
                     f"""
