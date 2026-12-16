@@ -2738,17 +2738,22 @@ user = st.session_state["user"]
 active_tab = st.session_state["market_tab"]
 first_name = user["name"].strip().split()[0]
 
-theme_key = st.session_state.get("atlas_theme") or user.get("theme", "glassy")
+if not st.session_state.get("theme_manually_picked"):
+    st.session_state["atlas_theme"] = "glassy"
+theme_key = st.session_state.get("atlas_theme", "glassy")
 if theme_key not in ATLAS_THEMES:
-    theme_key = "crema"
+    theme_key = "glassy"
 T = ATLAS_THEMES[theme_key]
 
 st.markdown(
     f"""
     <style>
-    .stApp {{
+    .stApp, [data-testid="stAppViewContainer"] {{
         background: {T['outer_bg']} !important;
-        background-attachment: fixed;
+        background-attachment: fixed !important;
+    }}
+    [data-testid="stHeader"] {{
+        background: transparent !important;
     }}
     .main .block-container {{
         background: {T['main_bg']} !important;
@@ -2764,10 +2769,15 @@ st.markdown(
         color: {T['text_primary']};
     }}
 
+    section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div:first-child {{
+        background: {T['sidebar_bg']} !important;
+        backdrop-filter: blur(26px) saturate(180%) !important;
+        -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    }}
     section[data-testid="stSidebar"] {{
         display: flex !important;
         visibility: visible !important;
-        background-color: {T['sidebar_bg']} !important;
         color: #FFFFFF !important;
         width: 150px !important;
         min-width: 150px !important;
@@ -3263,6 +3273,7 @@ if st.session_state["active_view"] == "settings":
     with c_s1:
         if st.button("💾 Guardar ajustes y tema", type="primary", use_container_width=True):
             st.session_state["atlas_theme"] = sel_theme
+            st.session_state["theme_manually_picked"] = True
             st.session_state["voice_auto"] = new_voice_auto
             st.session_state["user"]["theme"] = sel_theme
             st.session_state["user"]["voice_auto"] = new_voice_auto
