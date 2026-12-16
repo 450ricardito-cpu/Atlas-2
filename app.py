@@ -299,6 +299,22 @@ ATLAS_THEMES = {
         "chart_bg": "rgba(15, 23, 42, 0.28)",
         "chart_grid": "rgba(255, 255, 255, 0.07)",
     },
+    "twilight": {
+        "label": "Atardecer Glassy (Twilight)",
+        "outer_bg": "radial-gradient(circle at 20% 18%, rgba(245, 158, 108, 0.28) 0%, transparent 48%), radial-gradient(circle at 82% 78%, rgba(139, 76, 112, 0.30) 0%, transparent 50%), linear-gradient(135deg, #231936 0%, #3d2645 50%, #1c152b 100%)",
+        "main_bg": "rgba(255, 255, 255, 0.055)",
+        "card_bg": "rgba(255, 255, 255, 0.085)",
+        "card_border": "rgba(245, 158, 108, 0.24)",
+        "text_primary": "#FFF7ED",
+        "text_muted": "#E2C6B8",
+        "sidebar_bg": "rgba(35, 25, 54, 0.72)",
+        "accent": "#F59E6C",
+        "accent_dark": "#F59E6C",
+        "accent_soft": "rgba(245, 158, 108, 0.20)",
+        "chart_template": "plotly_dark",
+        "chart_bg": "rgba(35, 25, 54, 0.34)",
+        "chart_grid": "rgba(255, 255, 255, 0.08)",
+    },
     "crema": {
         "label": "Crema Clásico (Rojas Original)",
         "outer_bg": "linear-gradient(135deg, #2B2E43 0%, #4A4E69 50%, #24273A 100%)",
@@ -2997,114 +3013,335 @@ a_logo_64 = '<svg viewBox="0 0 120 120" width="64" height="64" xmlns="http://www
 
 a_logo_44 = '<svg viewBox="0 0 120 120" width="46" height="46" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto 0.6rem auto;border-radius:12px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/><text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="5.2" font-weight="600" letter-spacing="1.8" fill="#F4F1EA">ROJAS CORPORATION</text></svg>'
 
-# --- BARRA LATERAL FLOTANTE NEON GLASS (ESTILO SIDEBAR V2) ---
+# --- GLASSY SIDEBAR V10 (ESTILO VIDEO EXACTO) + TOGGLE 3 ESTADOS SIN BOTÓN EXTRA ---
 st.markdown(
     """
     <style>
     section[data-testid="stSidebar"] {
-        background: rgba(16, 18, 25, 0.84) !important;
-        backdrop-filter: blur(22px) !important;
-        -webkit-backdrop-filter: blur(22px) !important;
-        border: 1px solid rgba(255, 255, 255, 0.14) !important;
-        border-radius: 22px !important;
-        margin: 10px 0 10px 10px !important;
-        height: calc(100vh - 20px) !important;
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+        display: flex !important;
+        visibility: visible !important;
+        background: linear-gradient(180deg, rgba(96, 134, 186, 0.62) 0%, rgba(36, 54, 84, 0.74) 48%, rgba(16, 24, 40, 0.88) 100%) !important;
+        backdrop-filter: blur(28px) saturate(185%) !important;
+        -webkit-backdrop-filter: blur(28px) saturate(185%) !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.32) !important;
+        border-radius: 28px !important;
+        margin: 12px 0 12px 12px !important;
+        height: calc(100vh - 24px) !important;
+        width: 242px !important;
+        min-width: 242px !important;
+        max-width: 242px !important;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.42) !important;
+        overflow: hidden !important;
+        transition: all 0.36s cubic-bezier(0.22, 1, 0.36, 1) !important;
     }
-    section[data-testid="stSidebar"] > div {
+    section[data-testid="stSidebar"] > div:first-child {
         background: transparent !important;
-        padding-top: 1.0rem !important;
+        padding: 0.9rem 0.65rem 0.9rem 0.75rem !important;
+        position: relative !important;
+        min-height: 100% !important;
+    }
+    /* Rail blanco vertical derecho estilo Glassy Sidebar V10 */
+    section[data-testid="stSidebar"] > div:first-child::after {
+        content: "";
+        position: fixed;
+        right: 9px;
+        top: 12px;
+        bottom: 12px;
+        width: 34px;
+        background: #FFFFFF;
+        border-radius: 20px;
+        z-index: 1;
+        pointer-events: none;
+        box-shadow: -4px 0 22px rgba(255, 255, 255, 0.18);
+    }
+    section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+        position: relative;
+        z-index: 2;
+    }
+    /* Espacio para el rail blanco en controles del sidebar */
+    section[data-testid="stSidebar"] div[data-baseweb="input"],
+    section[data-testid="stSidebar"] .stButton {
+        padding-right: 40px !important;
     }
     section[data-testid="stSidebar"] div[data-baseweb="input"] > div {
-        background: rgba(8, 9, 13, 0.78) !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
-        border-radius: 12px !important;
-        color: #E2E8F0 !important;
+        background: rgba(255, 255, 255, 0.11) !important;
+        border: 1px solid rgba(255, 255, 255, 0.20) !important;
+        border-radius: 14px !important;
+        color: #FFFFFF !important;
+        backdrop-filter: blur(10px) !important;
     }
+    section[data-testid="stSidebar"] div[data-baseweb="input"] input {
+        color: #FFFFFF !important;
+        font-size: 0.82rem !important;
+    }
+    section[data-testid="stSidebar"] div[data-baseweb="input"] input::placeholder {
+        color: rgba(255, 255, 255, 0.68) !important;
+    }
+    /* Botones del menú: cápsulas glassy por defecto */
     section[data-testid="stSidebar"] .stButton > button {
         justify-content: flex-start !important;
         text-align: left !important;
-        background: transparent !important;
-        border: none !important;
-        border-left: 3px solid transparent !important;
-        border-radius: 10px !important;
-        color: #94A3B8 !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        border-radius: 14px !important;
+        color: rgba(255, 255, 255, 0.92) !important;
+        font-size: 0.83rem !important;
         font-weight: 600 !important;
-        padding: 0.55rem 0.85rem !important;
-        transition: all 0.22s ease !important;
+        padding: 0.50rem 0.78rem !important;
+        transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s ease, border-color 0.25s ease, width 0.3s ease !important;
     }
     section[data-testid="stSidebar"] .stButton > button:hover {
-        background: linear-gradient(90deg, rgba(139, 92, 246, 0.16) 0%, transparent 100%) !important;
+        background: rgba(255, 255, 255, 0.18) !important;
+        border-color: rgba(255, 255, 255, 0.30) !important;
         color: #FFFFFF !important;
-        transform: translateX(2px);
+        transform: translateX(4px) !important;
     }
+    /* Ítem activo: píldora blanca conectada sin costuras al rail derecho */
     section[data-testid="stSidebar"] .stButton > button[kind="primary"] {
-        background: linear-gradient(90deg, rgba(139, 92, 246, 0.32) 0%, rgba(139, 92, 246, 0.05) 78%, transparent 100%) !important;
-        border-left: 3.5px solid #A855F7 !important;
-        box-shadow: -4px 0 18px rgba(168, 85, 247, 0.45) !important;
-        color: #FFFFFF !important;
+        background: #FFFFFF !important;
+        border: 1px solid #FFFFFF !important;
+        border-radius: 14px 0 0 14px !important;
+        width: calc(100% + 22px) !important;
+        color: #0F172A !important;
         font-weight: 800 !important;
+        box-shadow: 0 8px 24px rgba(255, 255, 255, 0.24) !important;
+        position: relative !important;
+        z-index: 4 !important;
+        transform: translateX(0) !important;
     }
     section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {
-        color: #FFFFFF !important;
+        color: #0F172A !important;
     }
-    .sb2-head {
-        display: flex; align-items: center; gap: 10px; padding: 0 4px 12px 4px;
+    section[data-testid="stSidebar"] .stButton > button[kind="primary"]::before {
+        content: "";
+        position: absolute;
+        right: 12px;
+        top: -14px;
+        width: 14px;
+        height: 14px;
+        background: radial-gradient(circle at 0 0, transparent 14px, #FFFFFF 14.5px);
+        pointer-events: none;
     }
-    .sb2-logo {
-        width: 34px; height: 34px; border-radius: 50%; background: #FFFFFF; color: #090A0E;
-        display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px;
-        box-shadow: 0 0 14px rgba(168, 85, 247, 0.45); flex-shrink: 0;
+    section[data-testid="stSidebar"] .stButton > button[kind="primary"]::after {
+        content: "";
+        position: absolute;
+        right: 12px;
+        bottom: -14px;
+        width: 14px;
+        height: 14px;
+        background: radial-gradient(circle at 0 100%, transparent 14px, #FFFFFF 14.5px);
+        pointer-events: none;
     }
-    .sb2-lbl {
-        font-size: 0.70rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
-        color: #64748B; margin: 10px 0 6px 6px;
+    /* Ocultar botones puente del toggle sin sacarlos del DOM */
+    section[data-testid="stSidebar"] div[data-testid="stElementContainer"]:has(.atlas-hidden-theme-bridge) + div,
+    section[data-testid="stSidebar"] div[data-testid="stElementContainer"]:has(.atlas-hidden-theme-bridge) + div + div,
+    section[data-testid="stSidebar"] div[data-testid="stElementContainer"]:has(.atlas-hidden-theme-bridge) + div + div + div {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        overflow: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .gsb-head {
+        display: flex; align-items: center; gap: 9px;
+        padding: 4px 40px 10px 2px;
+    }
+    .gsb-orb {
+        width: 34px; height: 34px; border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, #E0F2FE, #60A5FA 55%, #1E3A8A 100%);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 900; font-size: 14px; color: #0F172A !important;
+        box-shadow: 0 4px 14px rgba(96, 165, 250, 0.45);
+        flex-shrink: 0;
+    }
+    .gsb-lbl {
+        font-size: 0.68rem; font-weight: 700; letter-spacing: 1.3px; text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.56) !important; margin: 10px 0 4px 4px; padding-right: 40px;
+    }
+    .gsb-rail-top-icon {
+        position: fixed; right: 14px; top: 20px; width: 24px; height: 24px; border-radius: 8px;
+        background: #2563EB; color: #FFFFFF !important; display: flex; align-items: center; justify-content: center;
+        font-size: 12px; font-weight: 800; z-index: 5; pointer-events: none;
+        box-shadow: 0 4px 10px rgba(37, 99, 235, 0.40);
+    }
+    .gsb-rail-vert {
+        position: fixed; right: 17px; bottom: 26px; writing-mode: vertical-rl; transform: rotate(180deg);
+        font-size: 9px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+        color: #94A3B8 !important; z-index: 5; pointer-events: none;
+    }
+    .gsb-user-card {
+        display: flex; align-items: center; gap: 8px; margin-top: 10px;
+        padding: 7px 8px; margin-right: 40px; border-radius: 14px;
+        background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .gsb-user-ini {
+        width: 28px; height: 28px; border-radius: 50%; background: #FFFFFF; color: #0F172A !important;
+        display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.72rem; flex-shrink: 0;
     }
     </style>
     """,
     unsafe_allow_html=True,
 )
 with st.sidebar:
-    _is_day_ui = st.session_state.get("atlas_theme", "glassy") == "crema"
-    components.html(
-        f"""
-        <style>
-        *{{box-sizing:border-box;margin:0;padding:0;}}
-        body{{background:transparent;display:flex;justify-content:center;align-items:center;height:44px;overflow:hidden;font-family:Inter,sans-serif;}}
-        .pill{{
-            position:relative;width:118px;height:36px;border-radius:999px;cursor:pointer;
-            background:{'linear-gradient(135deg,#fde68a 0%,#ddd6fe 100%)' if _is_day_ui else 'linear-gradient(135deg,#1e1b4b 0%,#312e81 100%)'};
-            border:1px solid rgba(255,255,255,0.28);
-            box-shadow:0 6px 18px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
-            transition:all 0.45s cubic-bezier(0.34,1.56,0.64,1);
-            display:flex;align-items:center;padding:3px;
-        }}
-        .knob{{
-            width:28px;height:28px;border-radius:50%;
-            transform:translateX({'0px' if _is_day_ui else '80px'});
-            background:{'radial-gradient(circle,#fef08a,#f59e0b)' if _is_day_ui else 'radial-gradient(circle,#f8fafc,#cbd5e1)'};
-            box-shadow:{'0 0 14px rgba(251,191,36,0.85)' if _is_day_ui else '0 0 12px rgba(226,232,240,0.75)'};
-            transition:transform 0.5s cubic-bezier(0.34,1.56,0.64,1), background 0.4s ease;
-            display:flex;align-items:center;justify-content:center;font-size:14px;
-        }}
-        .stars{{position:absolute;left:14px;font-size:10px;opacity:{'0' if _is_day_ui else '0.9'};transition:opacity 0.35s;color:#e2e8f0;}}
-        .sun-lbl{{position:absolute;right:12px;font-size:10px;opacity:{'0.85' if _is_day_ui else '0'};transition:opacity 0.35s;color:#78350f;font-weight:700;}}
-        </style>
-        <div class="pill" title="Cambia Día/Noche en Configuración">
-            <span class="stars">✦ ✧</span>
-            <span class="sun-lbl">DÍA</span>
-            <div class="knob">{'☀️' if _is_day_ui else '🌙'}</div>
+    _cur_t = st.session_state.get("atlas_theme", "glassy")
+    _mood_idx = 0 if _cur_t == "crema" else (1 if _cur_t == "twilight" else 2)
+    _rail_label = active_tab if st.session_state["active_view"] == "dashboard" else ("AJUSTES" if st.session_state["active_view"] == "settings" else "PERFIL")
+    st.markdown(f'<div class="gsb-rail-top-icon">✦</div><div class="gsb-rail-vert">{_rail_label}</div>', unsafe_allow_html=True)
+
+    st.markdown(
+        """
+        <div class="gsb-head">
+            <div class="gsb-orb">A</div>
+            <div>
+                <div style="font-size:0.92rem;font-weight:800;color:#FFFFFF;line-height:1.1;">ATLAS</div>
+                <div style="font-size:0.68rem;color:rgba(255,255,255,0.68);">Rojas Workspace</div>
+            </div>
         </div>
         """,
-        height=46,
+        unsafe_allow_html=True,
     )
-    if st.button("🌗 Día / Noche", key="sb_day_night_btn", use_container_width=True):
-        st.session_state["atlas_theme"] = "glassy" if _is_day_ui else "crema"
+
+    # Toggle animado 3-estados (Día / Atardecer / Noche) idéntico al video, click directo sin botón debajo
+    components.html(
+        f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <style>
+        *{{box-sizing:border-box;margin:0;padding:0;}}
+        body{{background:transparent;display:flex;justify-content:flex-start;align-items:center;height:52px;padding-left:2px;overflow:hidden;font-family:Inter,sans-serif;}}
+        .pill{{
+            position:relative;width:164px;height:46px;border-radius:999px;cursor:pointer;
+            border:1.5px solid rgba(255,255,255,0.28);
+            box-shadow:0 10px 26px rgba(0,0,0,0.38), inset 0 1px 1px rgba(255,255,255,0.28);
+            transition:background 0.55s ease, box-shadow 0.45s ease;
+            display:flex;align-items:center;justify-content:space-between;padding:0 12px;
+            user-select:none;outline:none;
+        }}
+        .pill[data-mood="0"]{{background:linear-gradient(120deg,#60a5fa 0%,#93c5fd 45%,#fde68a 100%);}}
+        .pill[data-mood="1"]{{background:linear-gradient(120deg,#3b2d54 0%,#8b4c70 55%,#f59e6c 100%);}}
+        .pill[data-mood="2"]{{background:linear-gradient(120deg,#2e2658 0%,#4b3a7d 55%,#271e4b 100%);}}
+        .stop{{
+            position:relative;z-index:2;width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+            background:transparent;border:none;cursor:pointer;opacity:0.65;transition:opacity 0.3s ease, transform 0.25s ease;
+        }}
+        .stop:hover{{opacity:0.95;transform:scale(1.1);}}
+        .pill[data-mood="0"] .stop[data-idx="0"],
+        .pill[data-mood="1"] .stop[data-idx="1"],
+        .pill[data-mood="2"] .stop[data-idx="2"]{{opacity:0;pointer-events:none;}}
+        .knob{{
+            position:absolute;left:4px;top:3.5px;width:37px;height:37px;border-radius:50%;z-index:3;
+            transition:transform 0.55s cubic-bezier(0.34,1.56,0.64,1), background 0.45s ease, box-shadow 0.45s ease;
+            display:flex;align-items:center;justify-content:center;pointer-events:none;
+        }}
+        .pill[data-mood="0"] .knob{{
+            transform:translateX(0px);
+            background:radial-gradient(circle at 35% 35%,#fef08a,#f59e0b);
+            box-shadow:0 0 18px rgba(251,191,36,0.85), inset 0 1px 2px rgba(255,255,255,0.6);
+        }}
+        .pill[data-mood="1"] .knob{{
+            transform:translateX(59px);
+            background:radial-gradient(circle at 50% 60%,#4a2c40 0%,#261830 85%);
+            box-shadow:0 0 16px rgba(245,158,108,0.65), inset 0 1px 2px rgba(255,255,255,0.22);
+        }}
+        .pill[data-mood="2"] .knob{{
+            transform:translateX(118px);
+            background:radial-gradient(circle at 35% 35%,#2b214d 0%,#140f2d 88%);
+            box-shadow:0 0 18px rgba(167,139,250,0.55), inset 0 1px 2px rgba(255,255,255,0.25);
+        }}
+        .k-icon{{position:absolute;transition:opacity 0.35s ease, transform 0.45s cubic-bezier(0.34,1.56,0.64,1);}}
+        .pill[data-mood="0"] .k-sun{{opacity:1;transform:scale(1) rotate(0deg);}}
+        .pill:not([data-mood="0"]) .k-sun{{opacity:0;transform:scale(0.4) rotate(-60deg);}}
+        .pill[data-mood="1"] .k-set{{opacity:1;transform:scale(1);}}
+        .pill:not([data-mood="1"]) .k-set{{opacity:0;transform:scale(0.4);}}
+        .pill[data-mood="2"] .k-moon{{opacity:1;transform:scale(1) rotate(0deg);}}
+        .pill:not([data-mood="2"]) .k-moon{{opacity:0;transform:scale(0.4) rotate(45deg);}}
+        </style>
+        </head>
+        <body>
+        <div class="pill" id="pill" data-mood="{_mood_idx}" tabindex="0" role="slider" aria-label="Tema Día Atardecer Noche">
+            <button class="stop" data-idx="0" title="Día">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+            </button>
+            <button class="stop" data-idx="1" title="Atardecer">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="2" stroke-linecap="round"><path d="M12 10V2m0 0l-3 3m3-3l3 3M4 18h16M7 21h10M17 18a5 5 0 0 0-10 0"/></svg>
+            </button>
+            <button class="stop" data-idx="2" title="Noche">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+            <div class="knob">
+                <svg class="k-icon k-sun" width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+                <svg class="k-icon k-set" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 15a5 5 0 0 1 10 0" fill="#FDE68A"/><path d="M3 16h18M6 19h12" stroke="#FDBA74" stroke-width="2" stroke-linecap="round"/><path d="M12 5v3M6.5 7.5l2 2M17.5 7.5l-2 2" stroke="#FDE68A" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <svg class="k-icon k-moon" width="18" height="18" viewBox="0 0 24 24" fill="#F8FAFC"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/><circle cx="17" cy="6" r="1" fill="#F8FAFC"/><circle cx="20" cy="9" r="0.8" fill="#E2E8F0"/></svg>
+            </div>
+        </div>
+        <script>
+        const pill = document.getElementById("pill");
+        const labels = ["__ATLAS_T_DAY__", "__ATLAS_T_TWILIGHT__", "__ATLAS_T_NIGHT__"];
+        function playTick(){{
+            try{{
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const o = ctx.createOscillator();
+                const g = ctx.createGain();
+                o.type = "sine"; o.frequency.setValueAtTime(520, ctx.currentTime);
+                o.frequency.exponentialRampToValueAtTime(760, ctx.currentTime + 0.06);
+                g.gain.setValueAtTime(0.06, ctx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+                o.connect(g); g.connect(ctx.destination);
+                o.start(); o.stop(ctx.currentTime + 0.09);
+            }}catch(e){{}}
+        }}
+        function setMood(idx){{
+            pill.dataset.mood = String(idx);
+            playTick();
+            setTimeout(() => {{
+                try{{
+                    const btns = window.parent.document.querySelectorAll("section[data-testid='stSidebar'] button");
+                    for(const b of btns){{
+                        if((b.innerText || "").includes(labels[idx])){{ b.click(); break; }}
+                    }}
+                }}catch(e){{}}
+            }}, 320);
+        }}
+        pill.querySelectorAll(".stop").forEach(btn => {{
+            btn.addEventListener("click", (e) => {{
+                e.stopPropagation();
+                setMood(Number(btn.dataset.idx));
+            }});
+        }});
+        pill.addEventListener("keydown", (e) => {{
+            const i = Number(pill.dataset.mood || 2);
+            const map = {{ArrowRight: i+1, ArrowDown: i+1, ArrowLeft: i-1, ArrowUp: i-1, Home: 0, End: 2}};
+            if(map[e.key] === undefined) return;
+            e.preventDefault();
+            setMood((map[e.key] + 3) % 3);
+        }});
+        </script>
+        </body>
+        </html>
+        """,
+        height=54,
+    )
+
+    st.markdown('<div class="atlas-hidden-theme-bridge"></div>', unsafe_allow_html=True)
+    if st.button("__ATLAS_T_DAY__", key="sb_t_day"):
+        st.session_state["atlas_theme"] = "crema"
         st.session_state["theme_manually_picked"] = True
         st.rerun()
-    st.markdown(a_logo_44, unsafe_allow_html=True)
+    if st.button("__ATLAS_T_TWILIGHT__", key="sb_t_twilight"):
+        st.session_state["atlas_theme"] = "twilight"
+        st.session_state["theme_manually_picked"] = True
+        st.rerun()
+    if st.button("__ATLAS_T_NIGHT__", key="sb_t_night"):
+        st.session_state["atlas_theme"] = "glassy"
+        st.session_state["theme_manually_picked"] = True
+        st.rerun()
+
     sb_q = st.text_input("Buscar", placeholder="🔍 Buscar...", key="sb_search_q", label_visibility="collapsed").strip().lower()
-    st.markdown('<div class="sb2-lbl">MENÚ</div>', unsafe_allow_html=True)
+    st.markdown('<div class="gsb-lbl">MENÚ</div>', unsafe_allow_html=True)
 
     sb_items = [
         ("Spot", "⚡ Spot", "dashboard"),
@@ -3121,8 +3358,8 @@ with st.sidebar:
             st.session_state["active_view"] = "dashboard"
             st.rerun()
 
-    st.markdown("<div style='height:48px;'></div>", unsafe_allow_html=True)
-    st.markdown('<div class="sb2-lbl">CUENTA</div>', unsafe_allow_html=True)
+    st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
+    st.markdown('<div class="gsb-lbl">CUENTA</div>', unsafe_allow_html=True)
 
     is_cfg = st.session_state["active_view"] == "settings"
     if st.button("⚙️ Configuración", key="sb_cfg", use_container_width=True, type="primary" if is_cfg else "secondary"):
@@ -3138,7 +3375,19 @@ with st.sidebar:
         st.session_state["user"] = None
         st.rerun()
 
-
+    _u_ini = "".join([w[0].upper() for w in (user.get("name") or "A").split()[:2]]) or "A"
+    st.markdown(
+        f"""
+        <div class="gsb-user-card">
+            <div class="gsb-user-ini">{_u_ini}</div>
+            <div style="overflow:hidden;">
+                <div style="font-size:0.75rem;font-weight:700;color:#FFFFFF;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;">{user.get('name', 'Usuario')}</div>
+                <div style="font-size:0.64rem;color:rgba(255,255,255,0.62);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;">{user.get('email', '')}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # --- CABECERA PRINCIPAL CON EL MONOGRAMA A JUNTO A LA BIENVENIDA ---
