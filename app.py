@@ -2776,14 +2776,15 @@ st.markdown(
         backdrop-filter: blur(28px) saturate(180%) !important;
         -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
         color: #F8FAFC !important;
-        width: 196px !important;
-        min-width: 196px !important;
-        max-width: 196px !important;
-        border-radius: 26px !important;
+        width: 198px !important;
+        min-width: 198px !important;
+        max-width: 198px !important;
+        border-radius: 28px !important;
         margin: 14px 0 14px 14px !important;
         height: calc(100vh - 28px) !important;
-        border: 1px solid rgba(255, 255, 255, 0.18) !important;
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+        border: 1px solid rgba(255, 255, 255, 0.20) !important;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+        transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease !important;
     }}
     section[data-testid="stSidebar"] > div:first-child {{
         background: transparent !important;
@@ -3064,6 +3065,43 @@ st.markdown(
     unsafe_allow_html=True,
 )
 with st.sidebar:
+    _is_day_ui = st.session_state.get("atlas_theme", "glassy") == "crema"
+    components.html(
+        f"""
+        <style>
+        *{{box-sizing:border-box;margin:0;padding:0;}}
+        body{{background:transparent;display:flex;justify-content:center;align-items:center;height:44px;overflow:hidden;font-family:Inter,sans-serif;}}
+        .pill{{
+            position:relative;width:118px;height:36px;border-radius:999px;cursor:pointer;
+            background:{'linear-gradient(135deg,#fde68a 0%,#ddd6fe 100%)' if _is_day_ui else 'linear-gradient(135deg,#1e1b4b 0%,#312e81 100%)'};
+            border:1px solid rgba(255,255,255,0.28);
+            box-shadow:0 6px 18px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
+            transition:all 0.45s cubic-bezier(0.34,1.56,0.64,1);
+            display:flex;align-items:center;padding:3px;
+        }}
+        .knob{{
+            width:28px;height:28px;border-radius:50%;
+            transform:translateX({'0px' if _is_day_ui else '80px'});
+            background:{'radial-gradient(circle,#fef08a,#f59e0b)' if _is_day_ui else 'radial-gradient(circle,#f8fafc,#cbd5e1)'};
+            box-shadow:{'0 0 14px rgba(251,191,36,0.85)' if _is_day_ui else '0 0 12px rgba(226,232,240,0.75)'};
+            transition:transform 0.5s cubic-bezier(0.34,1.56,0.64,1), background 0.4s ease;
+            display:flex;align-items:center;justify-content:center;font-size:14px;
+        }}
+        .stars{{position:absolute;left:14px;font-size:10px;opacity:{'0' if _is_day_ui else '0.9'};transition:opacity 0.35s;color:#e2e8f0;}}
+        .sun-lbl{{position:absolute;right:12px;font-size:10px;opacity:{'0.85' if _is_day_ui else '0'};transition:opacity 0.35s;color:#78350f;font-weight:700;}}
+        </style>
+        <div class="pill" title="Cambia Día/Noche en Configuración">
+            <span class="stars">✦ ✧</span>
+            <span class="sun-lbl">DÍA</span>
+            <div class="knob">{'☀️' if _is_day_ui else '🌙'}</div>
+        </div>
+        """,
+        height=46,
+    )
+    if st.button("🌗 Día / Noche", key="sb_day_night_btn", use_container_width=True):
+        st.session_state["atlas_theme"] = "glassy" if _is_day_ui else "crema"
+        st.session_state["theme_manually_picked"] = True
+        st.rerun()
     st.markdown(a_logo_44, unsafe_allow_html=True)
     sb_q = st.text_input("Buscar", placeholder="🔍 Buscar...", key="sb_search_q", label_visibility="collapsed").strip().lower()
     st.markdown('<div class="sb2-lbl">MENÚ</div>', unsafe_allow_html=True)
@@ -3172,7 +3210,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · Motor ATLAS v88 Sniper Pro
+    🕒 {_utc_now.strftime('%H:%M')} UTC · Motor ATLAS v89 Ultra Sniper
   </div>
 </div>
 """,
@@ -3883,7 +3921,8 @@ elif active_tab == "OTC":
                 1 for idx_d in range(-4, 0)
                 if abs(float(_c.iloc[idx_d]) - float(_o.iloc[idx_d])) / max(1e-9, float(_h.iloc[idx_d]) - float(_l.iloc[idx_d])) < 0.20
             ) if len(_c) >= 4 else 0
-            _serrucho = (_flips >= 4 and _dojis >= 2) or (_dojis >= 3) or (_adx < 14.5 and _flips >= 4)
+            _whipsaw = (_lwick + _uwick) >= 0.74 and _body < 0.26
+            _serrucho = (_flips >= 4 and _dojis >= 2) or (_dojis >= 3) or (_adx < 15.0 and _flips >= 4) or _whipsaw
 
             _same_bull = len(_rec) >= 4 and all(_rec[-4:])
             _same_bear = len(_rec) >= 4 and not any(_rec[-4:])
@@ -4176,7 +4215,7 @@ elif active_tab == "OTC":
         try:
             broker_feed_msg = ""
             df_otc = pd.DataFrame()
-            with st.spinner(f"ATLAS v88 Sniper analizando al instante {otc_label} ({selected_tf} · {selected_focus})..."):
+            with st.spinner(f"ATLAS v89 Sniper analizando al instante {otc_label} ({selected_tf} · {selected_focus})..."):
                 _from_broker = False
                 if otc_ssid and otc_ssid.strip():
                     df_otc, broker_feed_msg = fetch_broker_otc_candles(feed_broker, otc_ticker, selected_tf, otc_ssid)
@@ -5272,7 +5311,7 @@ else:
                 _sq_txt = " · 🔥TTM Squeeze" if brain.get("ttm_squeeze") else ""
                 _ob_txt = " · OB Alcista" if brain.get("ob_bull") else (" · OB Bajista" if brain.get("ob_bear") else "")
                 _kelly_v = float(brain.get("kelly_pct", 1.5) or 1.5)
-                st.caption(f"🧠 Sniper Pro v88 · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
+                st.caption(f"🧠 Ultra Sniper v89 · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
                 render_clean_area_chart(df, ticker, sl_price=sl_val, tp_price=tp_val)
                 st.markdown("</div>", unsafe_allow_html=True)
 

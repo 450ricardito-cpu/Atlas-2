@@ -288,7 +288,7 @@ def institutional_trade_brain(
     if fvg_bear_zone and fvg_bear_zone[0] * 0.997 <= last_price <= fvg_bear_zone[1] * 1.003:
         bear_score += 8
 
-    # v88 Sniper Pro: Z-Score + TTM Squeeze (BB vs Keltner) + Order Blocks + StochRSI
+    # v89 Ultra Sniper: Z-Score + TTM Squeeze (BB vs Keltner) + Order Blocks + StochRSI
     z_score = (last_price - sma20) / max(1e-9, std20)
     kc_upper = sma20 + 1.5 * atr_val
     kc_lower = sma20 - 1.5 * atr_val
@@ -554,9 +554,13 @@ def institutional_trade_brain(
         bull_score = max(0, bull_score - 12)
     elif last_price > ema200_now and not fvg_bear_zone:
         bear_score = max(0, bear_score - 12)
-    if adx_val < 16.0:
-        bull_score = max(0, bull_score - 12)
-        bear_score = max(0, bear_score - 12)
+    if adx_val < 18.0 and not (fvg_bull_zone or fvg_bear_zone):
+        bull_score = max(0, bull_score - 16)
+        bear_score = max(0, bear_score - 16)
+    # v89 Ultra Sniper: Filtro Anti-Fakeout por Volumen Bajo
+    if vol_ratio < 0.75:
+        bull_score = max(0, bull_score - 10)
+        bear_score = max(0, bear_score - 10)
 
     if is_welcome:
         spoken_summary = f"Hola {first_name}, qué bueno verte en ATLAS. Ya tengo todos los mercados sincronizados. {human_msg}"
