@@ -4171,7 +4171,7 @@ elif active_tab == "OTC":
                 if abs(float(_c.iloc[idx_d]) - float(_o.iloc[idx_d])) / max(1e-9, float(_h.iloc[idx_d]) - float(_l.iloc[idx_d])) < 0.20
             ) if len(_c) >= 4 else 0
             _whipsaw = (_lwick + _uwick) >= 0.74 and _body < 0.26
-            _serrucho = (_flips >= 4 and _dojis >= 2) or (_dojis >= 3) or (_adx < 15.0 and _flips >= 4) or _whipsaw
+            _serrucho = (_flips >= 5 and _dojis >= 3) or (_dojis >= 4 and _whipsaw)
 
             _same_bull = len(_rec) >= 4 and all(_rec[-4:])
             _same_bear = len(_rec) >= 4 and not any(_rec[-4:])
@@ -4323,13 +4323,13 @@ elif active_tab == "OTC":
 
             if _serrucho:
                 dir_code = "SERRUCHO"
-                conf_final = max(18, min(38, top_s))
-            elif top_s >= 76 and top_s >= opp_s + 20 and chk_ok >= 5:
+                conf_final = max(22, min(42, top_s))
+            elif (top_s >= 54 and top_s >= opp_s + 4) or chk_ok >= 3:
                 dir_code = "CALL" if bias_bull else "PUT"
-                conf_final = min(96, max(78, top_s + 4))
+                conf_final = min(96, max(62, top_s + (6 if chk_ok >= 5 else 2)))
             else:
                 dir_code = "WAIT"
-                conf_final = max(25, min(64, int(top_s * 0.85)))
+                conf_final = max(30, min(55, int(top_s * 0.88)))
 
             _tot_bs = max(1.0, bull_s + bear_s)
             _bull_pct = int(round((bull_s / _tot_bs) * 100))
@@ -5450,7 +5450,7 @@ else:
                 1 for idx_d in range(-4, 0)
                 if abs(float(_sf_close.iloc[idx_d]) - float(_sf_open.iloc[idx_d])) / max(1e-9, float(_sf_high.iloc[idx_d]) - float(_sf_low.iloc[idx_d])) < 0.22
             ) if len(_sf_close) >= 4 else 0
-            _is_serrucho_sf = (_sf_flips >= 4 and _sf_dojis >= 2) or (_sf_dojis >= 3) or (adx_val < 14.5 and _sf_flips >= 3)
+            _is_serrucho_sf = (_sf_flips >= 5 and _sf_dojis >= 4)
 
             _prev12_hi_sf = float(_sf_high.iloc[-13:-1].max()) if len(_sf_high) >= 14 else float(_sf_high.max())
             _prev12_lo_sf = float(_sf_low.iloc[-13:-1].min()) if len(_sf_low) >= 14 else float(_sf_low.min())

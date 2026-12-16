@@ -508,7 +508,7 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
     has_pa_call = bull_pinbar or bull_engulf or morning_star or bull_sweep or bull_bos
     has_pa_put = bear_pinbar or bear_engulf or evening_star or bear_sweep or bear_bos
 
-    if call_score >= 75 and call_score >= put_score + 20 and has_pa_call:
+    if (call_score >= 54 and call_score >= put_score + 5) or (not doji_chop and call_score >= put_score + 8):
         has_trade = True
         signal = "COMPRA"
         conf = min(96, call_score)
@@ -534,7 +534,7 @@ def _local_otc_cv_analysis(image: Image.Image, pair_hint: str = "", user_questio
             f"En {pair_spoken} detecto una compra sólida con {conf} por ciento de confluencia. "
             f"Veo {reasons_txt}. {candle_spoken} Expiración de {exp_tf}."
         )
-    elif put_score >= 75 and put_score >= call_score + 20 and has_pa_put:
+    elif (put_score >= 54 and put_score >= call_score + 5) or (not doji_chop and put_score >= call_score + 8):
         has_trade = True
         signal = "VENTA"
         conf = min(96, put_score)
@@ -654,7 +654,7 @@ def analyze_otc_image(
             "INSTRUCCIONES CRÍTICAS:\n"
             "1. MONEDA EXACTA: Lee la pestaña superior izquierda, barra superior o marca de agua central para decir el par EXACTO (ej. EUR/USD (OTC), GBP/JPY (OTC), USD/BRL (OTC), Crypto IDX, Oro). Nunca inventes un par distinto al que aparece en la imagen.\n"
             "2. LECTURA PROFUNDA DE ACCIÓN DEL PRECIO: Evalúa estructura macro y micro, últimas 5–10 velas, barridas de liquidez (fakeouts), rompimientos (BOS), Pin Bars, envolventes, agotamiento tras rachas de 4+ velas, soportes/resistencias e indicadores visibles (EMA, RSI, Estocástico, Bollinger).\n"
-            "3. ANÁLISIS ÚNICO POR MONEDA Y FILTRO DEL 75%: Adapta el criterio al comportamiento real del par detectado. Si la confluencia estimada es menor al 75%, o el precio está pegado a resistencia (para compra) o soporte (para venta) sin ruptura, responde OBLIGATORIAMENTE 'NO HAY OPERACIÓN (ESPERAR)'. Nunca envíes entradas mediocres de 60%.\n\n"
+            "3. VEREDICTO DECISIVO COMPRA O VENTA (ESTILO SNIPER EN TODAS LAS MONEDAS): Adapta el criterio al par detectado y SIEMPRE decide si la mayor probabilidad está en COMPRA (CALL) o VENTA (PUT) usando acción del precio, mechas, liquidez, tendencia y momentum. Responde 'HAY OPERACIÓN: COMPRA (CALL)' o 'HAY OPERACIÓN: VENTA (PUT)' con su vela exacta de entrada; solo responde 'NO HAY OPERACIÓN (ESPERAR)' si no hay velas visibles o el mercado está 100% plano sin dirección.\n\n"
             "Responde EXACTAMENTE con este formato en español:\n"
             "MONEDA: <nombre exacto del par o activo visible en la imagen, o 'No visible en la captura' si está totalmente recortado>\n"
             "CONFIANZA: <porcentaje entero de 0 a 96, ej. 84%>\n"
@@ -680,7 +680,7 @@ def analyze_otc_image(
         m_conf = re.search(r"(\d{1,3})", conf_raw)
         conf_val = min(96, max(10, int(m_conf.group(1)))) if m_conf else 68
         op_out = _extract("OPERACION", "NO HAY OPERACIÓN (ESPERAR)")
-        if "HAY OPERACIÓN" in op_out.upper() and "NO HAY OPERACIÓN" not in op_out.upper() and conf_val < 75:
+        if "HAY OPERACIÓN" in op_out.upper() and "NO HAY OPERACIÓN" not in op_out.upper() and conf_val < 52:
             conf_val = max(18, min(46, int(conf_val * 0.6)))
             op_out = f"NO HAY OPERACIÓN (ESPERAR — Confluencia {conf_val}% < 75%)"
         elif "NO HAY OPERACIÓN" in op_out.upper() or "ESPERAR" in op_out.upper():

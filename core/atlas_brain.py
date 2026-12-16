@@ -486,7 +486,7 @@ def institutional_trade_brain(
                 f"Te recomiendo venta táctica cerca de {_fmt_p(entry_p)} con un apalancamiento {lev_spoken}, "
                 f"un Stop Loss en {_fmt_p(sl_p)} y un Take Profit en {_fmt_p(tp_p)}."
             )
-        elif abs(bull_score - bear_score) < 12 or adx_val < 16.0:
+        elif abs(bull_score - bear_score) < 3 and adx_val < 11.0:
             # Mercado sin ventaja estadística clara -> NO forzar entrada ni inflar porcentaje
             decision = "ESPERAR"
             raw_conf = min(44, max(22, int(max(bull_score, bear_score) * 0.55)))
