@@ -2769,39 +2769,49 @@ st.markdown(
         color: {T['text_primary']};
     }}
 
-    section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div:first-child {{
-        background: {T['sidebar_bg']} !important;
-        backdrop-filter: blur(26px) saturate(180%) !important;
-        -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
-        border: 1px solid rgba(255, 255, 255, 0.16) !important;
-    }}
     section[data-testid="stSidebar"] {{
         display: flex !important;
         visibility: visible !important;
-        color: #FFFFFF !important;
-        width: 150px !important;
-        min-width: 150px !important;
-        max-width: 150px !important;
-        border-radius: 24px !important;
-        margin: 16px 0 16px 16px !important;
-        height: calc(100vh - 32px) !important;
-        border: 1px solid rgba(255, 255, 255, 0.08) !important;
-        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45) !important;
+        background: rgba(255, 255, 255, 0.07) !important;
+        backdrop-filter: blur(28px) saturate(180%) !important;
+        -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+        color: #F8FAFC !important;
+        width: 196px !important;
+        min-width: 196px !important;
+        max-width: 196px !important;
+        border-radius: 26px !important;
+        margin: 14px 0 14px 14px !important;
+        height: calc(100vh - 28px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
     }}
     section[data-testid="stSidebar"] > div:first-child {{
-        background-color: transparent !important;
-        padding: 0.85rem 0.55rem !important;
+        background: transparent !important;
+        padding: 1rem 0.7rem !important;
     }}
     section[data-testid="stSidebar"] * {{ color: #E5E7EB !important; }}
     section[data-testid="stSidebar"] .stButton > button {{
-        background: transparent !important;
+        background: rgba(255, 255, 255, 0.03) !important;
         border: 1px solid transparent !important;
         border-radius: 14px !important;
-        color: #9CA3AF !important;
-        font-size: 0.82rem !important;
+        color: #CBD5E1 !important;
+        font-size: 0.84rem !important;
         font-weight: 600 !important;
-        padding: 0.45rem 0.55rem !important;
+        padding: 0.5rem 0.7rem !important;
         justify-content: flex-start !important;
+        white-space: nowrap !important;
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, border-color 0.22s ease !important;
+    }}
+    section[data-testid="stSidebar"] .stButton > button:hover {{
+        transform: translateX(4px) !important;
+        background: rgba(255, 255, 255, 0.12) !important;
+        border-color: rgba(255, 255, 255, 0.22) !important;
+    }}
+    section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+        background: rgba(255, 255, 255, 0.16) !important;
+        border: 1px solid rgba(255, 255, 255, 0.30) !important;
+        box-shadow: 0 6px 20px rgba(74, 222, 128, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+        color: #FFFFFF !important;
     }}
     section[data-testid="stSidebar"] .stButton > button:hover {{
         background: rgba(255, 255, 255, 0.08) !important;
