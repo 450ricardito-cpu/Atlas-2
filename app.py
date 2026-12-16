@@ -278,7 +278,7 @@ OTC_PAIRS = {
     "^DJI": "US 30 OTC",
 }
 
-OTC_TIMEFRAMES = ["1min", "2min", "3min", "4min", "5min", "10min", "15min", "1hr"]
+OTC_TIMEFRAMES = ["5s", "15s", "30s", "1min", "2min", "5min", "15min", "1hr"]
 
 AVATAR_OPTIONS = ["🦊", "🦁", "🐺", "🦅", "🐉", "🤖", "💎", "⚡", "🌐", "🧠"]
 
@@ -3770,7 +3770,7 @@ elif active_tab == "OTC":
             f"Bróker: **{broker}** · Par: **{otc_label}** · Tiempo: **{selected_tf}** · Enfoque: **{selected_focus}**"
         )
 
-        def _analyze_otc_df(_df_in: pd.DataFrame, _focus_in: str) -> dict:
+        def _analyze_otc_df(_df_in: pd.DataFrame, _focus_in: str, _tf_in: str = '1min') -> dict:
             _c = _df_in["Close"].astype(float)
             _o = _df_in["Open"].astype(float)
             _h = _df_in["High"].astype(float)
@@ -3910,6 +3910,16 @@ elif active_tab == "OTC":
                     _bs = max(0.0, _bs - 28)
                 if _is_green_now and _body >= 0.45 and _uwick < 0.25:
                     _ss = max(0.0, _ss - 28)
+                if _tf_in in ("5s", "15s", "30s") and len(_c) >= 12:
+                    _e3 = float(ta.ema(_c, length=3).iloc[-1])
+                    _e8 = float(ta.ema(_c, length=8).iloc[-1])
+                    _rsi5_s = ta.rsi(_c, length=5)
+                    _rsi5 = float(_rsi5_s.iloc[-1]) if _rsi5_s is not None and not _rsi5_s.dropna().empty else 50.0
+                    _roc3 = ((_lp - float(_c.iloc[-4])) / max(1e-9, float(_c.iloc[-4]))) * 100.0
+                    if _e3 > _e8 and _lp > _e3 and _roc3 > 0 and _rsi5 >= 52:
+                        _bs += 16; _br.append("micro-impulso 5s EMA 3/8")
+                    elif _e3 < _e8 and _lp < _e3 and _roc3 < 0 and _rsi5 <= 48:
+                        _ss += 16; _sr.append("micro-impulso 5s EMA 3/8")
                 return _bs, _ss, _br, _sr, _mode
 
             if _focus_in == "Automático":
@@ -3992,7 +4002,7 @@ elif active_tab == "OTC":
                 def _scan_otc_one(_sym: str):
                     try:
                         _d = cached_otc_scan(_sym, selected_tf)
-                        _r = _analyze_otc_df(_d, selected_focus)
+                        _r = _analyze_otc_df(_d, selected_focus, selected_tf)
                         _sig_lbl = "🟢 CALL ▲" if _r["dir"] == "CALL" else ("🔴 PUT ▼" if _r["dir"] == "PUT" else ("⚠️ SERRUCHO" if _r["dir"] == "SERRUCHO" else "⏸️ ESPERAR"))
                         return {
                             "Par": OTC_PAIRS.get(_sym, _sym),
@@ -4081,7 +4091,7 @@ elif active_tab == "OTC":
                 else:
                     st.info(broker_feed_msg)
 
-            otc_res = _analyze_otc_df(df_otc, selected_focus)
+            otc_res = _analyze_otc_df(df_otc, selected_focus, selected_tf)
             last_p = otc_res["last_p"]
             rsi7 = otc_res["rsi7"]
             stoch_k = otc_res["stoch_k"]
@@ -4167,7 +4177,7 @@ elif active_tab == "OTC":
                         <div>
                             <div style="font-size:11px;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;">{OTC_PAIRS.get(otc_ticker, otc_ticker)} · {selected_tf} · Enfoque {used_mode}</div>
                             <div style="font-size:24px;font-weight:900;color:{sig_dir_col};letter-spacing:-0.01em;margin-top:2px;">{sig_dir_big}</div>
-                            <div style="font-size:12px;color:#CBD5E1;margin-top:3px;">{panorama_txt}</div>
+                            <div style="font-size:12.5px;font-weight:700;color:#F8FAFC;margin-top:3px;">{"⚡ Abrir COMPRA por " + selected_tf + " en " + broker if otc_res["dir"] == "CALL" else ("⚡ Abrir VENTA por " + selected_tf + " en " + broker if otc_res["dir"] == "PUT" else "⏸️ Esperando confirmación limpia")} · Fuerza: {"Fuerte 🔋🔋🔋" if conf_pct >= 84 else ("Media 🔋🔋" if conf_pct >= 72 else "Baja 🔋")}</div><div style="font-size:11.5px;color:#CBD5E1;margin-top:2px;">{panorama_txt}</div>
                         </div>
                         <div style="text-align:right;">
                             <div style="font-size:11px;color:#94A3B8;">Confianza {checks_passed}/6</div>
@@ -4193,7 +4203,9 @@ elif active_tab == "OTC":
                         function tick(){{
                             var now = new Date();
                             var s = now.getSeconds();
-                            var rem = (60 - s) % 60;
+                            var tfStr = "{selected_tf}";
+                            var step = tfStr === "5s" ? 5 : (tfStr === "15s" ? 15 : (tfStr === "30s" ? 30 : 60));
+                            var rem = (step - (s % step)) % step;
                             var secEl = document.getElementById('otc-timer-sec');
                             var msgEl = document.getElementById('otc-timer-msg');
                             var boxEl = document.getElementById('otc-timer-box');

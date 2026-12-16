@@ -348,7 +348,37 @@ def load_resampled_intraday(ticker: str, tf_label: str) -> pd.DataFrame:
             except Exception:
                 continue
 
+    if tf_label in ("5s", "15s", "30s") and (ticker.endswith("-USD") or ticker == "GC=F"):
+        try:
+            import requests as _req
+            _sym_b = "PAXGUSDT" if ticker == "GC=F" else ticker.replace("-USD", "USDT")
+            _sec_s = tf_label
+            _r_k = _req.get(f"https://data-api.binance.vision/api/v3/klines?symbol={_sym_b}&interval=1s&limit=300", timeout=3.0)
+            if _r_k.ok:
+                _arr = _r_k.json()
+                if isinstance(_arr, list) and len(_arr) >= 30:
+                    _rows = [
+                        {
+                            "Datetime": pd.to_datetime(int(k[0]), unit="ms"),
+                            "Open": float(k[1]),
+                            "High": float(k[2]),
+                            "Low": float(k[3]),
+                            "Close": float(k[4]),
+                            "Volume": float(k[5]),
+                        }
+                        for k in _arr
+                    ]
+                    _df1s = pd.DataFrame(_rows).set_index("Datetime")
+                    _rs = _df1s.resample(_sec_s).agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()
+                    if len(_rs) >= 20:
+                        return _rs
+        except Exception:
+            pass
+
     rule_map = {
+        "5s": None,
+        "15s": None,
+        "30s": None,
         "1min": None,
         "2min": "2min",
         "3min": "3min",

@@ -10,6 +10,9 @@ except Exception:
 
 
 _TF_TO_SEC = {
+    "5s": 5,
+    "15s": 15,
+    "30s": 30,
     "1min": 60,
     "2min": 120,
     "3min": 180,
