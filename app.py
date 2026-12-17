@@ -54,42 +54,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="auto",
 )
-# --- SEO LOCAL & META ESTRUCTURADA (GOOGLE / OPEN GRAPH / JSON-LD) ---
-st.markdown(
-    """
-    <!-- ATLAS_SEO_LOCAL_SCHEMA -->
-    <meta name="description" content="ATLAS Trading de Rojas Corporation: Plataforma de análisis inteligente para trading Spot, Futuros y OTC con más de 107 pares, señales claras de compra/venta y escáner visual en vivo." />
-    <meta name="keywords" content="trading IA, señales OTC, análisis Spot Futuros, ATLAS Trading, Rojas Corporation, plataforma de trading Venezuela, señales compra venta EUR/USD OTC" />
-    <meta name="robots" content="index, follow" />
-    <meta property="og:title" content="ATLAS Trading | IA para Trading Spot, Futuros y OTC" />
-    <meta property="og:description" content="Análisis cuantitativo y visual en tiempo real con más de 107 pares OTC, señales claras de compra/venta y seguimiento en la nube." />
-    <meta property="og:type" content="website" />
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "ATLAS Trading - Rojas Corporation",
-      "applicationCategory": "FinanceApplication",
-      "operatingSystem": "Web",
-      "description": "Inteligencia artificial de análisis técnico y visual para trading Spot, Futuros y OTC con más de 107 pares y alertas en tiempo real.",
-      "areaServed": "VE",
-      "url": "https://atlas-2-qfphrrr5pbib9uubspqfs5.streamlit.app",
-      "publisher": {
-        "@type": "Organization",
-        "name": "Rojas Corporation",
-        "address": {
-          "@type": "PostalAddress",
-          "addressLocality": "Punta de Mata",
-          "addressRegion": "Monagas",
-          "addressCountry": "VE"
-        }
-      }
-    }
-    </script>
-    """,
-    unsafe_allow_html=True,
-)
-
 
 # --- BASE CSS COMÚN + TIPOGRAFÍA INTER ---
 st.markdown(
