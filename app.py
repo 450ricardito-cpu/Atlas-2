@@ -4682,32 +4682,50 @@ elif active_tab == "OTC":
                     st.session_state["welcome_spoken"] = True
                 otc_voice = f"{otc_prefix}{pair_spoken} a {selected_tf} faltan confirmaciones ({checks_passed} de 6). No entres todavía."
 
-            if conf_pct >= 80 and checks_passed >= 5 and otc_res["dir"] in ("CALL", "PUT"):
-                _tier_lbl, _tier_bg, _tier_col, _tier_tip = "🔥 FUERTE — ENTRAR", "rgba(74,222,128,0.18)", "#4ADE80", "Alta confluencia institucional"
-            elif conf_pct >= 66 and checks_passed >= 4 and otc_res["dir"] in ("CALL", "PUT"):
-                _tier_lbl, _tier_bg, _tier_col, _tier_tip = "⚡ MEDIA — PRECAUCIÓN", "rgba(250,204,21,0.16)", "#FACC15", "Entrada moderada / monto reducido"
+            _is_otc_fallback = not _from_broker
+            if _is_otc_fallback:
+                _tier_lbl, _tier_bg, _tier_col, _tier_tip = "⛔ FEED OTC DESCONECTADO", "rgba(239,68,68,0.22)", "#EF4444", "NO operes con esta señal — precios distintos al bróker"
+                _safe_dir_big = "⛔ NO OPERAR (USA ESCÁNER VISUAL)"
+                _safe_dir_col = "#EF4444"
+                _safe_action = f"🚫 Bloqueado: {feed_broker} no envió velas OTC reales (respaldo de mercado real distinto a tu gráfico)."
+                _safe_panorama = "Para operar este par OTC exacto, usa el Escáner Visual compartiendo pantalla o captura de tu bróker."
+                _safe_conf_display = "—"
+                otc_voice = f"Atención: no hay conexión en vivo con {feed_broker}. No operes {pair_spoken} con esta señal; usa el escáner visual."
             else:
-                _tier_lbl, _tier_bg, _tier_col, _tier_tip = "⏭️ DÉBIL — SALTAR / REFRESCAR", "rgba(248,113,113,0.16)", "#F87171", "Usa Refrescar para esperar una señal Fuerte"
+                if conf_pct >= 80 and checks_passed >= 5 and otc_res["dir"] in ("CALL", "PUT"):
+                    _tier_lbl, _tier_bg, _tier_col, _tier_tip = "🔥 FUERTE — ENTRAR", "rgba(74,222,128,0.18)", "#4ADE80", "Alta confluencia institucional"
+                elif conf_pct >= 66 and checks_passed >= 4 and otc_res["dir"] in ("CALL", "PUT"):
+                    _tier_lbl, _tier_bg, _tier_col, _tier_tip = "⚡ MEDIA — PRECAUCIÓN", "rgba(250,204,21,0.16)", "#FACC15", "Entrada moderada / monto reducido"
+                else:
+                    _tier_lbl, _tier_bg, _tier_col, _tier_tip = "⏭️ DÉBIL — SALTAR / REFRESCAR", "rgba(248,113,113,0.16)", "#F87171", "Usa Refrescar para esperar una señal Fuerte"
+                _safe_dir_big = sig_dir_big
+                _safe_dir_col = sig_dir_col
+                _safe_action = (
+                    f"⚡ Abrir COMPRA por {selected_tf} en {broker}" if otc_res["dir"] == "CALL"
+                    else (f"⚡ Abrir VENTA por {selected_tf} en {broker}" if otc_res["dir"] == "PUT" else "⏸️ Esperando confirmación limpia")
+                ) + f" · {_tier_tip}"
+                _safe_panorama = panorama_txt
+                _safe_conf_display = f"{int(conf_pct)}%"
 
             c_otc_l, c_otc_r = st.columns([2.1, 1.0], gap="medium")
             with c_otc_l:
-                # Tarjeta Pro estilo Terminal de Señales Web con clasificador Fuerte / Media / Débil
+                # Tarjeta Pro estilo Terminal de Señales Web con bloqueo de seguridad anti-desfase OTC
                 st.markdown(
                     f"""
-                    <div style="background:linear-gradient(135deg,#0B1120,#111827);border:1.5px solid {_tier_col}66;border-radius:16px;padding:14px 18px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,0.34);">
+                    <div style="background:linear-gradient(135deg,#0B1120,#111827);border:1.5px solid {_tier_col}88;border-radius:16px;padding:14px 18px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,0.34);">
                         <div>
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                                 <span style="font-size:11px;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;">{OTC_PAIRS.get(otc_ticker, otc_ticker)} · {selected_tf} · Enfoque {used_mode}</span>
                                 <span style="background:{_tier_bg};color:{_tier_col};border:1px solid {_tier_col}88;border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:800;letter-spacing:.04em;">{_tier_lbl}</span>
                             </div>
-                            <div style="font-size:24px;font-weight:900;color:{sig_dir_col};letter-spacing:-0.01em;margin-top:4px;">{sig_dir_big}</div>
-                            <div style="font-size:12.5px;font-weight:700;color:#F8FAFC;margin-top:3px;">{"⚡ Abrir COMPRA por " + selected_tf + " en " + broker if otc_res["dir"] == "CALL" else ("⚡ Abrir VENTA por " + selected_tf + " en " + broker if otc_res["dir"] == "PUT" else "⏸️ Esperando confirmación limpia")} · {_tier_tip}</div>
-                            <div style="font-size:11.5px;color:#CBD5E1;margin-top:2px;">{panorama_txt}</div>
+                            <div style="font-size:22px;font-weight:900;color:{_safe_dir_col};letter-spacing:-0.01em;margin-top:4px;">{_safe_dir_big}</div>
+                            <div style="font-size:12.5px;font-weight:700;color:#F8FAFC;margin-top:3px;">{_safe_action}</div>
+                            <div style="font-size:11.5px;color:#CBD5E1;margin-top:2px;">{_safe_panorama}</div>
                         </div>
                         <div style="text-align:right;">
-                            <div style="font-size:11px;color:#94A3B8;">Confianza {checks_passed}/6</div>
-                            <div style="font-size:26px;font-weight:900;color:{_tier_col};">{int(conf_pct)}%</div>
-                            <div style="font-size:11px;color:#4ADE80;font-weight:700;">{entry_timing_lbl}</div>
+                            <div style="font-size:11px;color:#94A3B8;">{"Sin feed bróker" if _is_otc_fallback else f"Confianza {checks_passed}/6"}</div>
+                            <div style="font-size:26px;font-weight:900;color:{_tier_col};">{_safe_conf_display}</div>
+                            <div style="font-size:11px;color:{'#EF4444' if _is_otc_fallback else '#4ADE80'};font-weight:700;">{"⚠️ USA ESCÁNER VISUAL" if _is_otc_fallback else entry_timing_lbl}</div>
                         </div>
                     </div>
                     """,
