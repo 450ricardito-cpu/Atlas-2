@@ -701,7 +701,7 @@ def analyze_otc_image(
         markdown = (
             f"### 🔎 Escáner Visual OTC Detallado\n"
             f"- **🪙 Moneda / Activo:** `{pair_out}`\n"
-            f"- **🚦 Veredicto:** {badge} **{op_out}** · Confianza **{conf_val}%**\n"
+            f"- **🚦 Veredicto:** {badge} **{op_out}** · Confianza **{conf_val}%** · "f"**Fuerza:** {'🔥 FUERTE (Entrar)' if (has_trade and conf_val >= 80) else ('⚡ MEDIA (Precaución)' if (has_trade and conf_val >= 66) else '⏭️ DÉBIL (Saltar / Refrescar)')}\n"
             f"- **🕯️ En qué vela entrar:** **{candle_out}**\n"
             f"- **🎯 Posible Entrada:** {entry_out}\n"
             f"- **📊 Lectura Detallada:** {detail_out}"

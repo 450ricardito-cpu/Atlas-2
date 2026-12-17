@@ -4682,26 +4682,40 @@ elif active_tab == "OTC":
                     st.session_state["welcome_spoken"] = True
                 otc_voice = f"{otc_prefix}{pair_spoken} a {selected_tf} faltan confirmaciones ({checks_passed} de 6). No entres todavía."
 
+            if conf_pct >= 80 and checks_passed >= 5 and otc_res["dir"] in ("CALL", "PUT"):
+                _tier_lbl, _tier_bg, _tier_col, _tier_tip = "🔥 FUERTE — ENTRAR", "rgba(74,222,128,0.18)", "#4ADE80", "Alta confluencia institucional"
+            elif conf_pct >= 66 and checks_passed >= 4 and otc_res["dir"] in ("CALL", "PUT"):
+                _tier_lbl, _tier_bg, _tier_col, _tier_tip = "⚡ MEDIA — PRECAUCIÓN", "rgba(250,204,21,0.16)", "#FACC15", "Entrada moderada / monto reducido"
+            else:
+                _tier_lbl, _tier_bg, _tier_col, _tier_tip = "⏭️ DÉBIL — SALTAR / REFRESCAR", "rgba(248,113,113,0.16)", "#F87171", "Usa Refrescar para esperar una señal Fuerte"
+
             c_otc_l, c_otc_r = st.columns([2.1, 1.0], gap="medium")
             with c_otc_l:
-                # Tarjeta Pro estilo Terminal de Señales Web
+                # Tarjeta Pro estilo Terminal de Señales Web con clasificador Fuerte / Media / Débil
                 st.markdown(
                     f"""
-                    <div style="background:linear-gradient(135deg,#0B1120,#111827);border:1px solid {sig_dir_col}55;border-radius:16px;padding:14px 18px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                    <div style="background:linear-gradient(135deg,#0B1120,#111827);border:1.5px solid {_tier_col}66;border-radius:16px;padding:14px 18px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,0.34);">
                         <div>
-                            <div style="font-size:11px;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;">{OTC_PAIRS.get(otc_ticker, otc_ticker)} · {selected_tf} · Enfoque {used_mode}</div>
-                            <div style="font-size:24px;font-weight:900;color:{sig_dir_col};letter-spacing:-0.01em;margin-top:2px;">{sig_dir_big}</div>
-                            <div style="font-size:12.5px;font-weight:700;color:#F8FAFC;margin-top:3px;">{"⚡ Abrir COMPRA por " + selected_tf + " en " + broker if otc_res["dir"] == "CALL" else ("⚡ Abrir VENTA por " + selected_tf + " en " + broker if otc_res["dir"] == "PUT" else "⏸️ Esperando confirmación limpia")} · Fuerza: {"Fuerte 🔋🔋🔋" if conf_pct >= 84 else ("Media 🔋🔋" if conf_pct >= 72 else "Baja 🔋")}</div><div style="font-size:11.5px;color:#CBD5E1;margin-top:2px;">{panorama_txt}</div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <span style="font-size:11px;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;">{OTC_PAIRS.get(otc_ticker, otc_ticker)} · {selected_tf} · Enfoque {used_mode}</span>
+                                <span style="background:{_tier_bg};color:{_tier_col};border:1px solid {_tier_col}88;border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:800;letter-spacing:.04em;">{_tier_lbl}</span>
+                            </div>
+                            <div style="font-size:24px;font-weight:900;color:{sig_dir_col};letter-spacing:-0.01em;margin-top:4px;">{sig_dir_big}</div>
+                            <div style="font-size:12.5px;font-weight:700;color:#F8FAFC;margin-top:3px;">{"⚡ Abrir COMPRA por " + selected_tf + " en " + broker if otc_res["dir"] == "CALL" else ("⚡ Abrir VENTA por " + selected_tf + " en " + broker if otc_res["dir"] == "PUT" else "⏸️ Esperando confirmación limpia")} · {_tier_tip}</div>
+                            <div style="font-size:11.5px;color:#CBD5E1;margin-top:2px;">{panorama_txt}</div>
                         </div>
                         <div style="text-align:right;">
                             <div style="font-size:11px;color:#94A3B8;">Confianza {checks_passed}/6</div>
-                            <div style="font-size:26px;font-weight:900;color:#F8FAFC;">{int(conf_pct)}%</div>
+                            <div style="font-size:26px;font-weight:900;color:{_tier_col};">{int(conf_pct)}%</div>
                             <div style="font-size:11px;color:#4ADE80;font-weight:700;">{entry_timing_lbl}</div>
                         </div>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
+                if st.button("🔄 Refrescar señal ahora (saltar si está Débil)", key="otc_quick_refresh_tier", use_container_width=True):
+                    st.cache_data.clear()
+                    st.rerun()
                 _bp = otc_res["bull_pct"]
                 _sp = otc_res["bear_pct"]
                 _br_txt = " · ".join(otc_res["bull_reasons"][:2]) if otc_res["bull_reasons"] else "Sin fuerza compradora clara"
@@ -5623,7 +5637,16 @@ else:
             bento_left, bento_right = st.columns([2.15, 1.0], gap="medium")
             with bento_left:
                 st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
-                st.markdown(f'<div class="{sig_cls}">{sig_txt}</div>', unsafe_allow_html=True)
+                _sf_tier = (
+                    "🔥 FUERTE — ENTRAR" if (_sf_checks_ok >= 5 and not _is_serrucho_sf and abs(buy_pct - 50) >= 12)
+                    else ("⚡ MEDIA — PRECAUCIÓN" if (_sf_checks_ok >= 4 and not _is_serrucho_sf)
+                          else "⏭️ DÉBIL — SALTAR / REFRESCAR")
+                )
+                _sf_tcol = "#16A34A" if "FUERTE" in _sf_tier else ("#D97706" if "MEDIA" in _sf_tier else "#DC2626")
+                st.markdown(
+                    f'<div class="{sig_cls}">{sig_txt} <span style="margin-left:8px;padding:2px 8px;border-radius:999px;background:{_sf_tcol}22;color:{_sf_tcol};border:1px solid {_sf_tcol}66;font-size:11px;font-weight:800;">{_sf_tier}</span></div>',
+                    unsafe_allow_html=True,
+                )
                 _is_long = any(k in sig_txt.upper() for k in ("LONG", "COMPRAR", "COMPRA"))
                 _is_short = any(k in sig_txt.upper() for k in ("SHORT", "VENDER", "VENTA"))
                 sl_val = (last_price - 1.5*atr_val) if _is_long else ((last_price + 1.5*atr_val) if _is_short else None)
