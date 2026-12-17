@@ -4450,6 +4450,31 @@ elif active_tab == "OTC":
             else:
                 bull_s, bear_s, bull_rs, bear_rs, used_mode = _eval_mode(_focus_in)
 
+            # --- v97 Ultra Sniper: Confirmación de racha de 3 velas, rechazo de mecha y macro EMA 200 ---
+            try:
+                _c3_bull = sum(1 for _k in (-3, -2, -1) if len(_c) >= 3 and float(_c.iloc[_k]) > float(_o.iloc[_k]))
+                _c3_bear = sum(1 for _k in (-3, -2, -1) if len(_c) >= 3 and float(_c.iloc[_k]) < float(_o.iloc[_k]))
+                if _c3_bull == 3 and float(_c.iloc[-1]) > float(_c.iloc[-3]):
+                    bull_s += 7.0
+                    bull_rs.append("3 velas alcistas seguidas (presión viva)")
+                elif _c3_bear == 3 and float(_c.iloc[-1]) < float(_c.iloc[-3]):
+                    bear_s += 7.0
+                    bear_rs.append("3 velas bajistas seguidas (presión viva)")
+                if _lwick >= 0.42 and _body <= 0.36:
+                    bull_s += 6.0
+                    bull_rs.append("rechazo inferior limpio (Pin Bar alcista)")
+                if _uwick >= 0.42 and _body <= 0.36:
+                    bear_s += 6.0
+                    bear_rs.append("rechazo superior limpio (Pin Bar bajista)")
+                if len(_c) >= 120:
+                    _e200_v = float(ta.ema(_c, length=200).iloc[-1])
+                    if _lp > _e200_v:
+                        bull_s += 4.5
+                    else:
+                        bear_s += 4.5
+            except Exception:
+                pass
+
             if _serrucho:
                 bull_s = min(bull_s, 40.0)
                 bear_s = min(bear_s, 40.0)
@@ -4581,51 +4606,57 @@ elif active_tab == "OTC":
         _sec_gen = _get_secret("OTC_BROKER_SSID")
         _sec_brk = _get_secret("OTC_FEED_BROKER")
 
+        _candidates = []
+        _manual_brk = st.session_state.get("otc_feed_broker", "")
+        _manual_ssid = (st.session_state.get("otc_broker_ssid", "") or "").strip()
+        if _manual_ssid:
+            _candidates.append((_manual_brk or broker, _manual_ssid))
         if "iq" in broker.lower() and _sec_iq:
-            feed_broker, _auto_ssid = "IQ Option", _sec_iq
+            _candidates.append(("IQ Option", _sec_iq))
         elif "pocket" in broker.lower() and _sec_po:
-            feed_broker, _auto_ssid = "Pocket Option", _sec_po
+            _candidates.append(("Pocket Option", _sec_po))
         elif "quotex" in broker.lower() and _sec_qx:
-            feed_broker, _auto_ssid = "Quotex", _sec_qx
-        elif _sec_gen:
-            feed_broker, _auto_ssid = (_sec_brk or "IQ Option"), _sec_gen
-        elif _sec_iq:
-            feed_broker, _auto_ssid = "IQ Option", _sec_iq
-        elif _sec_po:
-            feed_broker, _auto_ssid = "Pocket Option", _sec_po
-        elif _sec_qx:
-            feed_broker, _auto_ssid = "Quotex", _sec_qx
-        else:
-            feed_broker, _auto_ssid = "IQ Option", ""
+            _candidates.append(("Quotex", _sec_qx))
+        for _b_nm, _b_ss in (
+            (_sec_brk or "IQ Option", _sec_gen),
+            ("Quotex", _sec_qx),
+            ("Pocket Option", _sec_po),
+            ("IQ Option", _sec_iq),
+        ):
+            if _b_ss and not any(c[0] == _b_nm and c[1] == _b_ss for c in _candidates):
+                _candidates.append((_b_nm, _b_ss))
 
-        otc_ssid = _auto_ssid
-        if not _auto_ssid:
-            with st.expander("🔌 Conectar Feed OTC Directo del Bróker (Opcional)", expanded=False):
-                st.caption(
-                    "Si quieres leer velas OTC privadas de tu cuenta, elige el bróker y pega tu **SSID** "
-                    "(o configúralo en Secrets como `IQ_OPTION_SSID`, `POCKET_OPTION_SSID` o `QUOTEX_SSID` para todos los usuarios)."
-                )
-                _feed_opts = ["IQ Option", "Pocket Option", "Quotex"]
-                _def_idx = next((i for i, b_opt in enumerate(_feed_opts) if b_opt.lower() in broker.lower()), 0)
-                _fc1, _fc2 = st.columns([1, 2])
-                with _fc1:
-                    feed_broker = st.selectbox("Bróker del Feed", options=_feed_opts, index=_def_idx, key="otc_feed_broker")
-                with _fc2:
-                    otc_ssid = st.text_input(
-                        f"SSID de {feed_broker} (opcional)",
-                        type="password",
-                        key="otc_broker_ssid",
-                        placeholder="Déjalo vacío o pega aquí tu ssid...",
-                    )
+        feed_broker = _candidates[0][0] if _candidates else "Quotex"
+        otc_ssid = _candidates[0][1] if _candidates else ""
 
         try:
             broker_feed_msg = ""
             df_otc = pd.DataFrame()
-            with st.spinner(f"ATLAS v89 Sniper analizando al instante {otc_label} ({selected_tf} · {selected_focus})..."):
-                _from_broker = False
-                if otc_ssid and otc_ssid.strip():
-                    df_otc, broker_feed_msg = fetch_broker_otc_candles(feed_broker, otc_ticker, selected_tf, otc_ssid)
-                    _from_broker = df_otc is not None and not df_otc.empty
+            _from_broker = False
+            _tried_errs = []
+            with st.spinner(f"ATLAS v97 Ultra Sniper analizando {otc_label} ({selected_tf} · {selected_focus})..."):
+                for _cb_name, _cb_ssid in _candidates:
+                    _d_try, _m_try = fetch_broker_otc_candles(_cb_name, otc_ticker, selected_tf, _cb_ssid)
+                    if _d_try is not None and not _d_try.empty:
+                        df_otc = _d_try
+                        feed_broker = _cb_name
+                        broker_feed_msg = _m_try
+                        _from_broker = True
+                        break
+                    if _m_try:
+                        _tried_errs.append(f"{_cb_name}: {_m_try}")
+                if not _from_broker and _tried_errs:
+                    broker_feed_msg = " · ".join(_tried_errs)
+                if not _from_broker:
+                    with st.expander("🔌 Renovar / Pegar SSID fresco (IQ Option / Quotex / Pocket Option)", expanded=False):
+                        st.caption("Si tu cookie `ssid` en Secrets expiró, pega aquí una nueva para conectar al instante sin reiniciar la app.")
+                        _feed_opts = ["Quotex", "IQ Option", "Pocket Option"]
+                        _def_idx = next((i for i, b_opt in enumerate(_feed_opts) if b_opt.lower() in broker.lower()), 0)
+                        _fc1, _fc2 = st.columns([1, 2])
+                        with _fc1:
+                            st.selectbox("Bróker", options=_feed_opts, index=_def_idx, key="otc_feed_broker")
+                        with _fc2:
+                            st.text_input("Nuevo SSID", type="password", key="otc_broker_ssid", placeholder="Pega aquí tu ssid activo...")
                 if df_otc is None or df_otc.empty:
                     df_otc = cached_otc_scan(otc_ticker, selected_tf).copy()
                     try:
@@ -4642,8 +4673,8 @@ elif active_tab == "OTC":
             if broker_feed_msg:
                 if broker_feed_msg.startswith("✅"):
                     st.success(broker_feed_msg)
-                else:
-                    st.info(broker_feed_msg)
+                elif not _from_broker:
+                    st.warning("🔌 Ningún SSID activo respondió con velas OTC reales (renueva tu cookie en el desplegable de arriba o usa el Escáner Visual).")
 
             otc_res = _analyze_otc_df(df_otc, selected_focus, selected_tf)
             last_p = otc_res["last_p"]
