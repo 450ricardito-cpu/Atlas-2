@@ -4203,10 +4203,31 @@ elif active_tab == "OTC":
             else sel_pair
         )
 
-        st.markdown("**Selecciona la temporalidad de entrada:**")
-        tf_cols = st.columns(8)
-        for idx, tf_lbl in enumerate(OTC_TIMEFRAMES):
-            with tf_cols[idx]:
+        st.markdown(
+            """
+            <style>
+            .otc-pad-lbl{font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#94A3B8;margin:8px 0 4px 2px;}
+            .otc-pad-summary{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px 0;}
+            .otc-pad-chip{background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.22);border-radius:999px;padding:3px 10px;font-size:0.72rem;font-weight:700;color:#E2E8F0;}
+            </style>
+            <div class="otc-pad-lbl">⏱️ Temporalidad (Expiración)</div>
+            """,
+            unsafe_allow_html=True,
+        )
+        tf_row1 = st.columns(4, gap="small")
+        for idx, tf_lbl in enumerate(OTC_TIMEFRAMES[:4]):
+            with tf_row1[idx]:
+                if st.button(
+                    tf_lbl,
+                    key=f"tf_btn_{tf_lbl}",
+                    use_container_width=True,
+                    type="primary" if st.session_state["otc_tf"] == tf_lbl else "secondary",
+                ):
+                    st.session_state["otc_tf"] = tf_lbl
+                    st.rerun()
+        tf_row2 = st.columns(4, gap="small")
+        for idx, tf_lbl in enumerate(OTC_TIMEFRAMES[4:]):
+            with tf_row2[idx]:
                 if st.button(
                     tf_lbl,
                     key=f"tf_btn_{tf_lbl}",
@@ -4216,16 +4237,27 @@ elif active_tab == "OTC":
                     st.session_state["otc_tf"] = tf_lbl
                     st.rerun()
 
-        st.markdown("**Elige tu enfoque táctico (v86 Precision OTC):**")
+        st.markdown('<div class="otc-pad-lbl">🎯 Enfoque Táctico</div>', unsafe_allow_html=True)
         focus_opts = [
             ("Automático", "⚡ Automático"),
             ("Impulso", "🚀 Impulso"),
             ("Reversión", "🔄 Reversión"),
             ("Ruptura", "💥 Ruptura"),
         ]
-        f_cols = st.columns(4)
-        for f_idx, (f_val, f_lbl) in enumerate(focus_opts):
-            with f_cols[f_idx]:
+        f_row1 = st.columns(2, gap="small")
+        for f_idx, (f_val, f_lbl) in enumerate(focus_opts[:2]):
+            with f_row1[f_idx]:
+                if st.button(
+                    f_lbl,
+                    key=f"focus_btn_{f_val}",
+                    use_container_width=True,
+                    type="primary" if st.session_state["otc_focus"] == f_val else "secondary",
+                ):
+                    st.session_state["otc_focus"] = f_val
+                    st.rerun()
+        f_row2 = st.columns(2, gap="small")
+        for f_idx, (f_val, f_lbl) in enumerate(focus_opts[2:]):
+            with f_row2[f_idx]:
                 if st.button(
                     f_lbl,
                     key=f"focus_btn_{f_val}",
@@ -4238,8 +4270,16 @@ elif active_tab == "OTC":
         selected_tf = st.session_state["otc_tf"]
         selected_focus = st.session_state["otc_focus"]
         otc_label = OTC_PAIRS.get(otc_ticker, otc_ticker)
-        st.caption(
-            f"Bróker: **{broker}** · Par: **{otc_label}** · Tiempo: **{selected_tf}** · Enfoque: **{selected_focus}**"
+        st.markdown(
+            f"""
+            <div class="otc-pad-summary">
+                <span class="otc-pad-chip">🏦 {broker}</span>
+                <span class="otc-pad-chip">💱 {otc_label}</span>
+                <span class="otc-pad-chip">⏱️ {selected_tf}</span>
+                <span class="otc-pad-chip">🎯 {selected_focus}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
         def _analyze_otc_df(_df_in: pd.DataFrame, _focus_in: str, _tf_in: str = '1min') -> dict:
