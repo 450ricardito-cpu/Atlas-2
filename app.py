@@ -54,6 +54,42 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="auto",
 )
+# --- SEO LOCAL & META ESTRUCTURADA (GOOGLE / OPEN GRAPH / JSON-LD) ---
+st.markdown(
+    """
+    <!-- ATLAS_SEO_LOCAL_SCHEMA -->
+    <meta name="description" content="ATLAS Trading de Rojas Corporation: Plataforma de análisis inteligente para trading Spot, Futuros y OTC con más de 107 pares, señales claras de compra/venta y escáner visual en vivo." />
+    <meta name="keywords" content="trading IA, señales OTC, análisis Spot Futuros, ATLAS Trading, Rojas Corporation, plataforma de trading Venezuela, señales compra venta EUR/USD OTC" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:title" content="ATLAS Trading | IA para Trading Spot, Futuros y OTC" />
+    <meta property="og:description" content="Análisis cuantitativo y visual en tiempo real con más de 107 pares OTC, señales claras de compra/venta y seguimiento en la nube." />
+    <meta property="og:type" content="website" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "ATLAS Trading - Rojas Corporation",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Web",
+      "description": "Inteligencia artificial de análisis técnico y visual para trading Spot, Futuros y OTC con más de 107 pares y alertas en tiempo real.",
+      "areaServed": "VE",
+      "url": "https://atlas-2-qfphrrr5pbib9uubspqfs5.streamlit.app",
+      "publisher": {
+        "@type": "Organization",
+        "name": "Rojas Corporation",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Punta de Mata",
+          "addressRegion": "Monagas",
+          "addressCountry": "VE"
+        }
+      }
+    }
+    </script>
+    """,
+    unsafe_allow_html=True,
+)
+
 
 # --- BASE CSS COMÚN + TIPOGRAFÍA INTER ---
 st.markdown(
@@ -243,6 +279,7 @@ OTC_BROKERS = [
 ]
 
 OTC_PAIRS = {
+    # --- Forex Majors ---
     "EURUSD=X": "EUR/USD OTC",
     "GBPUSD=X": "GBP/USD OTC",
     "USDJPY=X": "USD/JPY OTC",
@@ -250,17 +287,61 @@ OTC_PAIRS = {
     "USDCAD=X": "USD/CAD OTC",
     "USDCHF=X": "USD/CHF OTC",
     "NZDUSD=X": "NZD/USD OTC",
+    # --- Forex Cruces Menores ---
     "EURGBP=X": "EUR/GBP OTC",
     "EURJPY=X": "EUR/JPY OTC",
     "GBPJPY=X": "GBP/JPY OTC",
     "AUDJPY=X": "AUD/JPY OTC",
     "CADJPY=X": "CAD/JPY OTC",
+    "CHFJPY=X": "CHF/JPY OTC",
+    "NZDJPY=X": "NZD/JPY OTC",
     "EURCHF=X": "EUR/CHF OTC",
     "EURAUD=X": "EUR/AUD OTC",
+    "EURCAD=X": "EUR/CAD OTC",
+    "EURNZD=X": "EUR/NZD OTC",
     "GBPAUD=X": "GBP/AUD OTC",
-    "USDMXN=X": "USD/MXN OTC",
+    "GBPCAD=X": "GBP/CAD OTC",
+    "GBPCHF=X": "GBP/CHF OTC",
+    "GBPNZD=X": "GBP/NZD OTC",
+    "AUDCAD=X": "AUD/CAD OTC",
+    "AUDCHF=X": "AUD/CHF OTC",
+    "AUDNZD=X": "AUD/NZD OTC",
+    "CADCHF=X": "CAD/CHF OTC",
+    "NZDCAD=X": "NZD/CAD OTC",
+    "NZDCHF=X": "NZD/CHF OTC",
+    # --- Forex Exóticos / Emergentes (Quotex / Pocket Option / IQ) ---
     "USDBRL=X": "USD/BRL OTC",
+    "USDMXN=X": "USD/MXN OTC",
+    "USDARS=X": "USD/ARS OTC",
+    "USDCLP=X": "USD/CLP OTC",
+    "USDCOP=X": "USD/COP OTC",
     "USDZAR=X": "USD/ZAR OTC",
+    "USDTRY=X": "USD/TRY OTC",
+    "USDINR=X": "USD/INR OTC",
+    "USDPKR=X": "USD/PKR OTC",
+    "USDBDT=X": "USD/BDT OTC",
+    "USDPHP=X": "USD/PHP OTC",
+    "USDIDR=X": "USD/IDR OTC",
+    "USDVND=X": "USD/VND OTC",
+    "USDEGP=X": "USD/EGP OTC",
+    "USDDZD=X": "USD/DZD OTC",
+    "USDNGN=X": "USD/NGN OTC",
+    "USDSGD=X": "USD/SGD OTC",
+    "USDHKD=X": "USD/HKD OTC",
+    "USDPLN=X": "USD/PLN OTC",
+    "USDNOK=X": "USD/NOK OTC",
+    "USDSEK=X": "USD/SEK OTC",
+    "USDDKK=X": "USD/DKK OTC",
+    "USDHUF=X": "USD/HUF OTC",
+    "USDCZK=X": "USD/CZK OTC",
+    "USDRUB=X": "USD/RUB OTC",
+    "EURSGD=X": "EUR/SGD OTC",
+    "EURPLN=X": "EUR/PLN OTC",
+    "EURTRY=X": "EUR/TRY OTC",
+    "EURHUF=X": "EUR/HUF OTC",
+    "EURNOK=X": "EUR/NOK OTC",
+    "EURSEK=X": "EUR/SEK OTC",
+    # --- Criptomonedas OTC ---
     "BTC-USD": "BTC/USD OTC",
     "ETH-USD": "ETH/USD OTC",
     "SOL-USD": "SOL/USD OTC",
@@ -270,12 +351,48 @@ OTC_PAIRS = {
     "LTC-USD": "LTC/USD OTC",
     "ADA-USD": "ADA/USD OTC",
     "AVAX-USD": "AVAX/USD OTC",
+    "DOT-USD": "DOT/USD OTC",
+    "LINK-USD": "LINK/USD OTC",
+    "TRX-USD": "TRX/USD OTC",
+    "BCH-USD": "BCH/USD OTC",
+    "ATOM-USD": "ATOM/USD OTC",
+    "TON-USD": "TON/USD OTC",
+    "SUI-USD": "SUI/USD OTC",
+    "SHIB-USD": "SHIB/USD OTC",
+    "PEPE-USD": "PEPE/USD OTC",
+    # --- Materias Primas OTC ---
     "GC=F": "Gold OTC",
     "SI=F": "Silver OTC",
     "CL=F": "WTI Crude OTC",
+    "BZ=F": "Brent Oil OTC",
+    "NG=F": "Natural Gas OTC",
+    "HG=F": "Copper OTC",
+    "PL=F": "Platinum OTC",
+    "PA=F": "Palladium OTC",
+    # --- Índices OTC ---
     "^GSPC": "US 500 OTC",
     "^NDX": "US 100 OTC",
     "^DJI": "US 30 OTC",
+    "^GDAXI": "DAX 40 OTC",
+    "^FTSE": "FTSE 100 OTC",
+    "^N225": "Nikkei 225 OTC",
+    "^FCHI": "CAC 40 OTC",
+    "^STOXX50E": "EuroStoxx 50 OTC",
+    # --- Acciones Populares OTC ---
+    "AAPL": "Apple OTC",
+    "MSFT": "Microsoft OTC",
+    "AMZN": "Amazon OTC",
+    "TSLA": "Tesla OTC",
+    "META": "Meta OTC",
+    "NVDA": "Nvidia OTC",
+    "GOOGL": "Google OTC",
+    "NFLX": "Netflix OTC",
+    "BA": "Boeing OTC",
+    "INTC": "Intel OTC",
+    "JNJ": "Johnson & Johnson OTC",
+    "MCD": "McDonald's OTC",
+    "PFE": "Pfizer OTC",
+    "NKE": "Nike OTC",
 }
 
 OTC_TIMEFRAMES = ["5s", "15s", "30s", "1min", "2min", "5min", "15min", "1hr"]

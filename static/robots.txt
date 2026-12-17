@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://atlas-2-qfphrrr5pbib9uubspqfs5.streamlit.app/app/static/sitemap.xml
