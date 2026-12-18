@@ -4190,7 +4190,7 @@ elif active_tab == "OTC":
                 <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
                     <div style="width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#86EFAC,#22C55E 65%,#14532D 100%);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:#052E16;box-shadow:0 0 18px rgba(74,222,128,0.5);">A</div>
                     <div>
-                        <div style="font-size:1.25rem;font-weight:900;color:#F8FAFC;line-height:1.15;">ATLAS OTC Sniper HUD v8 (Ultra-Selectivo Pro) (Extensión Brave / Chrome)</div>
+                        <div style="font-size:1.25rem;font-weight:900;color:#F8FAFC;line-height:1.15;">ATLAS OTC Sniper HUD v9 (Cloud AI Pro) (Extensión Brave / Chrome)</div>
                         <div style="font-size:0.82rem;color:#4ADE80;font-weight:700;">Cero SSID · Cero cookies vencidas · Lee las velas exactas de Quotex, IQ Option y Pocket Option</div>
                     </div>
                 </div>
@@ -4204,8 +4204,8 @@ elif active_tab == "OTC":
                 </div>
                 <div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-radius:12px;padding:12px 14px;font-size:0.82rem;color:#E2E8F0;line-height:1.6;">
                     <b>Cómo instalarla o actualizarla en Brave (una sola vez):</b><br/>
-                    1. Descarga <code>atlas_otc_extension_v8.zip</code> y descomprímelo en <code>~/atlas_extension</code>:<br/>
-                    <code style="display:block;background:#020617;padding:7px 10px;border-radius:8px;margin:5px 0;color:#4ADE80;">unzip -o "$(ls -t ~/Descargas/atlas_otc_extension_v8*.zip | head -n1)" -d ~/atlas_extension</code>
+                    1. Descarga <code>atlas_otc_extension_v9.zip</code> y descomprímelo en <code>~/atlas_extension</code>:<br/>
+                    <code style="display:block;background:#020617;padding:7px 10px;border-radius:8px;margin:5px 0;color:#4ADE80;">unzip -o "$(ls -t ~/Descargas/atlas_otc_extension_v9*.zip | head -n1)" -d ~/atlas_extension</code>
                     2. Abre <code>brave://extensions</code> → activa <b>Modo de desarrollador</b> → pulsa <b>Cargar descomprimida</b> (o <b>↻ Recargar</b> si ya la tenías) y elige <code>~/atlas_extension</code>.<br/>
                     3. Recarga tu pestaña de <b>Quotex / IQ Option / Pocket Option</b> con <b>F5</b>. ¡Listo para operar sin vencimientos!
                 </div>
