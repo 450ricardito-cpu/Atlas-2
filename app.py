@@ -1317,7 +1317,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str) -> bytes:
         from concurrent.futures import ThreadPoolExecutor
 
         async def _gen_edge_voice(voice_name: str) -> bytes:
-            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+5%", pitch="+0Hz")
+            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+8%", pitch="+0Hz")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -1375,7 +1375,7 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
     if not speech_text:
         return
     el_key = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
-    v_gender = st.session_state.get("voice_gender", "Mujer")
+    v_gender = st.session_state.get("voice_gender", "Hombre")
     audio_bytes = _cached_tts_audio(speech_text, v_gender, el_key)
     if audio_bytes:
         _render_voice_wave(audio_bytes, spoken_text=display_text, autoplay=autoplay, show_orb=show_orb)
@@ -1392,7 +1392,7 @@ if "active_view" not in st.session_state:
 if "voice_auto" not in st.session_state:
     st.session_state["voice_auto"] = True
 if "voice_gender" not in st.session_state:
-    st.session_state["voice_gender"] = "Mujer"
+    st.session_state["voice_gender"] = "Hombre"
 if "otc_tf" not in st.session_state:
     st.session_state["otc_tf"] = "1min"
 if "otc_focus" not in st.session_state:
@@ -1972,20 +1972,20 @@ if st.session_state["user"] is None:
                 }
                 .st-key-gemini_prompt_box {
                     position: relative; z-index: 3;
-                    background: linear-gradient(180deg, rgba(16, 20, 30, 0.94) 0%, rgba(10, 12, 19, 0.96) 100%) !important;
-                    backdrop-filter: blur(26px) !important;
-                    -webkit-backdrop-filter: blur(26px) !important;
-                    border: 1px solid rgba(96, 165, 250, 0.24) !important;
+                    background: rgba(12, 14, 18, 0.96) !important;
+                    backdrop-filter: blur(22px) !important;
+                    -webkit-backdrop-filter: blur(22px) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.13) !important;
                     border-radius: 18px !important;
-                    padding: 0.95rem 1.1rem 0.72rem 1.1rem !important;
+                    padding: 0.78rem 0.95rem 0.62rem 1.05rem !important;
                     width: 100% !important;
-                    margin: 0 !important;
-                    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 38px rgba(37, 99, 235, 0.22) !important;
-                    transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
+                    margin: 0.65rem auto 0 auto !important;
+                    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255,255,255,0.05) !important;
+                    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
                 }
                 .st-key-gemini_prompt_box:focus-within {
-                    border-color: rgba(96, 165, 250, 0.72) !important;
-                    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.35), 0 0 46px rgba(37, 99, 235, 0.36) !important;
+                    border-color: rgba(74, 222, 128, 0.45) !important;
+                    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(74, 222, 128, 0.18) !important;
                 }
                 .st-key-gemini_prompt_box [data-baseweb="input"],
                 .st-key-gemini_prompt_box [data-baseweb="input"] > div,
@@ -2001,27 +2001,27 @@ if st.session_state["user"] is None:
                 }
                 .st-key-gemini_prompt_box input {
                     color: #F8FAFC !important;
-                    font-size: 1.08rem !important;
+                    font-size: 0.98rem !important;
                     font-weight: 400 !important;
-                    padding: 0.42rem 0.15rem 0.85rem 0.15rem !important;
+                    padding: 0.28rem 0.1rem 0.62rem 0.1rem !important;
                     border: none !important;
                     box-shadow: none !important;
                 }
                 .st-key-gemini_prompt_box input::placeholder {
-                    color: #CBD5E1 !important;
-                    opacity: 0.92 !important;
+                    color: #7C8494 !important;
+                    opacity: 1 !important;
                 }
                 .st-key-gemini_prompt_box [data-testid="stPopover"] > button {
                     background: transparent !important;
                     border: none !important;
-                    border-radius: 10px !important;
+                    border-radius: 999px !important;
                     color: #CBD5E1 !important;
-                    min-height: 34px !important;
-                    height: 34px !important;
-                    padding: 0 0.45rem !important;
+                    min-height: 30px !important;
+                    height: 30px !important;
+                    padding: 0 0.48rem !important;
                     white-space: nowrap !important;
-                    font-size: 0.92rem !important;
-                    font-weight: 500 !important;
+                    font-size: 0.83rem !important;
+                    font-weight: 600 !important;
                     box-shadow: none !important;
                 }
                 .st-key-gemini_prompt_box [data-testid="stPopover"] > button:hover {
@@ -2029,32 +2029,44 @@ if st.session_state["user"] is None:
                     color: #FFFFFF !important;
                 }
                 .st-key-ag_plus_pop [data-testid="stPopover"] > button {
-                    font-size: 1.35rem !important;
+                    font-size: 1.25rem !important;
                     font-weight: 400 !important;
-                    color: #CBD5E1 !important;
+                    color: #94A3B8 !important;
                     padding: 0 0.35rem !important;
                 }
                 .st-key-ag_plus_pop [data-testid="stPopover"] > button svg {
                     display: none !important;
                 }
+                .st-key-hero_mic_inline button {
+                    background: transparent !important;
+                    border: none !important;
+                    color: #94A3B8 !important;
+                    min-height: 30px !important;
+                    height: 30px !important;
+                    padding: 0 0.3rem !important;
+                    font-size: 0.95rem !important;
+                    box-shadow: none !important;
+                }
+                .st-key-hero_mic_inline button:hover {
+                    color: #4ADE80 !important;
+                    background: rgba(255,255,255,0.06) !important;
+                    border-radius: 999px !important;
+                }
                 .st-key-hero_send_btn button,
                 .st-key-hero_send_btn button[kind="primary"] {
-                    background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%) !important;
-                    background-color: #2563EB !important;
-                    border: 1px solid rgba(147, 197, 253, 0.45) !important;
-                    border-radius: 11px !important;
-                    color: #FFFFFF !important;
-                    min-height: 38px !important;
-                    height: 38px !important;
-                    width: 42px !important;
+                    background: #FFFFFF !important;
+                    background-color: #FFFFFF !important;
+                    border: none !important;
+                    border-radius: 999px !important;
+                    color: #090A0D !important;
+                    min-height: 32px !important;
+                    height: 32px !important;
+                    width: 32px !important;
+                    min-width: 32px !important;
+                    padding: 0 !important;
+                    font-size: 1rem !important;
                     font-weight: 900 !important;
-                    font-size: 1.15rem !important;
-                    box-shadow: 0 0 22px rgba(59, 130, 246, 0.55) !important;
-                    transition: transform 0.15s ease, filter 0.15s ease !important;
-                }
-                .st-key-hero_send_btn button *,
-                .st-key-hero_send_btn button[kind="primary"] * {
-                    color: #FFFFFF !important;
+                    box-shadow: 0 4px 14px rgba(255,255,255,0.22) !important;
                 }
                 .st-key-hero_send_btn button:hover,
                 .st-key-hero_send_btn button[kind="primary"]:hover {
@@ -2186,13 +2198,13 @@ if st.session_state["user"] is None:
                 greet_audio_txt = speak_now_txt
             elif announced_vg:
                 greet_audio_txt = (
-                    "Voz de hombre activada. ATLAS aquí, listo para ayudarte."
+                    "Épale, voz venezolana activada. Soy ATLAS, listo para ingresar."
                     if announced_vg == "Hombre"
-                    else "Voz de mujer activada. ATLAS aquí, lista para ayudarte."
+                    else "Épale, voz venezolana activada. Soy ATLAS, lista para ingresar."
                 )
             elif not st.session_state.get("_atlas_greeted", False):
                 st.session_state["_atlas_greeted"] = True
-                greet_audio_txt = "Bienvenido, soy ATLAS, ¿en qué te puedo ayudar?"
+                greet_audio_txt = "Hola, soy ATLAS, listo para ingresar."
 
             # 2. Hero principal FULL-WIDTH estilo MailStrike: orbe 3D esmeralda gigante (sin el orbe viejo)
             if greet_audio_txt and st.session_state.get("voice_auto", True):
@@ -2395,22 +2407,21 @@ if st.session_state["user"] is None:
                 scrolling=False,
             )
 
-            # 3. Barra de chat y respuesta "ATLAS DICE" debajo del hero gigante
-            hero_l, hero_r = st.columns([1.22, 0.98], gap="large", vertical_alignment="top")
-
-            with hero_l:
-                st.markdown('<div class="ag-stage" style="padding-top:0.45rem;">', unsafe_allow_html=True)
-
+            # 3. Barra de comandos centrada estilo minimalista debajo del orbe (sin caja lateral ni botones extra)
+            _, cmd_col, _ = st.columns([0.13, 0.74, 0.13])
+            with cmd_col:
                 with st.container(key="gemini_prompt_box"):
                     hero_q = st.text_input(
                         "Pregúntale a ATLAS",
-                        placeholder="¿Por qué ATLAS es tan preciso? Pregúntale lo que sea...",
+                        placeholder="Pregúntale a ATLAS, @ para mencionar, / para acciones",
                         key="hero_atlas_q",
                         label_visibility="collapsed",
                         on_change=_queue_hero_submit,
                     )
-                    b1, b_sp, b_mod, b5 = st.columns([0.10, 0.44, 0.34, 0.12], vertical_alignment="center")
-                    with b1:
+                    b_plus, b_mod, b_sp, b_turbo, b_mic, b_send = st.columns(
+                        [0.06, 0.30, 0.32, 0.16, 0.08, 0.08], vertical_alignment="center"
+                    )
+                    with b_plus:
                         with st.container(key="ag_plus_pop"):
                             with st.popover("+", help="Adjuntar archivo y opciones de voz"):
                                 hero_file = st.file_uploader(
@@ -2418,9 +2429,9 @@ if st.session_state["user"] is None:
                                     type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
                                     key="hero_atlas_file",
                                 )
-                                prev_vg = st.session_state.get("voice_gender", "Mujer")
+                                prev_vg = st.session_state.get("voice_gender", "Hombre")
                                 is_male_sw = st.toggle(
-                                    "👨 Voz Hombre" if prev_vg == "Hombre" else "👩 Voz Mujer",
+                                    "👨 Voz Hombre (VE)" if prev_vg == "Hombre" else "👩 Voz Mujer (VE)",
                                     value=(prev_vg == "Hombre"),
                                     key="hero_vox_switch",
                                 )
@@ -2429,25 +2440,13 @@ if st.session_state["user"] is None:
                                     st.session_state["voice_gender"] = new_vg
                                     st.session_state["_announce_voice_change"] = new_vg
                                     st.rerun()
-                                vc1, vc2 = st.columns(2)
-                                with vc1:
-                                    if st.button("🎙️ Voz ON" if st.session_state.get("voice_auto", True) else "🔇 Voz OFF", key="hero_mic_btn", use_container_width=True):
-                                        st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
-                                        st.rerun()
-                                with vc2:
-                                    if st.button("🧹 Limpiar", key="hero_clr_btn", use_container_width=True):
-                                        st.session_state["public_chat_history"] = []
-                                        _save_public_chat([])
-                                        st.rerun()
-                    with b_sp:
-                        if hero_file is not None:
-                            st.markdown(
-                                f'<span class="prompt-chip">📎 {hero_file.name[:18]}</span>',
-                                unsafe_allow_html=True,
-                            )
+                                if st.button("🧹 Limpiar chat", key="hero_clr_btn", use_container_width=True):
+                                    st.session_state["public_chat_history"] = []
+                                    _save_public_chat([])
+                                    st.rerun()
                     with b_mod:
                         cur_mode = st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon")
-                        with st.popover(cur_mode, use_container_width=True):
+                        with st.popover(f"{cur_mode} · Medium", use_container_width=False):
                             for m_opt, m_desc in [
                                 ("ATLAS 4 Carbon", "Máxima potencia cuantitativa"),
                                 ("ATLAS 4 Neon", "Rápido para agentes y mercado"),
@@ -2457,8 +2456,27 @@ if st.session_state["user"] is None:
                                 if st.button(f"{'✓ ' if cur_mode == m_opt else ''}{m_opt} · {m_desc}", key=f"mode_sel_{m_opt}", use_container_width=True):
                                     st.session_state["atlas_ai_mode"] = m_opt
                                     st.rerun()
-                    with b5:
-                        hero_send = st.button("↑", key="hero_send_btn", type="primary", use_container_width=True)
+                    with b_sp:
+                        if hero_file is not None:
+                            st.markdown(
+                                f'<span class="prompt-chip">📎 {hero_file.name[:18]}</span>',
+                                unsafe_allow_html=True,
+                            )
+                    with b_turbo:
+                        cur_spd = st.session_state.get("atlas_speed_mode", "Turbo")
+                        with st.popover(f"⛨ {cur_spd}", use_container_width=False):
+                            for s_opt in ("Turbo", "Preciso", "Profundo"):
+                                if st.button(f"{'✓ ' if cur_spd == s_opt else ''}{s_opt}", key=f"spd_sel_{s_opt}", use_container_width=True):
+                                    st.session_state["atlas_speed_mode"] = s_opt
+                                    st.rerun()
+                    with b_mic:
+                        with st.container(key="hero_mic_inline"):
+                            mic_icon = "🎤" if st.session_state.get("voice_auto", True) else "🔇"
+                            if st.button(mic_icon, key="hero_mic_btn", help="Activar / silenciar voz venezolana de ATLAS"):
+                                st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
+                                st.rerun()
+                    with b_send:
+                        hero_send = st.button("→", key="hero_send_btn", type="primary")
 
                 if hero_send and (hero_q.strip() or hero_file is not None):
                     st.session_state["_pending_hero_q"] = hero_q.strip()
@@ -2466,54 +2484,15 @@ if st.session_state["user"] is None:
                     st.session_state["_clear_hero_q"] = True
                     st.rerun()
 
-                with st.container(key="ag_pills_row"):
-                    p1, p2, p3, p4, p5 = st.columns(5, gap="small")
-                    with p1:
-                        if st.button("</>", key="ag_p_code", help="Scripts Pine & Lua", use_container_width=True):
-                            st.session_state["_pending_hero_q"] = "Muéstrame la lógica del script Smart Money Barrida de Liquidez para IQ Option"
-                            st.rerun()
-                    with p2:
-                        if st.button("✦ Spot", key="ag_p_spot", use_container_width=True):
-                            st.session_state["_pending_hero_q"] = "Analiza Bitcoin y el mercado cripto hoy con zonas clave y gestión de riesgo"
-                            st.rerun()
-                    with p3:
-                        if st.button("✦ OTC", key="ag_p_otc", use_container_width=True):
-                            st.session_state["_pending_hero_q"] = "Explícame cómo detectar una barrida de liquidez en OTC para entrar a 1 o 2 minutos"
-                            st.rerun()
-                    with p4:
-                        if st.button("✎ Plan", key="ag_p_write", use_container_width=True):
-                            st.session_state["_pending_hero_q"] = "Dame un plan profesional de gestión de riesgo para operar con interés compuesto"
-                            st.rerun()
-                    with p5:
-                        if st.button("🌐 Web", key="ag_p_web", use_container_width=True):
-                            st.session_state["_pending_hero_q"] = "Busca en libros y fuentes reales qué es el efecto Doppler y cómo se calcula"
-                            st.rerun()
-
-                st.markdown("</div>", unsafe_allow_html=True)
-
-            with hero_r:
-                last_assistant = next(
-                    (m["content"] for m in reversed(st.session_state.get("public_chat_history", [])) if m["role"] == "assistant"),
-                    "Bienvenido, soy ATLAS, ¿en qué te puedo ayudar?",
-                )
-                st.markdown(
-                    f"""
-                    <div class="ag-side-reply">
-                      <div class="ag-side-reply-hdr">
-                        <span>🌐 ATLAS DICE · {st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon").upper()}</span>
-                        <span>{'👨 Voz Hombre' if st.session_state.get('voice_gender') == 'Hombre' else '👩 Voz Mujer'}</span>
-                      </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-                st.markdown(last_assistant)
-
-                if len(st.session_state.get("public_chat_history", [])) > 2:
-                    with st.expander(f"💬 Historial ({len(st.session_state['public_chat_history'])//2})", expanded=False):
-                        for msg_h in st.session_state["public_chat_history"][-8:]:
-                            with st.chat_message(msg_h["role"], avatar="🌐" if msg_h["role"] == "assistant" else "👤"):
-                                st.markdown(msg_h["content"])
+                # Mostrar respuesta centrada solo cuando el usuario ya hizo una pregunta
+                hist_pub = st.session_state.get("public_chat_history", [])
+                if len(hist_pub) > 0:
+                    last_assistant = next((m["content"] for m in reversed(hist_pub) if m["role"] == "assistant"), "")
+                    if last_assistant:
+                        st.markdown(
+                            f'<div style="margin-top:0.85rem;padding:0.85rem 1.15rem;border-radius:14px;background:rgba(12,14,18,0.88);border:1px solid rgba(255,255,255,0.09);color:#E2E8F0;font-size:0.94rem;line-height:1.55;">{last_assistant}</div>',
+                            unsafe_allow_html=True,
+                        )
 
             st.markdown(
                 """
@@ -3753,7 +3732,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v110 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v111 / Ext v12
   </div>
 </div>
 """,
