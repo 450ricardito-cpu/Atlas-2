@@ -932,7 +932,7 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
 
 
 ELEVENLABS_VOICE_FEMALE = "ByzPpv6d6pT90CCpgb7k"
-ELEVENLABS_VOICE_MALE = "rXI8ZNc3ZIKyGcQPbQMl"
+ELEVENLABS_VOICE_MALE = "5IVIDaJ9euE4sYMwKwGA"
 ELEVENLABS_VOICE_ID = ELEVENLABS_VOICE_FEMALE
 
 
@@ -1320,9 +1320,9 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
                 "text": speech_text,
                 "model_id": "eleven_multilingual_v2",
                 "voice_settings": {
-                    "stability": 0.44,
-                    "similarity_boost": 0.86,
-                    "style": 0.22,
+                    "stability": 0.36,
+                    "similarity_boost": 0.84,
+                    "style": 0.35,
                     "use_speaker_boost": True,
                 },
             }
@@ -1352,7 +1352,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
         from concurrent.futures import ThreadPoolExecutor
 
         async def _gen_edge_voice(voice_name: str) -> bytes:
-            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+6%", pitch="-4Hz" if v_gender == "Hombre" else "+0Hz")
+            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+5%", pitch="+0Hz")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -1410,7 +1410,7 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
     if not speech_text:
         return
     el_key = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
-    v_gender = st.session_state.get("voice_gender", "Hombre")
+    v_gender = st.session_state.get("voice_gender", "Mujer")
     active_el_voice = ELEVENLABS_VOICE_MALE if v_gender == "Hombre" else ELEVENLABS_VOICE_FEMALE
     audio_bytes, tts_src = _cached_tts_audio(speech_text, v_gender, el_key, active_el_voice)
     st.session_state["_last_tts_source"] = tts_src
@@ -1429,7 +1429,7 @@ if "active_view" not in st.session_state:
 if "voice_auto" not in st.session_state:
     st.session_state["voice_auto"] = True
 if "voice_gender" not in st.session_state:
-    st.session_state["voice_gender"] = "Hombre"
+    st.session_state["voice_gender"] = "Mujer"
 if "otc_tf" not in st.session_state:
     st.session_state["otc_tf"] = "1min"
 if "otc_focus" not in st.session_state:
@@ -2522,12 +2522,6 @@ if st.session_state["user"] is None:
                     st.session_state["_clear_hero_q"] = True
                     st.rerun()
 
-                _tts_st = st.session_state.get("_last_tts_source", "")
-                if _tts_st and not _tts_st.startswith("elevenlabs:"):
-                    st.markdown(
-                        f'<div style="margin-top:6px;text-align:center;font-size:11.5px;color:#FBBF24;opacity:0.9;">⚠️ Voz respaldo activa ({_tts_st})</div>',
-                        unsafe_allow_html=True,
-                    )
                 # Mostrar respuesta centrada solo cuando el usuario ya hizo una pregunta
                 hist_pub = st.session_state.get("public_chat_history", [])
                 if len(hist_pub) > 0:
@@ -3776,7 +3770,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v116 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v117 / Ext v12
   </div>
 </div>
 """,
