@@ -2246,70 +2246,91 @@ if st.session_state["user"] is None:
                     <head>
                       <meta charset="utf-8" />
                       <style>
-                        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-                        body { background: transparent; overflow: hidden; }
-                        .hero {
-                          position: relative; width: 100%; height: 326px; border-radius: 26px;
-                          background: radial-gradient(circle at 50% 48%, rgba(16,185,129,0.14) 0%, rgba(8,14,26,0.94) 55%, #05070B 100%);
-                          border: 1px solid rgba(255,255,255,0.10);
+                        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+                        html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
+                        .stage {
+                          position: relative; width: 100%; height: 500px; border-radius: 22px;
+                          background:
+                            radial-gradient(ellipse 68% 62% at 50% 56%, rgba(16,185,129,0.16) 0%, rgba(4,47,36,0.22) 38%, rgba(2,10,8,0.96) 72%, #010504 100%);
+                          border: 1px solid rgba(74,222,128,0.14);
                           overflow: hidden;
                           display: flex; flex-direction: column; align-items: center; justify-content: center;
-                          box-shadow: 0 28px 80px rgba(0,0,0,0.68), inset 0 1px 0 rgba(255,255,255,0.14);
+                          box-shadow: 0 30px 90px rgba(0,0,0,0.85), inset 0 1px 0 rgba(167,243,208,0.12);
                         }
                         canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-                        .copy {
-                          position: relative; z-index: 3; text-align: center;
-                          max-width: 680px; padding: 0 24px; pointer-events: none;
+                        .overlay {
+                          position: relative; z-index: 4; text-align: center;
+                          max-width: 760px; padding: 0 28px;
+                          display: flex; flex-direction: column; align-items: center;
                         }
                         .eyebrow {
-                          display: inline-flex; align-items: center; gap: 6px;
-                          padding: 4px 12px; border-radius: 999px;
-                          background: rgba(16,185,129,0.12); border: 1px solid rgba(74,222,128,0.34);
-                          color: #86EFAC; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
-                          text-transform: uppercase; margin-bottom: 14px;
-                          backdrop-filter: blur(8px);
+                          font-size: 10.5px; font-weight: 700; letter-spacing: 0.22em;
+                          color: #6EE7B7; text-transform: uppercase; margin-bottom: 18px;
+                          opacity: 0.90;
+                          text-shadow: 0 0 14px rgba(16,185,129,0.55);
                         }
-                        .dot { width: 6px; height: 6px; border-radius: 50%; background: #4ADE80; box-shadow: 0 0 10px #4ADE80; animation: pulse 1.6s infinite; }
-                        @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.75); } }
                         .headline {
-                          font-size: clamp(26px, 3.6vw, 42px); font-weight: 800; line-height: 1.08;
-                          letter-spacing: -0.03em; color: #F8FAFC;
-                          text-shadow: 0 8px 34px rgba(0,0,0,0.85);
-                          transition: opacity 0.45s ease, transform 0.45s ease;
+                          font-size: clamp(32px, 5vw, 56px); font-weight: 700; line-height: 1.07;
+                          letter-spacing: -0.032em; color: #FFFFFF;
+                          text-shadow: 0 10px 40px rgba(0,0,0,0.85);
                         }
-                        .headline span {
-                          background: linear-gradient(90deg, #4ADE80, #A3E635, #38BDF8);
-                          -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+                        .headline .accent {
+                          color: #4ADE80;
+                          text-shadow: 0 0 28px rgba(74,222,128,0.45);
                         }
                         .sub {
-                          margin-top: 10px; font-size: 13.5px; color: #CBD5E1; font-weight: 500;
-                          text-shadow: 0 2px 12px rgba(0,0,0,0.9);
+                          margin-top: 16px; max-width: 500px;
+                          font-size: 14px; line-height: 1.55; font-weight: 400;
+                          color: rgba(209,250,229,0.72);
+                          text-shadow: 0 2px 16px rgba(0,0,0,0.92);
                         }
-                        .chips {
-                          position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px;
-                          justify-content: center; margin-top: 18px;
+                        .cta {
+                          margin-top: 28px;
+                          display: inline-flex; align-items: center; gap: 14px;
+                          padding: 13px 26px; border-radius: 6px;
+                          background: linear-gradient(135deg, #4ADE80 0%, #22C55E 100%);
+                          color: #022C16; font-size: 13.5px; font-weight: 800;
+                          letter-spacing: 0.01em; border: none; cursor: pointer;
+                          box-shadow: 0 0 34px rgba(74,222,128,0.42), 0 10px 26px rgba(0,0,0,0.48);
+                          transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
                         }
-                        .chip {
-                          font-size: 10.5px; font-weight: 700; color: #E2E8F0;
-                          padding: 4px 11px; border-radius: 999px;
-                          background: rgba(15,23,42,0.72); border: 1px solid rgba(255,255,255,0.12);
-                          backdrop-filter: blur(8px);
+                        .cta:hover {
+                          transform: translateY(-2px) scale(1.02);
+                          filter: brightness(1.08);
+                          box-shadow: 0 0 46px rgba(74,222,128,0.62), 0 14px 32px rgba(0,0,0,0.55);
+                        }
+                        .rail {
+                          position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+                          display: flex; flex-direction: column; gap: 9px; z-index: 5;
+                        }
+                        .rdot {
+                          width: 4px; height: 4px; border-radius: 50%;
+                          background: rgba(255,255,255,0.28);
+                        }
+                        .rdot.on {
+                          width: 6px; height: 6px; margin-left: -1px;
+                          background: #4ADE80; box-shadow: 0 0 10px #4ADE80;
                         }
                       </style>
                     </head>
                     <body>
-                      <div class="hero" id="hero">
+                      <div class="stage" id="stage">
                         <canvas id="c"></canvas>
-                        <div class="copy">
-                          <div class="eyebrow"><span class="dot"></span> ATLAS · ROJAS CORPORATION</div>
-                          <div class="headline" id="hl">Cada operación merece <span>datos reales.</span></div>
-                          <div class="sub">Análisis cuantitativo en Spot, Futuros y OTC conectado con tu extensión en vivo.</div>
+                        <div class="overlay">
+                          <div class="eyebrow">Inteligencia cuantitativa para Spot, Futuros y OTC</div>
+                          <div class="headline">Cada operación que abres<br/>merece <span class="accent">datos reales.</span></div>
+                          <div class="sub">ATLAS analiza la estructura real del mercado en vivo y te conecta con tu extensión OTC sin excusas ni ruido.</div>
+                          <button class="cta" onclick="try{window.parent.document.querySelector('[data-testid=stButton] button')?.click();}catch(e){}">
+                            <span>Explorar ATLAS</span>
+                            <span style="font-size:15px;">→</span>
+                          </button>
                         </div>
-                        <div class="chips">
-                          <span class="chip">Spot &amp; Futuros</span>
-                          <span class="chip">OTC en vivo</span>
-                          <span class="chip">16 Criterios</span>
-                          <span class="chip">Sincronización v12</span>
+                        <div class="rail">
+                          <span class="rdot on"></span>
+                          <span class="rdot"></span>
+                          <span class="rdot"></span>
+                          <span class="rdot"></span>
+                          <span class="rdot"></span>
                         </div>
                       </div>
                       <script>
@@ -2324,96 +2345,93 @@ if st.session_state["user"] is None:
                         }
                         resize();
                         window.addEventListener("resize", resize);
-                        document.getElementById("hero").addEventListener("mousemove", (e) => {
+                        document.getElementById("stage").addEventListener("mousemove", (e) => {
                           const r = cv.parentElement.getBoundingClientRect();
-                          mx = ((e.clientX - r.left) / r.width - 0.5) * 28;
-                          my = ((e.clientY - r.top) / r.height - 0.5) * 18;
+                          mx = ((e.clientX - r.left) / r.width - 0.5) * 0.45;
+                          my = ((e.clientY - r.top) / r.height - 0.5) * 0.35;
                         });
 
-                        // 260 Fibonacci 3D glowing sphere particles (floating vortex orb)
-                        const N = 260, pts = [];
-                        for (let i = 0; i < N; i++) {
-                          const phi = Math.acos(1 - 2 * (i + 0.5) / N);
-                          const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-                          pts.push({
-                            x: Math.sin(phi) * Math.cos(theta),
-                            y: Math.sin(phi) * Math.sin(theta),
-                            z: Math.cos(phi),
-                            hue: i % 3 === 0 ? "74,222,128" : (i % 3 === 1 ? "56,189,248" : "163,230,53")
-                          });
+                        // Dense undulating 3D organic particle-mesh sphere (~1,350 fine dots — MailStrike exact style!)
+                        const LAT = 30, LON = 46;
+                        const basePts = [];
+                        for (let i = 1; i < LAT; i++) {
+                          const phi = (i / LAT) * Math.PI;
+                          const sinP = Math.sin(phi), cosP = Math.cos(phi);
+                          for (let j = 0; j < LON; j++) {
+                            const theta = (j / LON) * Math.PI * 2;
+                            basePts.push({
+                              nx: sinP * Math.cos(theta),
+                              ny: cosP,
+                              nz: sinP * Math.sin(theta),
+                              phi, theta
+                            });
+                          }
                         }
 
                         let t = 0;
                         function frame() {
-                          t += 0.011;
+                          t += 0.014;
                           ctx.clearRect(0, 0, W, H);
-                          const cx = W / 2 + mx * 0.6;
-                          const cy = H / 2 + Math.sin(t * 1.4) * 7 + my * 0.5;
-                          const R = Math.min(W, H) * 0.34;
+                          const cx = W * 0.5;
+                          const cy = H * 0.56 + Math.sin(t * 0.9) * 5;
+                          const baseR = Math.min(W, H) * 0.40;
 
-                          // Soft emerald ambient glow behind floating orb
-                          const g = ctx.createRadialGradient(cx, cy, R * 0.15, cx, cy, R * 1.65);
-                          g.addColorStop(0, "rgba(74,222,128,0.28)");
-                          g.addColorStop(0.5, "rgba(56,189,248,0.10)");
-                          g.addColorStop(1, "rgba(5,7,11,0)");
-                          ctx.fillStyle = g;
-                          ctx.beginPath(); ctx.arc(cx, cy, R * 1.65, 0, Math.PI * 2); ctx.fill();
+                          // Deep emerald core backlight
+                          const glow = ctx.createRadialGradient(cx, cy, baseR * 0.08, cx, cy, baseR * 1.48);
+                          glow.addColorStop(0, "rgba(45,212,191,0.20)");
+                          glow.addColorStop(0.38, "rgba(16,185,129,0.13)");
+                          glow.addColorStop(0.72, "rgba(6,78,59,0.06)");
+                          glow.addColorStop(1, "rgba(1,5,4,0)");
+                          ctx.fillStyle = glow;
+                          ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.48, 0, Math.PI * 2); ctx.fill();
 
-                          // Orbital ring + moving luminous nodes
-                          ctx.strokeStyle = "rgba(134,239,172,0.20)";
-                          ctx.lineWidth = 1.2;
-                          ctx.beginPath(); ctx.ellipse(cx, cy, R * 1.38, R * 0.42, -0.18, 0, Math.PI * 2); ctx.stroke();
+                          const rotY = t * 0.28 + mx;
+                          const rotX = 0.22 + Math.sin(t * 0.35) * 0.10 + my;
+                          const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+                          const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
 
-                          for (let k = 0; k < 3; k++) {
-                            const a = t * (k % 2 === 0 ? 1.2 : -0.9) + k * 2.09;
-                            const ox = cx + Math.cos(a) * R * 1.38 * Math.cos(-0.18) - Math.sin(a) * R * 0.42 * Math.sin(-0.18);
-                            const oy = cy + Math.cos(a) * R * 1.38 * Math.sin(-0.18) + Math.sin(a) * R * 0.42 * Math.cos(-0.18);
-                            ctx.fillStyle = k === 0 ? "#4ADE80" : (k === 1 ? "#A3E635" : "#38BDF8");
-                            ctx.beginPath(); ctx.arc(ox, oy, 3.2, 0, Math.PI * 2); ctx.fill();
-                          }
+                          for (let k = 0; k < basePts.length; k++) {
+                            const p = basePts[k];
+                            // Organic multi-wave ripple displacement (creates MailStrike fluid ridges)
+                            const wave =
+                              Math.sin(p.theta * 3.0 + t * 1.4 + p.phi * 2.0) * 0.11 +
+                              Math.sin(p.phi * 4.5 - t * 1.1) * 0.085 +
+                              Math.cos(p.theta * 5.0 - p.phi * 3.0 + t * 0.9) * 0.045;
+                            const r = baseR * (1.0 + wave);
 
-                          // 3D rotating particle sphere
-                          const cosY = Math.cos(t), sinY = Math.sin(t);
-                          const cosX = Math.cos(t * 0.35), sinX = Math.sin(t * 0.35);
-                          for (const p of pts) {
-                            const x1 = p.x * cosY - p.z * sinY;
-                            const z1 = p.x * sinY + p.z * cosY;
-                            const y2 = p.y * cosX - z1 * sinX;
-                            const z2 = p.y * sinX + z1 * cosX;
-                            const depth = (z2 + 1.3) / 2.3;
-                            const sx = cx + x1 * R;
-                            const sy = cy + y2 * R;
-                            ctx.fillStyle = `rgba(${p.hue}, ${0.16 + depth * 0.78})`;
+                            const x0 = p.nx * r, y0 = p.ny * r, z0 = p.nz * r;
+                            const x1 = x0 * cosY - z0 * sinY;
+                            const z1 = x0 * sinY + z0 * cosY;
+                            const y2 = y0 * cosX - z1 * sinX;
+                            const z2 = y0 * sinX + z1 * cosX;
+
+                            // Perspective projection
+                            const persp = 760 / (760 - z2);
+                            const sx = cx + x1 * persp;
+                            const sy = cy + y2 * persp;
+
+                            // Ridge brightness: crests glow bright mint/teal, valleys deep emerald
+                            const depth = Math.max(0, Math.min(1, (z2 / (baseR * 1.2) + 1) * 0.5));
+                            const ridge = Math.max(0, Math.min(1, (wave + 0.18) / 0.38));
+                            const alpha = 0.08 + Math.pow(depth, 1.35) * 0.42 + ridge * depth * 0.48;
+
+                            const rr = Math.round(10 + ridge * 70);
+                            const gg = Math.round(135 + ridge * 115);
+                            const bb = Math.round(115 + ridge * 95);
+                            ctx.fillStyle = `rgba(${rr},${gg},${bb},${alpha.toFixed(3)})`;
+                            const sz = (0.75 + depth * 1.15 + ridge * 0.65) * persp;
                             ctx.beginPath();
-                            ctx.arc(sx, sy, 1.1 + depth * 2.1, 0, Math.PI * 2);
+                            ctx.arc(sx, sy, sz, 0, Math.PI * 2);
                             ctx.fill();
                           }
                           requestAnimationFrame(frame);
                         }
                         frame();
-
-                        // Smooth rotating editorial headlines (MailStrike-style)
-                        const lines = [
-                          'Cada operación merece <span>datos reales.</span>',
-                          'Lee velas en vivo <span>directo del broker.</span>',
-                          'Precisión en Futuros, <span>Spot y OTC.</span>',
-                          'Disciplina primero. <span>Ecosistema ATLAS.</span>'
-                        ];
-                        let idx = 0;
-                        const hl = document.getElementById("hl");
-                        setInterval(() => {
-                          hl.style.opacity = "0"; hl.style.transform = "translateY(8px)";
-                          setTimeout(() => {
-                            idx = (idx + 1) % lines.length;
-                            hl.innerHTML = lines[idx];
-                            hl.style.opacity = "1"; hl.style.transform = "translateY(0)";
-                          }, 420);
-                        }, 3600);
                       </script>
                     </body>
                     </html>
                     """,
-                    height=340,
+                    height=512,
                     scrolling=False,
                 )
                 st.markdown('<div class="ag-stage" style="padding-top:0.95rem;"><div class="ag-comet"></div>', unsafe_allow_html=True)
@@ -3770,7 +3788,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v108 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v109 / Ext v12
   </div>
 </div>
 """,
