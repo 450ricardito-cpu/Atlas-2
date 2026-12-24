@@ -131,6 +131,33 @@ def _compute_adx(df: pd.DataFrame, length: int = 14) -> float:
         return 20.0
 
 
+
+
+def _compute_choppiness(df: pd.DataFrame, length: int = 14) -> float:
+    """Choppiness Index (0-100). >= 61.8 indica rango sucio/lateral; <= 38.2 indica tendencia limpia."""
+    try:
+        high = df["High"].astype(float)
+        low = df["Low"].astype(float)
+        close = df["Close"].astype(float)
+        tr = pd.concat(
+            [
+                (high - low).abs(),
+                (high - close.shift(1)).abs(),
+                (low - close.shift(1)).abs(),
+            ],
+            axis=1,
+        ).max(axis=1)
+        tr_sum = tr.rolling(length).sum()
+        hi_n = high.rolling(length).max()
+        lo_n = low.rolling(length).min()
+        rng = (hi_n - lo_n).replace(0, np.nan)
+        chop = 100.0 * np.log10((tr_sum / rng).clip(lower=1e-9)) / np.log10(float(length))
+        chop = chop.dropna()
+        return float(np.clip(chop.iloc[-1], 0.0, 100.0)) if not chop.empty else 50.0
+    except Exception:
+        return 50.0
+
+
 def institutional_trade_brain(
     df: pd.DataFrame,
     ticker: str,
@@ -171,6 +198,7 @@ def institutional_trade_brain(
     vol_ratio = max(0.0, _sf(vol_ratio, 1.0))
 
     adx_val = _sf(_compute_adx(df, length=14), 20.0)
+    chop_val = _sf(_compute_choppiness(df, length=14), 50.0)
     ema200_series = close_s.ewm(span=max(1, min(200, len(df))), adjust=False).mean()
     ema200_now = _sf(ema200_series.iloc[-1], last_price)
 
@@ -452,6 +480,16 @@ def institutional_trade_brain(
         bull_score = max(0, bull_score - 10)
         bear_score = max(0, bear_score - 10)
 
+    # Filtro institucional Choppiness Index (14) — bloquea rangos sucios solapados
+    if chop_val >= 61.8 and not (bull_sweep or bear_sweep or ob_bull or ob_bear):
+        bull_score = max(0, bull_score - 16)
+        bear_score = max(0, bear_score - 16)
+    elif chop_val <= 40.0 and adx_val >= 20.0:
+        if bull_score >= bear_score:
+            bull_score = min(98, bull_score + 6)
+        else:
+            bear_score = min(98, bear_score + 6)
+
     # Veto de mecha de trampa (no comprar tras rechazo largo arriba ni vender tras rechazo largo abajo)
     if upper_wick_r >= 0.55 and not bos_bull:
         bull_score = max(0, bull_score - 12)
@@ -500,7 +538,7 @@ def institutional_trade_brain(
     # Caso 1: Entrada Directa Alcista Confirmada (A+ ELITE o A FUERTE)
     if rsi_now < 72 and bull_score >= 58 and bull_score >= bear_score + 12 and adx_val >= 17.0:
         decision = "COMPRAR"
-        quality_tier = "A+ ELITE" if (bull_score >= 76 and score_diff >= 22 and htf_bias >= 0) else "A FUERTE"
+        quality_tier = "A+ ELITE" if (bull_score >= 78 and score_diff >= 24 and htf_bias >= 0 and chop_val < 54.0) else "A FUERTE"
         entry_p = last_price
         sl_p = entry_p - sl_dist
         tp1_p = entry_p + tp1_dist
@@ -521,7 +559,7 @@ def institutional_trade_brain(
     # Caso 2: Entrada Directa Bajista Confirmada (A+ ELITE o A FUERTE)
     elif rsi_now > 28 and bear_score >= 58 and bear_score >= bull_score + 12 and adx_val >= 17.0:
         decision = "VENDER"
-        quality_tier = "A+ ELITE" if (bear_score >= 76 and score_diff >= 22 and htf_bias <= 0) else "A FUERTE"
+        quality_tier = "A+ ELITE" if (bear_score >= 78 and score_diff >= 24 and htf_bias <= 0 and chop_val < 54.0) else "A FUERTE"
         entry_p = last_price
         sl_p = entry_p + sl_dist
         tp1_p = entry_p - tp1_dist
@@ -641,6 +679,7 @@ def institutional_trade_brain(
         "sig_voice": sig_voice,
         "buy_pct": max(5, min(95, int(buy_pct))),
         "adx": adx_val,
+        "choppiness": chop_val,
         "ema200": ema200_now,
         "htf_bias": htf_bias,
         "macd_accel": macd_accel,

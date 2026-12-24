@@ -3520,18 +3520,22 @@ if _pending_welcome and active_tab == "Nube":
 
 st.markdown(
     f"""
-<div class="bento-header-row">
-<div style="display:flex;align-items:center;gap:14px;">
-{a_logo_64}
-<div>
-<div class="bento-hello-title">¡Hola, {first_name}!</div>
-<div class="bento-hello-sub">ATLAS • Rojas Corporation ({active_tab})</div>
-</div>
-</div>
-<div class="bento-user-pill">
-{top_av}
-<span style="font-weight:600;font-size:0.86rem;color:{T['text_primary']};">{user['name']}</span>
-</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:18px 22px;margin-bottom:12px;border-radius:18px;background:linear-gradient(115deg,#0B1426 0%,#0F1D36 52%,#102A43 100%);border:1px solid rgba(148,163,184,0.18);box-shadow:0 14px 34px rgba(0,0,0,0.28);">
+  <div style="display:flex;align-items:center;gap:14px;">
+    {a_logo_64}
+    <div>
+      <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;color:#7DD3FC;text-transform:uppercase;">Mesa de Análisis · {active_tab}</div>
+      <div style="font-size:1.55rem;font-weight:800;color:#F8FAFC;line-height:1.15;letter-spacing:-0.02em;">Bienvenido, {first_name}</div>
+      <div style="font-size:0.82rem;color:#94A3B8;margin-top:2px;">Rojas Corporation · Operativa disciplinada basada en datos reales</div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:340px;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:0.72rem;font-weight:700;background:rgba(16,185,129,0.14);color:#34D399;border:1px solid rgba(16,185,129,0.38);">● Web + Extensión en vivo · v12</span>
+      <div class="bento-user-pill" style="margin:0;">{top_av}<span style="font-weight:600;font-size:0.82rem;color:#F8FAFC;">{user['name']}</span></div>
+    </div>
+    <div style="font-size:0.76rem;font-style:italic;color:#CBD5E1;text-align:right;line-height:1.3;">"El éxito en el trading no se trata de predecir, sino de estar preparado."</div>
+  </div>
 </div>
 """,
     unsafe_allow_html=True,
@@ -3576,7 +3580,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · Motor ATLAS v89 Ultra Sniper
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v106 / Ext v12
   </div>
 </div>
 """,
@@ -4190,7 +4194,7 @@ elif active_tab == "OTC":
                 <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
                     <div style="width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#86EFAC,#22C55E 65%,#14532D 100%);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:#052E16;box-shadow:0 0 18px rgba(74,222,128,0.5);">A</div>
                     <div>
-                        <div style="font-size:1.25rem;font-weight:900;color:#F8FAFC;line-height:1.15;">ATLAS OTC Sniper HUD v10 (Apex AI Pro) (Extensión Brave / Chrome)</div>
+                        <div style="font-size:1.25rem;font-weight:900;color:#F8FAFC;line-height:1.15;">ATLAS OTC v12 (Ecosistema Conectado) (Extensión Brave / Chrome)</div>
                         <div style="font-size:0.82rem;color:#4ADE80;font-weight:700;">Cero SSID · Cero cookies vencidas · Lee las velas exactas de Quotex, IQ Option y Pocket Option</div>
                     </div>
                 </div>
@@ -4204,8 +4208,8 @@ elif active_tab == "OTC":
                 </div>
                 <div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-radius:12px;padding:12px 14px;font-size:0.82rem;color:#E2E8F0;line-height:1.6;">
                     <b>Cómo instalarla o actualizarla en Brave (una sola vez):</b><br/>
-                    1. Descarga <code>atlas_otc_extension_v10.zip</code> y descomprímelo en <code>~/atlas_extension</code>:<br/>
-                    <code style="display:block;background:#020617;padding:7px 10px;border-radius:8px;margin:5px 0;color:#4ADE80;">unzip -o "$(ls -t ~/Descargas/atlas_otc_extension_v10*.zip | head -n1)" -d ~/atlas_extension</code>
+                    1. Descarga <code>atlas_otc_extension_v12.zip</code> y descomprímelo en <code>~/atlas_extension</code>:<br/>
+                    <code style="display:block;background:#020617;padding:7px 10px;border-radius:8px;margin:5px 0;color:#4ADE80;">unzip -o "$(ls -t ~/Descargas/atlas_otc_extension_v12*.zip | head -n1)" -d ~/atlas_extension</code>
                     2. Abre <code>brave://extensions</code> → activa <b>Modo de desarrollador</b> → pulsa <b>Cargar descomprimida</b> (o <b>↻ Recargar</b> si ya la tenías) y elige <code>~/atlas_extension</code>.<br/>
                     3. Recarga tu pestaña de <b>Quotex / IQ Option / Pocket Option</b> con <b>F5</b>. ¡Listo para operar sin vencimientos!
                 </div>
