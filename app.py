@@ -932,7 +932,7 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
 
 
 ELEVENLABS_VOICE_FEMALE = "ByzPpv6d6pT90CCpgb7k"
-ELEVENLABS_VOICE_MALE = "uCQe5kObQIjtylU0HL3m"
+ELEVENLABS_VOICE_MALE = "rXI8ZNc3ZIKyGcQPbQMl"
 ELEVENLABS_VOICE_ID = ELEVENLABS_VOICE_FEMALE
 
 
@@ -1300,11 +1300,15 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
     components.html(html_orb, height=312)
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+_EL_TTS_MEM_CACHE: dict[tuple[str, str], bytes] = {}
+
 def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id: str) -> tuple[bytes, str]:
     """Sintetiza audio TTS y lo cachea 1 hora incluyendo el voice_id real en la clave."""
     el_err = ""
     if el_key and el_voice_id:
+        _ck = (el_voice_id, speech_text)
+        if _ck in _EL_TTS_MEM_CACHE:
+            return _EL_TTS_MEM_CACHE[_ck], f"elevenlabs:{el_voice_id}"
         try:
             url = f"https://api.elevenlabs.io/v1/text-to-speech/{el_voice_id}"
             headers = {
@@ -1324,6 +1328,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
             }
             resp = requests.post(url, json=payload, headers=headers, timeout=12)
             if resp.status_code == 200 and resp.content:
+                _EL_TTS_MEM_CACHE[_ck] = resp.content
                 return resp.content, f"elevenlabs:{el_voice_id}"
             else:
                 el_err = f"HTTP {resp.status_code}"
@@ -2517,6 +2522,12 @@ if st.session_state["user"] is None:
                     st.session_state["_clear_hero_q"] = True
                     st.rerun()
 
+                _tts_st = st.session_state.get("_last_tts_source", "")
+                if _tts_st and not _tts_st.startswith("elevenlabs:"):
+                    st.markdown(
+                        f'<div style="margin-top:6px;text-align:center;font-size:11.5px;color:#FBBF24;opacity:0.9;">⚠️ Voz respaldo activa ({_tts_st})</div>',
+                        unsafe_allow_html=True,
+                    )
                 # Mostrar respuesta centrada solo cuando el usuario ya hizo una pregunta
                 hist_pub = st.session_state.get("public_chat_history", [])
                 if len(hist_pub) > 0:
@@ -3765,7 +3776,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v115 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v116 / Ext v12
   </div>
 </div>
 """,
