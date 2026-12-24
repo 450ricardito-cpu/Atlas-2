@@ -2194,247 +2194,212 @@ if st.session_state["user"] is None:
                 st.session_state["_atlas_greeted"] = True
                 greet_audio_txt = "Bienvenido, soy ATLAS, ¿en qué te puedo ayudar?"
 
-            # 2. Izquierda/Centro: ÚNICA esfera real con animación de voz (arriba de la barra) + Barra Antigravity
-            #    Derecha: SOLO el texto que dice ATLAS ("ATLAS DICE")
+            # 2. Hero principal FULL-WIDTH estilo MailStrike: orbe 3D esmeralda gigante (sin el orbe viejo)
+            if greet_audio_txt and st.session_state.get("voice_auto", True):
+                speak_atlas(greet_audio_txt, autoplay=True, force=True, show_orb=False)
+
+            components.html(
+                """
+                <!doctype html>
+                <html>
+                <head>
+                  <meta charset="utf-8" />
+                  <style>
+                    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+                    html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
+                    .stage {
+                      position: relative; width: 100%; height: 660px; border-radius: 24px;
+                      background:
+                        radial-gradient(ellipse 64% 64% at 50% 56%, rgba(16,185,129,0.22) 0%, rgba(4,47,36,0.28) 36%, rgba(2,10,8,0.96) 72%, #010403 100%),
+                        radial-gradient(circle at 14% 18%, rgba(16,185,129,0.12) 0%, transparent 40%),
+                        radial-gradient(circle at 86% 82%, rgba(20,184,166,0.10) 0%, transparent 42%);
+                      border: 1px solid rgba(74,222,128,0.16);
+                      overflow: hidden;
+                      display: flex; flex-direction: column; align-items: center; justify-content: center;
+                      box-shadow: 0 36px 110px rgba(0,0,0,0.88), inset 0 1px 0 rgba(167,243,208,0.14);
+                    }
+                    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+                    .overlay {
+                      position: relative; z-index: 4; text-align: center;
+                      max-width: 820px; padding: 0 32px;
+                      margin-top: -18px;
+                      display: flex; flex-direction: column; align-items: center;
+                    }
+                    .eyebrow {
+                      font-size: 11px; font-weight: 700; letter-spacing: 0.24em;
+                      color: #6EE7B7; text-transform: uppercase; margin-bottom: 20px;
+                      opacity: 0.92;
+                      text-shadow: 0 0 16px rgba(16,185,129,0.65);
+                    }
+                    .headline {
+                      font-size: clamp(38px, 5.4vw, 66px); font-weight: 700; line-height: 1.05;
+                      letter-spacing: -0.035em; color: #FFFFFF;
+                      text-shadow: 0 12px 46px rgba(0,0,0,0.88);
+                    }
+                    .headline .accent {
+                      color: #4ADE80;
+                      text-shadow: 0 0 34px rgba(74,222,128,0.52);
+                    }
+                    .sub {
+                      margin-top: 18px; max-width: 540px;
+                      font-size: 15.5px; line-height: 1.56; font-weight: 400;
+                      color: rgba(209,250,229,0.78);
+                      text-shadow: 0 2px 18px rgba(0,0,0,0.94);
+                    }
+                    .cta {
+                      margin-top: 34px;
+                      display: inline-flex; align-items: center; gap: 16px;
+                      padding: 15px 30px; border-radius: 6px;
+                      background: linear-gradient(135deg, #4ADE80 0%, #22C55E 100%);
+                      color: #022C16; font-size: 14.5px; font-weight: 800;
+                      letter-spacing: 0.01em; border: none; cursor: pointer;
+                      box-shadow: 0 0 42px rgba(74,222,128,0.48), 0 12px 30px rgba(0,0,0,0.52);
+                      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+                    }
+                    .cta:hover {
+                      transform: translateY(-2px) scale(1.025);
+                      filter: brightness(1.08);
+                      box-shadow: 0 0 56px rgba(74,222,128,0.68), 0 16px 36px rgba(0,0,0,0.58);
+                    }
+                    .rail {
+                      position: absolute; right: 24px; top: 50%; transform: translateY(-50%);
+                      display: flex; flex-direction: column; gap: 11px; z-index: 5;
+                    }
+                    .rdot {
+                      width: 4.5px; height: 4.5px; border-radius: 50%;
+                      background: rgba(255,255,255,0.28);
+                    }
+                    .rdot.on {
+                      width: 7px; height: 7px; margin-left: -1.25px;
+                      background: #4ADE80; box-shadow: 0 0 12px #4ADE80;
+                    }
+                  </style>
+                </head>
+                <body>
+                  <div class="stage" id="stage">
+                    <canvas id="c"></canvas>
+                    <div class="overlay">
+                      <div class="eyebrow">Inteligencia cuantitativa para Spot, Futuros y OTC</div>
+                      <div class="headline">Cada operación que abres<br/>merece <span class="accent">datos reales.</span></div>
+                      <div class="sub">ATLAS analiza la estructura real del mercado en vivo y se conecta con tu extensión OTC sin excusas ni ruido.</div>
+                      <button class="cta" onclick="try{const b=window.parent.document.querySelector('[data-testid=stButton] button');if(b){b.click();}else{window.parent.document.querySelector('input')?.focus();}}catch(e){}">
+                        <span>Explorar ATLAS</span>
+                        <span style="font-size:16px;">→</span>
+                      </button>
+                    </div>
+                    <div class="rail">
+                      <span class="rdot on"></span>
+                      <span class="rdot"></span>
+                      <span class="rdot"></span>
+                      <span class="rdot"></span>
+                      <span class="rdot"></span>
+                      <span class="rdot"></span>
+                    </div>
+                  </div>
+                  <script>
+                    const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+                    let W = 0, H = 0, mx = 0, my = 0;
+                    function resize() {
+                      const r = cv.parentElement.getBoundingClientRect();
+                      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                      W = r.width; H = r.height;
+                      cv.width = W * dpr; cv.height = H * dpr;
+                      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    }
+                    resize();
+                    window.addEventListener("resize", resize);
+                    document.getElementById("stage").addEventListener("mousemove", (e) => {
+                      const r = cv.parentElement.getBoundingClientRect();
+                      mx = ((e.clientX - r.left) / r.width - 0.5) * 0.42;
+                      my = ((e.clientY - r.top) / r.height - 0.5) * 0.30;
+                    });
+
+                    // Massive dense undulating 3D emerald/teal particle-mesh sphere (~2,030 dots — MailStrike exact style)
+                    const LAT = 36, LON = 58;
+                    const basePts = [];
+                    for (let i = 1; i < LAT; i++) {
+                      const phi = (i / LAT) * Math.PI;
+                      const sinP = Math.sin(phi), cosP = Math.cos(phi);
+                      for (let j = 0; j < LON; j++) {
+                        const theta = (j / LON) * Math.PI * 2;
+                        basePts.push({
+                          nx: sinP * Math.cos(theta),
+                          ny: cosP,
+                          nz: sinP * Math.sin(theta),
+                          phi, theta
+                        });
+                      }
+                    }
+
+                    let t = 0;
+                    function frame() {
+                      t += 0.013;
+                      ctx.clearRect(0, 0, W, H);
+                      const cx = W * 0.5;
+                      const cy = H * 0.56 + Math.sin(t * 0.85) * 6;
+                      const baseR = Math.min(W, H) * 0.455;
+
+                      // Luminous deep emerald/teal core backlight
+                      const glow = ctx.createRadialGradient(cx, cy, baseR * 0.06, cx, cy, baseR * 1.42);
+                      glow.addColorStop(0, "rgba(45,212,191,0.24)");
+                      glow.addColorStop(0.36, "rgba(16,185,129,0.16)");
+                      glow.addColorStop(0.68, "rgba(6,78,59,0.08)");
+                      glow.addColorStop(1, "rgba(1,4,3,0)");
+                      ctx.fillStyle = glow;
+                      ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.42, 0, Math.PI * 2); ctx.fill();
+
+                      const rotY = t * 0.24 + mx;
+                      const rotX = 0.24 + Math.sin(t * 0.32) * 0.11 + my;
+                      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+                      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+                      for (let k = 0; k < basePts.length; k++) {
+                        const p = basePts[k];
+                        const wave =
+                          Math.sin(p.theta * 3.0 + t * 1.35 + p.phi * 2.1) * 0.115 +
+                          Math.sin(p.phi * 4.6 - t * 1.05) * 0.09 +
+                          Math.cos(p.theta * 5.0 - p.phi * 3.0 + t * 0.88) * 0.048;
+                        const r = baseR * (1.0 + wave);
+
+                        const x0 = p.nx * r, y0 = p.ny * r, z0 = p.nz * r;
+                        const x1 = x0 * cosY - z0 * sinY;
+                        const z1 = x0 * sinY + z0 * cosY;
+                        const y2 = y0 * cosX - z1 * sinX;
+                        const z2 = y0 * sinX + z1 * cosX;
+
+                        const persp = 880 / (880 - z2);
+                        const sx = cx + x1 * persp;
+                        const sy = cy + y2 * persp;
+
+                        const depth = Math.max(0, Math.min(1, (z2 / (baseR * 1.25) + 1) * 0.5));
+                        const ridge = Math.max(0, Math.min(1, (wave + 0.19) / 0.40));
+                        const alpha = 0.07 + Math.pow(depth, 1.3) * 0.42 + ridge * depth * 0.50;
+
+                        const rr = Math.round(8 + ridge * 78);
+                        const gg = Math.round(138 + ridge * 116);
+                        const bb = Math.round(118 + ridge * 98);
+                        ctx.fillStyle = `rgba(${rr},${gg},${bb},${alpha.toFixed(3)})`;
+                        const sz = (0.8 + depth * 1.2 + ridge * 0.72) * persp;
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+                        ctx.fill();
+                      }
+                      requestAnimationFrame(frame);
+                    }
+                    frame();
+                  </script>
+                </body>
+                </html>
+                """,
+                height=672,
+                scrolling=False,
+            )
+
+            # 3. Barra de chat y respuesta "ATLAS DICE" debajo del hero gigante
             hero_l, hero_r = st.columns([1.22, 0.98], gap="large", vertical_alignment="top")
 
             with hero_l:
-                if greet_audio_txt and st.session_state.get("voice_auto", True):
-                    speak_atlas(greet_audio_txt, autoplay=True, force=True, show_orb=True)
-                else:
-                    # Esfera única en reposo idéntica (con mismo estilo Obsidian y clic para hablar/escuchar)
-                    replay_txt = st.session_state.get("_hero_last_spoken_txt") or "Bienvenido, soy ATLAS, ¿en qué te puedo ayudar?"
-                    components.html(
-                        f"""
-                        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(circle at 50% 44%, rgba(30,41,59,0.42) 0%, #050608 65%, #020305 100%);border:1px solid rgba(255,255,255,0.09);border-radius:22px;padding:10px 16px 12px 16px;box-shadow:0 18px 48px rgba(0,0,0,0.72);font-family:Inter,-apple-system,sans-serif;">
-                          <canvas id="hero_idle_orb" width="460" height="460" style="width:210px;height:210px;display:block;"></canvas>
-                          <div style="font-size:13px;color:#94A3B8;text-align:center;">ATLAS en espera · escribe abajo para conversar</div>
-                        </div>
-                        <script>
-                        (function(){{
-                          const cv=document.getElementById("hero_idle_orb"), ctx=cv.getContext("2d");
-                          const N=190, pts=[], ga=Math.PI*(3-Math.sqrt(5));
-                          for(let i=0;i<N;i++){{const y=1-(i/(N-1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=ga*i;pts.push({{x:Math.cos(th)*r,y:y,z:Math.sin(th)*r}});}}
-                          const stars=Array.from({{length:55}},()=>({{x:Math.random()*460,y:Math.random()*460,r:0.6+Math.random()*1.1,o:0.12+Math.random()*0.35,tw:Math.random()*6.28}}));
-                          let ph=0;
-                          function loop(){{
-                            requestAnimationFrame(loop);
-                            const w=cv.width,h=cv.height,cx=w/2,cy=h/2;
-                            ctx.clearRect(0,0,w,h); ph+=0.012;
-                            for(const s of stars){{const tw=0.65+0.35*Math.sin(ph*1.4+s.tw);ctx.fillStyle=`rgba(226,232,240,${{(s.o*tw).toFixed(2)}})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();}}
-                            const g=ctx.createRadialGradient(cx,cy,12,cx,cy,180);g.addColorStop(0,"rgba(255,255,255,0.08)");g.addColorStop(1,"rgba(5,6,8,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,185,0,Math.PI*2);ctx.fill();
-                            ctx.strokeStyle="rgba(255,255,255,0.10)";ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,186,0,Math.PI*2);ctx.stroke();
-                            ctx.save();ctx.setLineDash([2,8]);ctx.strokeStyle="rgba(255,255,255,0.18)";ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(cx,cy,154,0,Math.PI*2);ctx.stroke();ctx.restore();
-                            const sats=[{{r:186,sp:0.38,off:0.4,sz:4.2}},{{r:186,sp:0.38,off:3.55,sz:3.2}},{{r:154,sp:-0.52,off:1.7,sz:4.8}},{{r:154,sp:-0.52,off:4.9,sz:2.8}}];
-                            for(const sat of sats){{const a=ph*sat.sp+sat.off,sx=cx+Math.cos(a)*sat.r,sy=cy+Math.sin(a)*sat.r;ctx.fillStyle="#FFFFFF";ctx.beginPath();ctx.arc(sx,sy,sat.sz,0,Math.PI*2);ctx.fill();}}
-                            const bars=84,eqR=102;
-                            for(let i=0;i<bars;i++){{const ang=(i/bars)*Math.PI*2-Math.PI/2,bv=0.14+0.18*Math.abs(Math.sin(ph*2+i*0.35)),spk=4+bv*14;ctx.strokeStyle="rgba(255,255,255,0.35)";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(cx+Math.cos(ang)*eqR,cy+Math.sin(ang)*eqR);ctx.lineTo(cx+Math.cos(ang)*(eqR+spk),cy+Math.sin(ang)*(eqR+spk));ctx.stroke();}}
-                            const sr=70,ry=ph*0.7,rx=Math.sin(ph*0.4)*0.3,cy2=Math.cos(ry),sy2=Math.sin(ry),cx2=Math.cos(rx),sx2=Math.sin(rx);
-                            for(const p of pts){{const x1=p.x*cy2-p.z*sy2,z1=p.x*sy2+p.z*cy2,y2=p.y*cx2-z1*sx2,z2=p.y*sx2+z1*cx2,d=(z2+1.2)/2.2;ctx.fillStyle=`rgba(248,250,252,${{(0.16+d*0.8).toFixed(2)}})`;ctx.beginPath();ctx.arc(cx+x1*sr,cy+y2*sr,1+d*1.4,0,Math.PI*2);ctx.fill();}}
-                          }}
-                          loop();
-                        }})();
-                        </script>
-                        """,
-                        height=268,
-                    )
-
-                components.html(
-                    """
-                    <!doctype html>
-                    <html>
-                    <head>
-                      <meta charset="utf-8" />
-                      <style>
-                        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-                        html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
-                        .stage {
-                          position: relative; width: 100%; height: 500px; border-radius: 22px;
-                          background:
-                            radial-gradient(ellipse 68% 62% at 50% 56%, rgba(16,185,129,0.16) 0%, rgba(4,47,36,0.22) 38%, rgba(2,10,8,0.96) 72%, #010504 100%);
-                          border: 1px solid rgba(74,222,128,0.14);
-                          overflow: hidden;
-                          display: flex; flex-direction: column; align-items: center; justify-content: center;
-                          box-shadow: 0 30px 90px rgba(0,0,0,0.85), inset 0 1px 0 rgba(167,243,208,0.12);
-                        }
-                        canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-                        .overlay {
-                          position: relative; z-index: 4; text-align: center;
-                          max-width: 760px; padding: 0 28px;
-                          display: flex; flex-direction: column; align-items: center;
-                        }
-                        .eyebrow {
-                          font-size: 10.5px; font-weight: 700; letter-spacing: 0.22em;
-                          color: #6EE7B7; text-transform: uppercase; margin-bottom: 18px;
-                          opacity: 0.90;
-                          text-shadow: 0 0 14px rgba(16,185,129,0.55);
-                        }
-                        .headline {
-                          font-size: clamp(32px, 5vw, 56px); font-weight: 700; line-height: 1.07;
-                          letter-spacing: -0.032em; color: #FFFFFF;
-                          text-shadow: 0 10px 40px rgba(0,0,0,0.85);
-                        }
-                        .headline .accent {
-                          color: #4ADE80;
-                          text-shadow: 0 0 28px rgba(74,222,128,0.45);
-                        }
-                        .sub {
-                          margin-top: 16px; max-width: 500px;
-                          font-size: 14px; line-height: 1.55; font-weight: 400;
-                          color: rgba(209,250,229,0.72);
-                          text-shadow: 0 2px 16px rgba(0,0,0,0.92);
-                        }
-                        .cta {
-                          margin-top: 28px;
-                          display: inline-flex; align-items: center; gap: 14px;
-                          padding: 13px 26px; border-radius: 6px;
-                          background: linear-gradient(135deg, #4ADE80 0%, #22C55E 100%);
-                          color: #022C16; font-size: 13.5px; font-weight: 800;
-                          letter-spacing: 0.01em; border: none; cursor: pointer;
-                          box-shadow: 0 0 34px rgba(74,222,128,0.42), 0 10px 26px rgba(0,0,0,0.48);
-                          transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
-                        }
-                        .cta:hover {
-                          transform: translateY(-2px) scale(1.02);
-                          filter: brightness(1.08);
-                          box-shadow: 0 0 46px rgba(74,222,128,0.62), 0 14px 32px rgba(0,0,0,0.55);
-                        }
-                        .rail {
-                          position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
-                          display: flex; flex-direction: column; gap: 9px; z-index: 5;
-                        }
-                        .rdot {
-                          width: 4px; height: 4px; border-radius: 50%;
-                          background: rgba(255,255,255,0.28);
-                        }
-                        .rdot.on {
-                          width: 6px; height: 6px; margin-left: -1px;
-                          background: #4ADE80; box-shadow: 0 0 10px #4ADE80;
-                        }
-                      </style>
-                    </head>
-                    <body>
-                      <div class="stage" id="stage">
-                        <canvas id="c"></canvas>
-                        <div class="overlay">
-                          <div class="eyebrow">Inteligencia cuantitativa para Spot, Futuros y OTC</div>
-                          <div class="headline">Cada operación que abres<br/>merece <span class="accent">datos reales.</span></div>
-                          <div class="sub">ATLAS analiza la estructura real del mercado en vivo y te conecta con tu extensión OTC sin excusas ni ruido.</div>
-                          <button class="cta" onclick="try{window.parent.document.querySelector('[data-testid=stButton] button')?.click();}catch(e){}">
-                            <span>Explorar ATLAS</span>
-                            <span style="font-size:15px;">→</span>
-                          </button>
-                        </div>
-                        <div class="rail">
-                          <span class="rdot on"></span>
-                          <span class="rdot"></span>
-                          <span class="rdot"></span>
-                          <span class="rdot"></span>
-                          <span class="rdot"></span>
-                        </div>
-                      </div>
-                      <script>
-                        const cv = document.getElementById("c"), ctx = cv.getContext("2d");
-                        let W = 0, H = 0, mx = 0, my = 0;
-                        function resize() {
-                          const r = cv.parentElement.getBoundingClientRect();
-                          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                          W = r.width; H = r.height;
-                          cv.width = W * dpr; cv.height = H * dpr;
-                          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                        }
-                        resize();
-                        window.addEventListener("resize", resize);
-                        document.getElementById("stage").addEventListener("mousemove", (e) => {
-                          const r = cv.parentElement.getBoundingClientRect();
-                          mx = ((e.clientX - r.left) / r.width - 0.5) * 0.45;
-                          my = ((e.clientY - r.top) / r.height - 0.5) * 0.35;
-                        });
-
-                        // Dense undulating 3D organic particle-mesh sphere (~1,350 fine dots — MailStrike exact style!)
-                        const LAT = 30, LON = 46;
-                        const basePts = [];
-                        for (let i = 1; i < LAT; i++) {
-                          const phi = (i / LAT) * Math.PI;
-                          const sinP = Math.sin(phi), cosP = Math.cos(phi);
-                          for (let j = 0; j < LON; j++) {
-                            const theta = (j / LON) * Math.PI * 2;
-                            basePts.push({
-                              nx: sinP * Math.cos(theta),
-                              ny: cosP,
-                              nz: sinP * Math.sin(theta),
-                              phi, theta
-                            });
-                          }
-                        }
-
-                        let t = 0;
-                        function frame() {
-                          t += 0.014;
-                          ctx.clearRect(0, 0, W, H);
-                          const cx = W * 0.5;
-                          const cy = H * 0.56 + Math.sin(t * 0.9) * 5;
-                          const baseR = Math.min(W, H) * 0.40;
-
-                          // Deep emerald core backlight
-                          const glow = ctx.createRadialGradient(cx, cy, baseR * 0.08, cx, cy, baseR * 1.48);
-                          glow.addColorStop(0, "rgba(45,212,191,0.20)");
-                          glow.addColorStop(0.38, "rgba(16,185,129,0.13)");
-                          glow.addColorStop(0.72, "rgba(6,78,59,0.06)");
-                          glow.addColorStop(1, "rgba(1,5,4,0)");
-                          ctx.fillStyle = glow;
-                          ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.48, 0, Math.PI * 2); ctx.fill();
-
-                          const rotY = t * 0.28 + mx;
-                          const rotX = 0.22 + Math.sin(t * 0.35) * 0.10 + my;
-                          const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-                          const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-
-                          for (let k = 0; k < basePts.length; k++) {
-                            const p = basePts[k];
-                            // Organic multi-wave ripple displacement (creates MailStrike fluid ridges)
-                            const wave =
-                              Math.sin(p.theta * 3.0 + t * 1.4 + p.phi * 2.0) * 0.11 +
-                              Math.sin(p.phi * 4.5 - t * 1.1) * 0.085 +
-                              Math.cos(p.theta * 5.0 - p.phi * 3.0 + t * 0.9) * 0.045;
-                            const r = baseR * (1.0 + wave);
-
-                            const x0 = p.nx * r, y0 = p.ny * r, z0 = p.nz * r;
-                            const x1 = x0 * cosY - z0 * sinY;
-                            const z1 = x0 * sinY + z0 * cosY;
-                            const y2 = y0 * cosX - z1 * sinX;
-                            const z2 = y0 * sinX + z1 * cosX;
-
-                            // Perspective projection
-                            const persp = 760 / (760 - z2);
-                            const sx = cx + x1 * persp;
-                            const sy = cy + y2 * persp;
-
-                            // Ridge brightness: crests glow bright mint/teal, valleys deep emerald
-                            const depth = Math.max(0, Math.min(1, (z2 / (baseR * 1.2) + 1) * 0.5));
-                            const ridge = Math.max(0, Math.min(1, (wave + 0.18) / 0.38));
-                            const alpha = 0.08 + Math.pow(depth, 1.35) * 0.42 + ridge * depth * 0.48;
-
-                            const rr = Math.round(10 + ridge * 70);
-                            const gg = Math.round(135 + ridge * 115);
-                            const bb = Math.round(115 + ridge * 95);
-                            ctx.fillStyle = `rgba(${rr},${gg},${bb},${alpha.toFixed(3)})`;
-                            const sz = (0.75 + depth * 1.15 + ridge * 0.65) * persp;
-                            ctx.beginPath();
-                            ctx.arc(sx, sy, sz, 0, Math.PI * 2);
-                            ctx.fill();
-                          }
-                          requestAnimationFrame(frame);
-                        }
-                        frame();
-                      </script>
-                    </body>
-                    </html>
-                    """,
-                    height=512,
-                    scrolling=False,
-                )
-                st.markdown('<div class="ag-stage" style="padding-top:0.95rem;"><div class="ag-comet"></div>', unsafe_allow_html=True)
+                st.markdown('<div class="ag-stage" style="padding-top:0.45rem;">', unsafe_allow_html=True)
 
                 with st.container(key="gemini_prompt_box"):
                     hero_q = st.text_input(
@@ -3788,7 +3753,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v109 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v110 / Ext v12
   </div>
 </div>
 """,
