@@ -273,6 +273,25 @@ def institutional_trade_brain(
     bull_sweep = last_lo < prev10_lo and last_price > prev10_lo and lower_wick_r >= 0.32
     bear_sweep = last_hi > prev10_hi and last_price < prev10_hi and upper_wick_r >= 0.32
 
+    # Rechazo OHLC (mecha real de rechazo en extremo de 10–20 velas + cierre dentro de zona)
+    prev20_lo = float(df["Low"].iloc[-21:-1].min()) if len(df) >= 22 else prev10_lo
+    prev20_hi = float(df["High"].iloc[-21:-1].max()) if len(df) >= 22 else prev10_hi
+    body_r = abs(last_price - last_op) / last_rng
+    rechazo_bull = (
+        lower_wick_r >= 0.42
+        and upper_wick_r <= 0.22
+        and last_lo <= prev10_lo * 1.0015
+        and last_price >= min(prev10_lo, prev20_lo)
+        and (last_price >= last_op or body_r <= 0.38)
+    )
+    rechazo_bear = (
+        upper_wick_r >= 0.42
+        and lower_wick_r <= 0.22
+        and last_hi >= prev10_hi * 0.9985
+        and last_price <= max(prev10_hi, prev20_hi)
+        and (last_price <= last_op or body_r <= 0.38)
+    )
+
     bb_width = (bb_upper - bb_lower) / max(1e-9, sma20)
     bb_squeeze = bb_width < 0.035
 
@@ -299,11 +318,16 @@ def institutional_trade_brain(
     elif htf_bias == -1:
         bear_score += 10
 
-    # 2. Estructura (BOS) y zona Discount/Premium
+    # 2. Estructura (BOS), Rechazo OHLC y zona Discount/Premium
     if bos_bull:
         bull_score += 20
     elif bos_bear:
         bear_score += 20
+
+    if rechazo_bull:
+        bull_score += 18
+    elif rechazo_bear:
+        bear_score += 18
 
     if in_discount and rsi_now < 48:
         bull_score += 10

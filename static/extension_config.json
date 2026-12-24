@@ -1,6 +1,6 @@
 {
-  "latest_version": "12.0.0",
-  "config_rev": "2026.12.24.1",
+  "latest_version": "15.0.0",
+  "config_rev": "2026.12.24.4",
   "download_url": "https://github.com/450ricardito-cpu/Atlas-2/raw/main/static/atlas_otc_extension_v12.zip",
   "notice": "Ecosistema unificado v12: filtro de Eficiencia Direccional (ER10), Choppiness Index en web y diseño humano realista",
   "strict_only_default": true,
@@ -190,7 +190,7 @@
     }
   },
   "web_version": "v106",
-  "engine_name": "ATLAS Core v12 Unified",
-  "efficiency_min": 0.25,
+  "engine_name": "ATLAS Core v15 Sniper Precision",
+  "efficiency_min": 0.2,
   "chop_index_max": 61.8
 }
