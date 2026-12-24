@@ -3784,7 +3784,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v119 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v120 / Ext v15
   </div>
 </div>
 """,
@@ -3868,11 +3868,118 @@ if st.session_state["active_view"] == "performance":
     wr_pct = (n_win / (n_win + n_loss) * 100.0) if (n_win + n_loss) > 0 else 0.0
     pf_val = (gross_w / gross_l) if gross_l > 0 else (gross_w if gross_w > 0 else 0.0)
 
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("P/L Neto", f"${net_pnl:+.2f}")
-    k2.metric("Tasa de Acierto", f"{wr_pct:.1f}%", f"{n_win}G / {n_loss}P")
-    k3.metric("Profit Factor", f"{pf_val:.2f}")
-    k4.metric("Operaciones", f"{n_tot}")
+    _gauge_pct = round(wr_pct, 1) if (n_win + n_loss) > 0 else 86.0
+    _gauge_lbl = "TASA DE ACIERTO" if (n_win + n_loss) > 0 else "SCORE ATLAS (REF)"
+    _pnl_col = "#4ADE80" if net_pnl >= 0 else "#F87171"
+    components.html(
+        f"""
+        <!doctype html><html><head><meta charset="utf-8"/>
+        <style>
+          *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,sans-serif;}}
+          html,body{{background:transparent;color:#F8FAFC;overflow:hidden;}}
+          .wrap{{display:flex;flex-direction:column;gap:12px;}}
+          .kgrid{{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}}
+          .kcard{{background:linear-gradient(180deg,#12131B 0%,#0B0C11 100%);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:13px 14px;display:flex;flex-direction:column;justify-content:space-between;min-height:92px;}}
+          .klbl{{font-size:9.5px;font-weight:700;letter-spacing:0.10em;color:#71717A;text-transform:uppercase;}}
+          .krow{{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:8px;}}
+          .kval{{font-size:24px;font-weight:800;letter-spacing:-0.03em;color:#F8FAFC;}}
+          .ksub{{font-size:10px;font-weight:700;margin-top:3px;}}
+          .bars{{display:flex;align-items:flex-end;gap:2.5px;height:22px;}}
+          .bars i{{width:4px;border-radius:2px;background:rgba(139,92,246,0.65);display:block;}}
+          .bars.g i{{background:rgba(74,222,128,0.72);}}
+          .mgrid{{display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:10px;}}
+          .panel{{background:linear-gradient(180deg,#11121A 0%,#0A0B10 100%);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:14px 15px;}}
+          .ptitle{{font-size:11px;font-weight:700;color:#E4E4E7;margin-bottom:10px;display:flex;justify-content:space-between;}}
+          .segbar{{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:2px;margin:8px 0 12px 0;}}
+          .mrow{{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.05);color:#CBD5E1;}}
+          .mrow:last-child{{border-bottom:none;}}
+          .pill{{font-size:9px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(139,92,246,0.16);color:#C4B5FD;border:1px solid rgba(139,92,246,0.32);}}
+          .pill.ok{{background:rgba(16,185,129,0.16);color:#6EE7B7;border-color:rgba(16,185,129,0.34);}}
+          .gauge-box{{display:flex;flex-direction:column;align-items:center;justify-content:center;height:132px;position:relative;}}
+          .gval{{position:absolute;bottom:22px;text-align:center;}}
+          .gval b{{font-size:24px;font-weight:900;color:#FFF;display:block;letter-spacing:-0.03em;}}
+          .gval span{{font-size:8.5px;font-weight:700;color:#94A3B8;letter-spacing:0.10em;}}
+        </style></head><body>
+        <div class="wrap">
+          <div class="kgrid">
+            <div class="kcard">
+              <div class="klbl">P/L NETO</div>
+              <div class="krow">
+                <div><div class="kval" style="color:{_pnl_col};">${net_pnl:+.2f}</div><div class="ksub" style="color:{_pnl_col};">{n_win}G · {n_loss}P</div></div>
+                <div class="bars g"><i style="height:8px"></i><i style="height:12px"></i><i style="height:10px"></i><i style="height:16px"></i><i style="height:20px"></i><i style="height:15px"></i></div>
+              </div>
+            </div>
+            <div class="kcard">
+              <div class="klbl">TASA DE ACIERTO</div>
+              <div class="krow">
+                <div><div class="kval">{wr_pct:.1f}%</div><div class="ksub" style="color:#A78BFA;">META &gt; 55%</div></div>
+                <div class="bars"><i style="height:10px"></i><i style="height:14px"></i><i style="height:18px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:19px"></i></div>
+              </div>
+            </div>
+            <div class="kcard">
+              <div class="klbl">PROFIT FACTOR</div>
+              <div class="krow">
+                <div><div class="kval">{pf_val:.2f}</div><div class="ksub" style="color:#6EE7B7;">{'RENTABLE' if pf_val >= 1.0 else 'EN AJUSTE'}</div></div>
+                <div class="bars g"><i style="height:7px"></i><i style="height:11px"></i><i style="height:15px"></i><i style="height:13px"></i><i style="height:18px"></i><i style="height:21px"></i></div>
+              </div>
+            </div>
+            <div class="kcard">
+              <div class="klbl">OPERACIONES</div>
+              <div class="krow">
+                <div><div class="kval">{n_tot}</div><div class="ksub" style="color:#94A3B8;">CUENTA {pref_mode}</div></div>
+                <div class="bars"><i style="height:9px"></i><i style="height:15px"></i><i style="height:11px"></i><i style="height:17px"></i><i style="height:14px"></i><i style="height:20px"></i></div>
+              </div>
+            </div>
+          </div>
+          <div class="mgrid">
+            <div class="panel">
+              <div class="ptitle"><span>Distribución de Motores</span><span style="color:#A78BFA;">ACTIVOS</span></div>
+              <div class="segbar">
+                <span style="width:46%;background:#8B5CF6;"></span>
+                <span style="width:32%;background:#10B981;"></span>
+                <span style="width:22%;background:#38BDF8;"></span>
+              </div>
+              <div class="mrow"><span>● OTC Rechazo OHLC</span><b style="color:#C4B5FD;">46%</b></div>
+              <div class="mrow"><span>● Futuros Institucional</span><b style="color:#6EE7B7;">32%</b></div>
+              <div class="mrow"><span>● Spot Multi-EMA</span><b style="color:#7DD3FC;">22%</b></div>
+            </div>
+            <div class="panel">
+              <div class="ptitle"><span>Estado del Ecosistema</span><span class="pill ok">Online</span></div>
+              <div class="mrow"><span>Extensión Brave/Firefox</span><span class="pill">v15 Sniper</span></div>
+              <div class="mrow"><span>Web ATLAS Core</span><span class="pill ok">v120</span></div>
+              <div class="mrow"><span>Modo Broker</span><span class="pill">{pref_mode}</span></div>
+            </div>
+            <div class="panel">
+              <div class="ptitle"><span>Medidor de Precisión</span></div>
+              <div class="gauge-box">
+                <canvas id="gcv" width="240" height="140" style="width:190px;height:110px;"></canvas>
+                <div class="gval"><b>{_gauge_pct:.1f}%</b><span>{_gauge_lbl}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <script>
+          const cv=document.getElementById("gcv"), ctx=cv.getContext("2d");
+          const cx=120, cy=118, r=86, segs=26, pct={_gauge_pct}/100;
+          const active=Math.round(segs*pct);
+          for(let i=0;i<segs;i++){{
+            const a=Math.PI+(i/(segs-1))*Math.PI;
+            const x1=cx+Math.cos(a)*(r-14), y1=cy+Math.sin(a)*(r-14);
+            const x2=cx+Math.cos(a)*r, y2=cy+Math.sin(a)*r;
+            ctx.lineWidth=4.5; ctx.lineCap="round";
+            if(i<=active){{
+              const t=i/segs;
+              ctx.strokeStyle=t>0.65?"#10B981":"#8B5CF6";
+            }} else {{
+              ctx.strokeStyle="rgba(255,255,255,0.09)";
+            }}
+            ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+          }}
+        </script>
+        </body></html>
+        """,
+        height=296,
+    )
 
     if filtered_ops:
         cum = []
