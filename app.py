@@ -932,7 +932,7 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
 
 
 ELEVENLABS_VOICE_FEMALE = "ByzPpv6d6pT90CCpgb7k"
-ELEVENLABS_VOICE_MALE = "bfGb7JTLUnZebZRiFYyq"
+ELEVENLABS_VOICE_MALE = "uCQe5kObQIjtylU0HL3m"
 ELEVENLABS_VOICE_ID = ELEVENLABS_VOICE_FEMALE
 
 
@@ -3748,7 +3748,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v113 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v114 / Ext v12
   </div>
 </div>
 """,
