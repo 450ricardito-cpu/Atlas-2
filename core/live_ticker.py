@@ -21,11 +21,15 @@ def _extract_binance_symbol(ticker: str) -> str:
 
 
 def render_live_market_tape(dark_mode: bool = True) -> None:
-    """Renderiza una cinta de precios en tiempo real (Crypto Spot/Futuros, Oro, Forex e Índices) sin recargar la página."""
-    bg = "rgba(10, 14, 24, 0.88)" if dark_mode else "rgba(255, 255, 255, 0.92)"
-    border = "rgba(56, 189, 248, 0.25)" if dark_mode else "rgba(15, 23, 42, 0.12)"
-    txt = "#f8fafc" if dark_mode else "#0f172a"
-    muted = "#94a3b8" if dark_mode else "#64748b"
+    """Renderiza barra horizontal de tarjetas con precios en tiempo real + reloj local (UTC-4) al estilo pro-trader."""
+    wrap_bg = "#0A0E14" if dark_mode else "#F8FAFC"
+    wrap_bd = "rgba(255,255,255,0.08)" if dark_mode else "rgba(15,23,42,0.10)"
+    card_bg = "rgba(255,255,255,0.035)" if dark_mode else "#FFFFFF"
+    card_bd = "rgba(255,255,255,0.07)" if dark_mode else "rgba(15,23,42,0.09)"
+    active_bg = "rgba(59,130,246,0.14)" if dark_mode else "rgba(37,99,235,0.09)"
+    active_bd = "rgba(96,165,250,0.68)" if dark_mode else "rgba(37,99,235,0.55)"
+    txt = "#F8FAFC" if dark_mode else "#0F172A"
+    muted = "#94A3B8" if dark_mode else "#64748B"
 
     html = f"""
     <!doctype html>
@@ -33,135 +37,162 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
     <head>
       <meta charset="utf-8" />
       <style>
-        * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }}
+        * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }}
         body {{ background: transparent; overflow: hidden; }}
-        .tape-wrap {{
+        .strip {{
           display: flex; align-items: center; gap: 10px;
-          background: {bg}; border: 1px solid {border}; border-radius: 14px;
+          background: {wrap_bg}; border: 1px solid {wrap_bd}; border-radius: 16px;
           padding: 7px 12px; width: 100%; overflow: hidden;
+          box-shadow: 0 10px 28px rgba(0,0,0,0.28);
         }}
-        .live-dot {{
-          display: inline-flex; align-items: center; gap: 5px;
-          font-size: 10.5px; font-weight: 800; color: #10b981;
-          letter-spacing: 0.05em; white-space: nowrap; flex-shrink: 0;
-          padding-right: 8px; border-right: 1px solid {border};
+        .cards {{
+          display: flex; align-items: center; gap: 8px; overflow-x: auto;
+          scrollbar-width: none; flex: 1; min-width: 0;
         }}
-        .pulse {{
-          width: 7px; height: 7px; border-radius: 50%; background: #10b981;
-          box-shadow: 0 0 8px #10b981; animation: p 1.2s infinite;
+        .cards::-webkit-scrollbar {{ display: none; }}
+        .card {{
+          display: flex; align-items: center; gap: 9px;
+          padding: 7px 12px; border-radius: 12px; flex-shrink: 0;
+          background: {card_bg}; border: 1px solid {card_bd};
+          cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease;
         }}
-        @keyframes p {{ 0%,100% {{ opacity: 1; transform: scale(1); }} 50% {{ opacity: 0.45; transform: scale(0.8); }} }}
-        .tape-scroll {{
-          display: flex; align-items: center; gap: 14px; overflow-x: auto;
-          scrollbar-width: none; width: 100%;
+        .card:hover {{ border-color: rgba(163,230,53,0.45); }}
+        .card.active {{
+          background: {active_bg}; border: 1.5px solid {active_bd};
+          box-shadow: 0 0 16px rgba(59,130,246,0.18);
         }}
-        .tape-scroll::-webkit-scrollbar {{ display: none; }}
-        .tk-item {{
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 3px 8px; border-radius: 8px; flex-shrink: 0;
-          background: rgba(148, 163, 184, 0.08);
-          transition: background 0.25s ease;
+        .card.flash-up {{ background: rgba(16,185,129,0.20); }}
+        .card.flash-dn {{ background: rgba(244,63,94,0.20); }}
+        .badge {{
+          width: 28px; height: 28px; border-radius: 999px;
+          display: flex; align-items: center; justify-content: center;
+          font-size: 12px; font-weight: 900; color: #FFFFFF; flex-shrink: 0;
         }}
-        .tk-item.flash-up {{ background: rgba(16, 185, 129, 0.25); }}
-        .tk-item.flash-dn {{ background: rgba(239, 68, 68, 0.25); }}
-        .tk-sym {{ font-size: 11px; font-weight: 700; color: {txt}; }}
-        .tk-prc {{ font-size: 11.5px; font-weight: 800; color: {txt}; font-variant-numeric: tabular-nums; }}
-        .tk-chg {{ font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }}
-        .up {{ color: #10b981; }}
-        .dn {{ color: #ef4444; }}
+        .meta {{ display: flex; flex-direction: column; line-height: 1.18; }}
+        .sym {{ font-size: 11px; font-weight: 800; color: {txt}; letter-spacing: 0.01em; }}
+        .card.active .sym {{ color: #93C5FD; }}
+        .row {{ display: flex; align-items: baseline; gap: 6px; margin-top: 1px; }}
+        .prc {{ font-size: 11.4px; font-weight: 700; color: {txt}; font-variant-numeric: tabular-nums; }}
+        .chg {{ font-size: 10.2px; font-weight: 800; font-variant-numeric: tabular-nums; }}
+        .up {{ color: #4ADE80; }}
+        .dn {{ color: #FB7185; }}
         .flat {{ color: {muted}; }}
+        .clock {{
+          flex-shrink: 0; padding-left: 12px; border-left: 1px solid {wrap_bd};
+          display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15;
+          min-width: 96px;
+        }}
+        .clk-date {{ font-size: 9.5px; font-weight: 600; color: {muted}; text-transform: lowercase; }}
+        .clk-time {{ font-size: 15px; font-weight: 800; color: {txt}; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }}
+        .clk-tz {{ font-size: 8.8px; font-weight: 700; color: {muted}; }}
       </style>
     </head>
     <body>
-      <div class="tape-wrap">
-        <div class="live-dot"><span class="pulse"></span> EN VIVO</div>
-        <div class="tape-scroll" id="tape"></div>
+      <div class="strip">
+        <div class="cards" id="cards"></div>
+        <div class="clock">
+          <span class="clk-date" id="clk-date">—</span>
+          <span class="clk-time" id="clk-time">--:--:--</span>
+          <span class="clk-tz">UTC-4</span>
+        </div>
       </div>
       <script>
         const ASSETS = [
-          {{ sym: "BTC/USDT", ws: "btcusdt", dec: 2 }},
-          {{ sym: "ETH/USDT", ws: "ethusdt", dec: 2 }},
-          {{ sym: "SOL/USDT", ws: "solusdt", dec: 2 }},
-          {{ sym: "BNB/USDT", ws: "bnbusdt", dec: 2 }},
-          {{ sym: "XRP/USDT", ws: "xrpusdt", dec: 4 }},
-          {{ sym: "DOGE/USDT", ws: "dogeusdt", dec: 5 }},
-          {{ sym: "ADA/USDT", ws: "adausdt", dec: 4 }},
-          {{ sym: "AVAX/USDT", ws: "avaxusdt", dec: 2 }},
-          {{ sym: "ORO (XAU)", ws: "paxgusdt", dec: 2 }},
-          {{ sym: "EUR/USD", fxBase: "EUR", fxQuote: "USD", dec: 5 }},
-          {{ sym: "GBP/USD", fxBase: "GBP", fxQuote: "USD", dec: 5 }},
-          {{ sym: "USD/JPY", fxBase: "USD", fxQuote: "JPY", dec: 3 }},
-          {{ sym: "US 500", yf: "^GSPC", dec: 2 }},
-          {{ sym: "US 100", yf: "^NDX", dec: 2 }},
-          {{ sym: "NVDA", yf: "NVDA", dec: 2 }},
-          {{ sym: "AAPL", yf: "AAPL", dec: 2 }}
+          {{ sym: "BTC/USD", ws: "btcusdt", dec: 2, ico: "₿", bg: "linear-gradient(135deg,#F97316,#F59E0B)" }},
+          {{ sym: "ETH/USD", ws: "ethusdt", dec: 2, ico: "Ξ", bg: "linear-gradient(135deg,#6366F1,#818CF8)" }},
+          {{ sym: "EUR/USD", fxBase: "EUR", fxQuote: "USD", dec: 4, ico: "€", bg: "linear-gradient(135deg,#1D4ED8,#3B82F6)" }},
+          {{ sym: "GBP/USD", fxBase: "GBP", fxQuote: "USD", dec: 4, ico: "£", bg: "linear-gradient(135deg,#0F766E,#14B8A6)" }},
+          {{ sym: "USD/JPY", fxBase: "USD", fxQuote: "JPY", dec: 2, ico: "¥", bg: "linear-gradient(135deg,#DC2626,#F43F5E)" }},
+          {{ sym: "XAU/USD", ws: "paxgusdt", dec: 2, ico: "Au", bg: "linear-gradient(135deg,#CA8A04,#EAB308)" }},
+          {{ sym: "US100", yf: "^NDX", dec: 2, ico: "NDX", bg: "linear-gradient(135deg,#334155,#475569)" }},
+          {{ sym: "SOL/USD", ws: "solusdt", dec: 2, ico: "S", bg: "linear-gradient(135deg,#7C3AED,#2DD4BF)" }}
         ];
+        let activeKey = "btcusdt";
         const state = {{}};
-        const tape = document.getElementById("tape");
+        const cardsEl = document.getElementById("cards");
 
         function fmt(v, d) {{
           if (v === undefined || v === null || isNaN(v)) return "—";
           return Number(v).toLocaleString("en-US", {{ minimumFractionDigits: d, maximumFractionDigits: d }});
         }}
-
-        function getKey(a) {{
-          return a.ws || a.yf || (a.fxBase + a.fxQuote);
-        }}
+        function getKey(a) {{ return a.ws || a.yf || (a.fxBase + a.fxQuote); }}
 
         function renderAll() {{
-          tape.innerHTML = ASSETS.map(a => {{
+          cardsEl.innerHTML = ASSETS.map(a => {{
             const k = getKey(a);
             const st = state[k] || {{}};
             const chg = st.chg;
             const cls = chg > 0 ? "up" : (chg < 0 ? "dn" : "flat");
             const sign = chg > 0 ? "+" : "";
-            const flash = st.flash || "";
-            const prefix = a.fxBase ? "" : "$";
-            return `<div class="tk-item ${{flash}}" id="tk_${{k.replace(/[^a-zA-Z0-9]/g,'_')}}">
-              <span class="tk-sym">${{a.sym}}</span>
-              <span class="tk-prc">${{st.p ? prefix + fmt(st.p, a.dec) : "..."}}</span>
-              <span class="tk-chg ${{cls}}">${{chg !== undefined ? sign + chg.toFixed(2) + "%" : ""}}</span>
+            const isAct = k === activeKey ? "active" : "";
+            const fsz = a.ico.length >= 3 ? "9px" : (a.ico.length === 2 ? "10px" : "13px");
+            return `<div class="card ${{isAct}}" id="tk_${{k.replace(/[^a-zA-Z0-9]/g,'_')}}" onclick="window.setAct('${{k}}')">
+              <div class="badge" style="background:${{a.bg}};font-size:${{fsz}};">${{a.ico}}</div>
+              <div class="meta">
+                <span class="sym">${{a.sym}}</span>
+                <span class="row">
+                  <span class="prc">${{st.p ? fmt(st.p, a.dec) : "..."}}</span>
+                  <span class="chg ${{cls}}">${{chg !== undefined ? sign + chg.toFixed(2) + " %" : ""}}</span>
+                </span>
+              </div>
             </div>`;
           }}).join("");
         }}
+        window.setAct = (k) => {{
+          activeKey = k;
+          document.querySelectorAll(".card").forEach(c => c.classList.remove("active"));
+          const el = document.getElementById("tk_" + k.replace(/[^a-zA-Z0-9]/g, "_"));
+          if (el) el.classList.add("active");
+        }};
 
         function updateTick(key, newPrice, chgPct) {{
           const prev = state[key]?.p;
           let flash = "";
           if (prev !== undefined && newPrice > prev) flash = "flash-up";
           else if (prev !== undefined && newPrice < prev) flash = "flash-dn";
-          state[key] = {{ p: newPrice, chg: chgPct, flash }};
-          const safeId = "tk_" + key.replace(/[^a-zA-Z0-9]/g, "_");
-          const el = document.getElementById(safeId);
+          state[key] = {{ p: newPrice, chg: chgPct !== undefined ? chgPct : state[key]?.chg }};
+          const el = document.getElementById("tk_" + key.replace(/[^a-zA-Z0-9]/g, "_"));
           if (!el) {{ renderAll(); return; }}
           const a = ASSETS.find(x => getKey(x) === key);
-          el.className = "tk-item " + flash;
-          el.querySelector(".tk-prc").textContent = (a && a.fxBase ? "" : "$") + fmt(newPrice, a ? a.dec : 2);
-          const cEl = el.querySelector(".tk-chg");
-          if (chgPct !== undefined) {{
-            cEl.className = "tk-chg " + (chgPct > 0 ? "up" : (chgPct < 0 ? "dn" : "flat"));
-            cEl.textContent = (chgPct > 0 ? "+" : "") + chgPct.toFixed(2) + "%";
+          el.querySelector(".prc").textContent = fmt(newPrice, a ? a.dec : 2);
+          if (state[key].chg !== undefined) {{
+            const cEl = el.querySelector(".chg");
+            const c = state[key].chg;
+            cEl.className = "chg " + (c > 0 ? "up" : (c < 0 ? "dn" : "flat"));
+            cEl.textContent = (c > 0 ? "+" : "") + c.toFixed(2) + " %";
           }}
-          if (flash) setTimeout(() => {{ if (el) el.className = "tk-item"; }}, 350);
+          if (flash) {{
+            el.classList.add(flash);
+            setTimeout(() => el.classList.remove("flash-up", "flash-dn"), 320);
+          }}
         }}
 
+        function tickClock() {{
+          const now = new Date();
+          const ve = new Date(now.toLocaleString("en-US", {{ timeZone: "America/Caracas" }}));
+          const days = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+          const mons = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+          document.getElementById("clk-date").textContent = `${{days[ve.getDay()]}}, ${{ve.getDate()}} ${{mons[ve.getMonth()]}} ${{ve.getFullYear()}}`;
+          const hh = String(ve.getHours()).padStart(2, "0");
+          const mm = String(ve.getMinutes()).padStart(2, "0");
+          const ss = String(ve.getSeconds()).padStart(2, "0");
+          document.getElementById("clk-time").textContent = `${{hh}}:${{mm}}:${{ss}}`;
+        }}
         renderAll();
+        tickClock();
+        setInterval(tickClock, 1000);
 
-        // 1) Binance Multi-Stream WebSocket (sub-second live ticks!)
+        // 1) Binance WebSocket
         const streams = ASSETS.filter(a => a.ws).map(a => a.ws + "@miniTicker").join("/");
         function connectWS() {{
           try {{
             const ws = new WebSocket("wss://stream.binance.com:9443/stream?streams=" + streams);
             ws.onmessage = (ev) => {{
               try {{
-                const msg = JSON.parse(ev.data);
-                const d = msg.data;
+                const d = JSON.parse(ev.data).data;
                 if (!d || !d.s) return;
-                const key = d.s.toLowerCase();
-                const close = parseFloat(d.c);
-                const open = parseFloat(d.o);
-                const chg = open > 0 ? ((close - open) / open) * 100 : 0;
-                updateTick(key, close, chg);
+                const c = parseFloat(d.c), o = parseFloat(d.o);
+                updateTick(d.s.toLowerCase(), c, o > 0 ? ((c - o) / o) * 100 : 0);
               }} catch (_) {{}}
             }};
             ws.onclose = () => setTimeout(connectWS, 3000);
@@ -169,7 +200,7 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
         }}
         connectWS();
 
-        // 2) REST fallback + Forex + Yahoo Indices/Stocks
+        // 2) REST fallback + Forex + Yahoo US100
         async function pollRest() {{
           if (document.hidden) return;
           try {{
@@ -204,20 +235,19 @@ def render_live_market_tape(dark_mode: bool = True) -> None:
                 if (meta?.regularMarketPrice) {{
                   const p = parseFloat(meta.regularMarketPrice);
                   const prev = parseFloat(meta.chartPreviousClose || p);
-                  const chg = prev > 0 ? ((p - prev) / prev) * 100 : 0;
-                  updateTick(a.yf, p, chg);
+                  updateTick(a.yf, p, prev > 0 ? ((p - prev) / prev) * 100 : 0);
                 }}
               }}
             }} catch (_) {{}}
           }}));
         }}
         pollRest();
-        setInterval(pollRest, 6000);
+        setInterval(pollRest, 8000);
       </script>
     </body>
     </html>
     """
-    components.html(html, height=48, scrolling=False)
+    components.html(html, height=64, scrolling=False)
 
 
 def render_live_asset_widget(

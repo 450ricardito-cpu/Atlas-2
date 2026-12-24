@@ -3562,6 +3562,19 @@ st.markdown(
     f"""
 <style>
 .bento-white-card, .bento-kpi-white, .bento-black-card {{
+    font-variant-numeric: tabular-nums;
+    border-color: rgba(255,255,255,0.08) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+}}
+.bento-kpi-white:hover, .bento-white-card:hover {{
+    border-color: rgba(163,230,53,0.38) !important;
+}}
+.bento-kpi-num, .metric-val {{
+    font-variant-numeric: tabular-nums !important;
+    letter-spacing: -0.025em !important;
+}}
+/* base card rule kept below */
+.atlas-noop {{
     transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
 }}
 .bento-white-card:hover, .bento-kpi-white:hover {{
@@ -3580,7 +3593,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v106 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v107 / Ext v12
   </div>
 </div>
 """,
