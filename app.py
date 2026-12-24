@@ -3189,10 +3189,20 @@ st.markdown(
         font-weight: 600 !important;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
     }}
+    .main .stButton > button {{
+        transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+    }}
+    .main .stButton > button:hover {{
+        border-color: rgba(74, 222, 128, 0.55) !important;
+        box-shadow: 0 4px 16px rgba(16, 185, 129, 0.18) !important;
+        transform: translateY(-1px) !important;
+    }}
     .main .stButton > button[kind="primary"] {{
-        background: {T['sidebar_bg']} !important;
-        border-color: {T['accent']} !important;
-        color: #FFFFFF !important;
+        background: linear-gradient(135deg, #10B981 0%, #059669 100%) !important;
+        border-color: rgba(74, 222, 128, 0.72) !important;
+        color: #022C16 !important;
+        font-weight: 800 !important;
+        box-shadow: 0 6px 20px rgba(16, 185, 129, 0.28) !important;
     }}
     .main .stButton > button[kind="primary"] * {{
         color: #FFFFFF !important;
@@ -3482,7 +3492,7 @@ st.markdown(
 with st.sidebar:
     _cur_t = st.session_state.get("atlas_theme", "glassy")
     _mood_idx = 0 if _cur_t == "crema" else (1 if _cur_t == "twilight" else 2)
-    _rail_label = active_tab if st.session_state["active_view"] == "dashboard" else ("AJUSTES" if st.session_state["active_view"] == "settings" else "PERFIL")
+    _rail_label = active_tab if st.session_state["active_view"] == "dashboard" else ("RENDIMIENTO" if st.session_state["active_view"] == "performance" else ("AJUSTES" if st.session_state["active_view"] == "settings" else "PERFIL"))
     st.markdown(f'<div class="gsb-rail-top-icon">✦</div><div class="gsb-rail-vert">{_rail_label}</div>', unsafe_allow_html=True)
 
     st.markdown(
@@ -3655,6 +3665,10 @@ with st.sidebar:
     st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
     st.markdown('<div class="gsb-lbl">CUENTA</div>', unsafe_allow_html=True)
 
+    is_perf = st.session_state["active_view"] == "performance"
+    if st.button("📊 Rendimiento", key="sb_perf", use_container_width=True, type="primary" if is_perf else "secondary"):
+        st.session_state["active_view"] = "performance"
+        st.rerun()
     is_cfg = st.session_state["active_view"] == "settings"
     if st.button("⚙️ Configuración", key="sb_cfg", use_container_width=True, type="primary" if is_cfg else "secondary"):
         st.session_state["active_view"] = "settings"
@@ -3770,7 +3784,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v118 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v119 / Ext v15
   </div>
 </div>
 """,
@@ -3817,6 +3831,95 @@ if st.session_state["active_view"] == "profile":
     st.stop()
 
 
+# --- VISTA DE RENDIMIENTO Y OPERACIONES (v119) ---
+if st.session_state["active_view"] == "performance":
+    st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
+    st.subheader("📊 Rendimiento y Registro de Operaciones")
+
+    ops_log = st.session_state.setdefault("atlas_ops_log", [])
+    pref_mode = st.session_state.get("broker_acct_mode", "DEMO")
+    c_f1, c_f2, c_f3 = st.columns([0.4, 0.35, 0.25])
+    with c_f1:
+        flt_mode = st.selectbox("Cuenta", ["TODAS", "DEMO", "REAL"], index=0, key="perf_flt_mode")
+    with c_f2:
+        flt_dir = st.selectbox("Dirección", ["TODAS", "CALL", "PUT"], index=0, key="perf_flt_dir")
+    with c_f3:
+        if ops_log:
+            _df_exp = pd.DataFrame(ops_log)
+            st.download_button(
+                "⬇️ Exportar CSV",
+                data=_df_exp.to_csv(index=False).encode("utf-8"),
+                file_name="atlas_operaciones.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
+
+    filtered_ops = [
+        o for o in ops_log
+        if (flt_mode == "TODAS" or o.get("cuenta") == flt_mode)
+        and (flt_dir == "TODAS" or o.get("dir") == flt_dir)
+    ]
+    n_tot = len(filtered_ops)
+    n_win = sum(1 for o in filtered_ops if float(o.get("pnl", 0)) > 0)
+    n_loss = sum(1 for o in filtered_ops if float(o.get("pnl", 0)) < 0)
+    net_pnl = sum(float(o.get("pnl", 0)) for o in filtered_ops)
+    gross_w = sum(float(o.get("pnl", 0)) for o in filtered_ops if float(o.get("pnl", 0)) > 0)
+    gross_l = abs(sum(float(o.get("pnl", 0)) for o in filtered_ops if float(o.get("pnl", 0)) < 0))
+    wr_pct = (n_win / (n_win + n_loss) * 100.0) if (n_win + n_loss) > 0 else 0.0
+    pf_val = (gross_w / gross_l) if gross_l > 0 else (gross_w if gross_w > 0 else 0.0)
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("P/L Neto", f"${net_pnl:+.2f}")
+    k2.metric("Tasa de Acierto", f"{wr_pct:.1f}%", f"{n_win}G / {n_loss}P")
+    k3.metric("Profit Factor", f"{pf_val:.2f}")
+    k4.metric("Operaciones", f"{n_tot}")
+
+    if filtered_ops:
+        cum = []
+        acc = 0.0
+        for idx, o in enumerate(filtered_ops, 1):
+            acc += float(o.get("pnl", 0))
+            cum.append({"Op": idx, "P/L Acumulado ($)": round(acc, 2)})
+        st.area_chart(pd.DataFrame(cum).set_index("Op"), use_container_width=True, color="#10B981")
+        st.dataframe(pd.DataFrame(reversed(filtered_ops)), use_container_width=True, hide_index=True)
+    else:
+        st.info("Aún no tienes operaciones registradas en esta sesión. Usa el formulario rápido abajo para llevar tu bitácora real y ver tu curva de P/L y Profit Factor.")
+
+    with st.expander("➕ Registrar operación rápida", expanded=(not filtered_ops)):
+        r1, r2, r3, r4, r5 = st.columns(5)
+        with r1:
+            op_asset = st.text_input("Activo", value="EUR/USD-OTC", key="op_in_asset")
+        with r2:
+            op_dir = st.selectbox("Dir", ["CALL", "PUT"], key="op_in_dir")
+        with r3:
+            op_tf = st.selectbox("Exp", ["1m", "2m", "5m", "15m", "30m"], key="op_in_tf")
+        with r4:
+            op_amt = st.number_input("Monto ($)", min_value=1.0, value=float(st.session_state.get("pref_trade_amount", 10.0)), step=1.0, key="op_in_amt")
+        with r5:
+            op_res = st.selectbox("Resultado", ["Ganada (+85%)", "Perdida (-100%)"], key="op_in_res")
+        if st.button("Guardar operación", type="primary", use_container_width=True, key="op_save_btn"):
+            pnl_calc = round(op_amt * 0.85, 2) if "Ganada" in op_res else round(-op_amt, 2)
+            ops_log.append({
+                "fecha": datetime.now(timezone(timedelta(hours=-4))).strftime("%Y-%m-%d %H:%M"),
+                "cuenta": pref_mode,
+                "activo": op_asset.strip().upper(),
+                "dir": op_dir,
+                "exp": op_tf,
+                "monto": op_amt,
+                "pnl": pnl_calc,
+                "estado": "Ganada" if pnl_calc > 0 else "Perdida",
+            })
+            st.session_state["atlas_ops_log"] = ops_log
+            st.success(f"Operación guardada ({pnl_calc:+.2f} USD).")
+            st.rerun()
+
+    if st.button("← Volver al Tablero", use_container_width=True, key="perf_back_btn"):
+        st.session_state["active_view"] = "dashboard"
+        st.rerun()
+    st.markdown("</div>", unsafe_allow_html=True)
+    st.stop()
+
+
 # --- VISTA DE CONFIGURACIÓN ---
 if st.session_state["active_view"] == "settings":
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
@@ -3859,6 +3962,116 @@ if st.session_state["active_view"] == "settings":
         "🌐 Conocimiento universal en vivo (libros del mundo y fuentes abiertas)",
         value=st.session_state.get("web_knowledge", True),
     )
+
+    st.markdown("---")
+    st.markdown("### 🔌 Brokers (IQ Option / ExNova)")
+    st.caption("Conecta tu cuenta solo en memoria de sesión (nunca se guarda en texto plano en el repositorio). Si el broker rechaza tus datos, ATLAS lo intenta **1 sola vez** para evitar bloqueos.")
+
+    brokers_list = st.session_state.setdefault("atlas_brokers", [])
+    cur_acct_mode = st.session_state.get("broker_acct_mode", "DEMO")
+    c_bm1, c_bm2 = st.columns([0.55, 0.45])
+    with c_bm1:
+        new_mode = st.radio("Modo de cuenta activo", ["DEMO", "REAL"], index=0 if cur_acct_mode == "DEMO" else 1, horizontal=True, key="cfg_broker_mode_radio")
+        st.session_state["broker_acct_mode"] = new_mode
+    with c_bm2:
+        st.caption("🛡️ Recomendado operar y probar siempre en **DEMO** primero.")
+
+    if brokers_list:
+        for idx_b, br in enumerate(brokers_list):
+            st_col = "#4ADE80" if br["status"] == "Conectada" else ("#FBBF24" if br["status"] == "Desconectada" else "#F87171")
+            st.markdown(
+                f"""<div style="padding:10px 14px;margin:6px 0;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.10);display:flex;justify-content:space-between;align-items:center;">
+                  <div><b>{br['alias']}</b> · <span style="color:#94A3B8;">{br['broker']}</span><br/><span style="font-size:0.78rem;color:#94A3B8;">{br['email_masked']} · Modo {br.get('mode','DEMO')}</span></div>
+                  <div style="font-size:0.80rem;font-weight:800;color:{st_col};">● {br['status']}{' · ' + br.get('reason','') if br.get('reason') else ''}</div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+            bc1, bc2 = st.columns(2)
+            with bc1:
+                if br["status"] == "Conectada":
+                    if st.button("Desconectar", key=f"br_disc_{idx_b}", use_container_width=True):
+                        br["status"] = "Desconectada"
+                        br["reason"] = ""
+                        br["ssid"] = ""
+                        st.rerun()
+                else:
+                    if st.button("Conectar ahora", key=f"br_conn_{idx_b}", use_container_width=True):
+                        br["status"] = "Desconectada"
+                        br["reason"] = "Ingresa SSID o vuelve a añadir clave"
+                        st.rerun()
+            with bc2:
+                if st.button("Desvincular", key=f"br_del_{idx_b}", use_container_width=True):
+                    brokers_list.pop(idx_b)
+                    st.session_state["atlas_brokers"] = brokers_list
+                    st.rerun()
+
+    with st.expander("➕ Añadir conexión de broker (IQ Option / ExNova)", expanded=(len(brokers_list) == 0)):
+        ab1, ab2 = st.columns(2)
+        with ab1:
+            br_name = st.selectbox("Broker", ["IQ Option", "ExNova"], key="add_br_name")
+            br_email = st.text_input("Correo del broker", key="add_br_email")
+        with ab2:
+            br_alias = st.text_input("Apodo (ej: Principal, Demo 1)", max_chars=40, key="add_br_alias")
+            br_pass = st.text_input("Contraseña (no se guarda ni se muestra)", type="password", key="add_br_pass")
+        if st.button("Guardar y conectar (1 intento seguro)", type="primary", use_container_width=True, key="add_br_save"):
+            same_br = sum(1 for x in brokers_list if x["broker"] == br_name)
+            if not br_alias.strip() or not br_email.strip() or not br_pass:
+                st.warning("Completa apodo, correo y contraseña.")
+            elif any(x["alias"].lower() == br_alias.strip().lower() for x in brokers_list):
+                st.warning("Ese apodo ya existe. Elige otro.")
+            elif same_br >= 5:
+                st.warning(f"Límite de 5 conexiones alcanzado para {br_name}.")
+            else:
+                login_url = "https://auth.iqoption.com/api/v2/login" if br_name == "IQ Option" else "https://api.trade.exnova.com/v2/login"
+                status_res, reason_res, ssid_got = "Error", "", ""
+                try:
+                    rr = requests.post(login_url, json={"identifier": br_email.strip(), "password": br_pass}, timeout=10)
+                    if rr.status_code == 200:
+                        data_j = rr.json()
+                        ssid_got = str(data_j.get("ssid") or rr.cookies.get("ssid") or "").strip()
+                        if ssid_got:
+                            status_res = "Conectada"
+                            reason_res = f"Sesión {new_mode}"
+                            if br_name == "IQ Option":
+                                os.environ["IQ_OPTION_SSID"] = ssid_got
+                        else:
+                            status_res = "Error"
+                            reason_res = "2FA o sin SSID"
+                    elif rr.status_code in (401, 403):
+                        status_res = "Error"
+                        reason_res = "Credenciales rechazadas (1 intento)"
+                    else:
+                        status_res = "Error"
+                        reason_res = f"HTTP {rr.status_code}"
+                except Exception as exc:
+                    status_res = "Error"
+                    reason_res = "Sin respuesta del broker"
+                parts = br_email.strip().split("@")
+                masked = (parts[0][:2] + "***@" + parts[1]) if len(parts) == 2 else "***"
+                brokers_list.append({
+                    "broker": br_name,
+                    "alias": br_alias.strip(),
+                    "email_masked": masked,
+                    "mode": new_mode,
+                    "status": status_res,
+                    "reason": reason_res,
+                    "ssid": ssid_got,
+                })
+                st.session_state["atlas_brokers"] = brokers_list
+                if status_res == "Conectada":
+                    st.success(f"✅ {br_alias.strip()} ({br_name}) conectada en modo {new_mode}.")
+                else:
+                    st.error(f"No se pudo conectar: {reason_res}")
+                st.rerun()
+
+    st.markdown("### ⚡ Preferencias de Trading")
+    pt1, pt2, pt3 = st.columns(3)
+    with pt1:
+        st.session_state["pref_trade_amount"] = st.number_input("Monto por defecto ($)", min_value=1.0, max_value=10000.0, value=float(st.session_state.get("pref_trade_amount", 10.0)), step=1.0, key="cfg_pref_amt")
+    with pt2:
+        st.session_state["pref_expiry"] = st.selectbox("Expiración por defecto", ["1m", "2m", "5m", "15m", "30m", "60m"], index=0, key="cfg_pref_exp")
+    with pt3:
+        st.session_state["pref_confirm_trade"] = st.toggle("Confirmar antes de operar", value=st.session_state.get("pref_confirm_trade", True), key="cfg_pref_conf")
 
     with st.expander("🔧 Conexiones avanzadas (opcional)", expanded=False):
         st.session_state["elevenlabs_key"] = st.text_input(
