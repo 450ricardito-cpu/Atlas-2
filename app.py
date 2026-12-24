@@ -932,7 +932,7 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
 
 
 ELEVENLABS_VOICE_FEMALE = "ByzPpv6d6pT90CCpgb7k"
-ELEVENLABS_VOICE_MALE = "5IVIDaJ9euE4sYMwKwGA"
+ELEVENLABS_VOICE_MALE = "bfGb7JTLUnZebZRiFYyq"
 ELEVENLABS_VOICE_ID = ELEVENLABS_VOICE_FEMALE
 
 
@@ -987,8 +987,24 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
     if not show_orb:
         auto_attr = "autoplay" if autoplay else ""
         components.html(
-            f'<audio id="atlas_hero_audio" {auto_attr} controls style="width:100%;height:34px;margin-top:6px;border-radius:10px;opacity:0.88;"><source src="data:audio/mp3;base64,{b64}" type="audio/mpeg"></audio>',
-            height=48,
+            f"""
+            <audio id="atlas_hero_audio" {auto_attr} playsinline style="display:none;width:0;height:0;visibility:hidden;">
+              <source src="data:audio/mp3;base64,{b64}" type="audio/mpeg">
+            </audio>
+            <script>
+              (function(){{
+                const a = document.getElementById("atlas_hero_audio");
+                if (!a) return;
+                const tryPlay = () => a.play().catch(() => {{}});
+                tryPlay();
+                try {{
+                  window.parent.document.addEventListener("pointerdown", tryPlay, {{ once: true }});
+                  window.parent.document.addEventListener("keydown", tryPlay, {{ once: true }});
+                }} catch(e) {{}}
+              }})();
+            </script>
+            """,
+            height=0,
         )
         return
     uid = f"orb_{abs(hash(b64[:48] + spoken_text[:24]))}"
@@ -3732,7 +3748,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v111 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v112 / Ext v12
   </div>
 </div>
 """,
