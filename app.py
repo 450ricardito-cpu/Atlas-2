@@ -1301,12 +1301,12 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str) -> bytes:
-    """Sintetiza audio TTS y lo cachea 1 hora para carga instantánea en saludos y respuestas."""
-    if el_key:
+def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id: str) -> tuple[bytes, str]:
+    """Sintetiza audio TTS y lo cachea 1 hora incluyendo el voice_id real en la clave."""
+    el_err = ""
+    if el_key and el_voice_id:
         try:
-            active_el_voice = ELEVENLABS_VOICE_MALE if v_gender == "Hombre" else ELEVENLABS_VOICE_FEMALE
-            url = f"https://api.elevenlabs.io/v1/text-to-speech/{active_el_voice}"
+            url = f"https://api.elevenlabs.io/v1/text-to-speech/{el_voice_id}"
             headers = {
                 "xi-api-key": el_key.strip(),
                 "Content-Type": "application/json",
@@ -1322,11 +1322,25 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str) -> bytes:
                     "use_speaker_boost": True,
                 },
             }
-            resp = requests.post(url, json=payload, headers=headers, timeout=8)
+            resp = requests.post(url, json=payload, headers=headers, timeout=12)
             if resp.status_code == 200 and resp.content:
-                return resp.content
-        except Exception:
-            pass
+                return resp.content, f"elevenlabs:{el_voice_id}"
+            else:
+                el_err = f"HTTP {resp.status_code}"
+                try:
+                    detail = resp.json().get("detail", {})
+                    if isinstance(detail, dict) and detail.get("message"):
+                        el_err += f" ({detail['message'][:90]})"
+                    elif isinstance(detail, str):
+                        el_err += f" ({detail[:90]})"
+                except Exception:
+                    pass
+                print(f"[ATLAS TTS] ElevenLabs falló: {el_err}")
+        except Exception as exc:
+            el_err = str(exc)[:80]
+            print(f"[ATLAS TTS] ElevenLabs excepción: {el_err}")
+    elif not el_key:
+        el_err = "sin ELEVENLABS_API_KEY"
 
     try:
         import edge_tts
@@ -1363,7 +1377,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str) -> bytes:
             audio_bytes = _run_edge_sync()
 
         if audio_bytes:
-            return audio_bytes
+            return audio_bytes, f"edge_fallback ({el_err})"
     except Exception:
         pass
 
@@ -1374,9 +1388,9 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str) -> bytes:
         tts = gTTS(text=speech_text, lang="es", slow=False)
         tts.write_to_fp(buf)
         buf.seek(0)
-        return buf.read()
+        return buf.read(), f"gtts_fallback ({el_err})"
     except Exception:
-        return b""
+        return b"", f"error ({el_err})"
 
 
 def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb: bool = True):
@@ -1392,7 +1406,9 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
         return
     el_key = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
     v_gender = st.session_state.get("voice_gender", "Hombre")
-    audio_bytes = _cached_tts_audio(speech_text, v_gender, el_key)
+    active_el_voice = ELEVENLABS_VOICE_MALE if v_gender == "Hombre" else ELEVENLABS_VOICE_FEMALE
+    audio_bytes, tts_src = _cached_tts_audio(speech_text, v_gender, el_key, active_el_voice)
+    st.session_state["_last_tts_source"] = tts_src
     if audio_bytes:
         _render_voice_wave(audio_bytes, spoken_text=display_text, autoplay=autoplay, show_orb=show_orb)
 
@@ -2456,6 +2472,7 @@ if st.session_state["user"] is None:
                                     st.session_state["voice_gender"] = new_vg
                                     st.session_state["_announce_voice_change"] = new_vg
                                     st.rerun()
+                                st.caption(f"Voz activa: {st.session_state.get('_last_tts_source', 'pendiente')}")
                                 if st.button("🧹 Limpiar chat", key="hero_clr_btn", use_container_width=True):
                                     st.session_state["public_chat_history"] = []
                                     _save_public_chat([])
@@ -3748,7 +3765,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v114 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v115 / Ext v12
   </div>
 </div>
 """,
