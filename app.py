@@ -1316,9 +1316,9 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str) -> bytes:
                 "text": speech_text,
                 "model_id": "eleven_multilingual_v2",
                 "voice_settings": {
-                    "stability": 0.36,
-                    "similarity_boost": 0.84,
-                    "style": 0.35,
+                    "stability": 0.44,
+                    "similarity_boost": 0.86,
+                    "style": 0.22,
                     "use_speaker_boost": True,
                 },
             }
@@ -1333,7 +1333,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str) -> bytes:
         from concurrent.futures import ThreadPoolExecutor
 
         async def _gen_edge_voice(voice_name: str) -> bytes:
-            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+8%", pitch="+0Hz")
+            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+6%", pitch="-4Hz" if v_gender == "Hombre" else "+0Hz")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -3748,7 +3748,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v112 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v113 / Ext v12
   </div>
 </div>
 """,
