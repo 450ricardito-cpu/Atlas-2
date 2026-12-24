@@ -2239,6 +2239,183 @@ if st.session_state["user"] is None:
                         height=268,
                     )
 
+                components.html(
+                    """
+                    <!doctype html>
+                    <html>
+                    <head>
+                      <meta charset="utf-8" />
+                      <style>
+                        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+                        body { background: transparent; overflow: hidden; }
+                        .hero {
+                          position: relative; width: 100%; height: 326px; border-radius: 26px;
+                          background: radial-gradient(circle at 50% 48%, rgba(16,185,129,0.14) 0%, rgba(8,14,26,0.94) 55%, #05070B 100%);
+                          border: 1px solid rgba(255,255,255,0.10);
+                          overflow: hidden;
+                          display: flex; flex-direction: column; align-items: center; justify-content: center;
+                          box-shadow: 0 28px 80px rgba(0,0,0,0.68), inset 0 1px 0 rgba(255,255,255,0.14);
+                        }
+                        canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+                        .copy {
+                          position: relative; z-index: 3; text-align: center;
+                          max-width: 680px; padding: 0 24px; pointer-events: none;
+                        }
+                        .eyebrow {
+                          display: inline-flex; align-items: center; gap: 6px;
+                          padding: 4px 12px; border-radius: 999px;
+                          background: rgba(16,185,129,0.12); border: 1px solid rgba(74,222,128,0.34);
+                          color: #86EFAC; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+                          text-transform: uppercase; margin-bottom: 14px;
+                          backdrop-filter: blur(8px);
+                        }
+                        .dot { width: 6px; height: 6px; border-radius: 50%; background: #4ADE80; box-shadow: 0 0 10px #4ADE80; animation: pulse 1.6s infinite; }
+                        @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.75); } }
+                        .headline {
+                          font-size: clamp(26px, 3.6vw, 42px); font-weight: 800; line-height: 1.08;
+                          letter-spacing: -0.03em; color: #F8FAFC;
+                          text-shadow: 0 8px 34px rgba(0,0,0,0.85);
+                          transition: opacity 0.45s ease, transform 0.45s ease;
+                        }
+                        .headline span {
+                          background: linear-gradient(90deg, #4ADE80, #A3E635, #38BDF8);
+                          -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+                        }
+                        .sub {
+                          margin-top: 10px; font-size: 13.5px; color: #CBD5E1; font-weight: 500;
+                          text-shadow: 0 2px 12px rgba(0,0,0,0.9);
+                        }
+                        .chips {
+                          position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px;
+                          justify-content: center; margin-top: 18px;
+                        }
+                        .chip {
+                          font-size: 10.5px; font-weight: 700; color: #E2E8F0;
+                          padding: 4px 11px; border-radius: 999px;
+                          background: rgba(15,23,42,0.72); border: 1px solid rgba(255,255,255,0.12);
+                          backdrop-filter: blur(8px);
+                        }
+                      </style>
+                    </head>
+                    <body>
+                      <div class="hero" id="hero">
+                        <canvas id="c"></canvas>
+                        <div class="copy">
+                          <div class="eyebrow"><span class="dot"></span> ATLAS · ROJAS CORPORATION</div>
+                          <div class="headline" id="hl">Cada operación merece <span>datos reales.</span></div>
+                          <div class="sub">Análisis cuantitativo en Spot, Futuros y OTC conectado con tu extensión en vivo.</div>
+                        </div>
+                        <div class="chips">
+                          <span class="chip">Spot &amp; Futuros</span>
+                          <span class="chip">OTC en vivo</span>
+                          <span class="chip">16 Criterios</span>
+                          <span class="chip">Sincronización v12</span>
+                        </div>
+                      </div>
+                      <script>
+                        const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+                        let W = 0, H = 0, mx = 0, my = 0;
+                        function resize() {
+                          const r = cv.parentElement.getBoundingClientRect();
+                          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                          W = r.width; H = r.height;
+                          cv.width = W * dpr; cv.height = H * dpr;
+                          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                        }
+                        resize();
+                        window.addEventListener("resize", resize);
+                        document.getElementById("hero").addEventListener("mousemove", (e) => {
+                          const r = cv.parentElement.getBoundingClientRect();
+                          mx = ((e.clientX - r.left) / r.width - 0.5) * 28;
+                          my = ((e.clientY - r.top) / r.height - 0.5) * 18;
+                        });
+
+                        // 260 Fibonacci 3D glowing sphere particles (floating vortex orb)
+                        const N = 260, pts = [];
+                        for (let i = 0; i < N; i++) {
+                          const phi = Math.acos(1 - 2 * (i + 0.5) / N);
+                          const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+                          pts.push({
+                            x: Math.sin(phi) * Math.cos(theta),
+                            y: Math.sin(phi) * Math.sin(theta),
+                            z: Math.cos(phi),
+                            hue: i % 3 === 0 ? "74,222,128" : (i % 3 === 1 ? "56,189,248" : "163,230,53")
+                          });
+                        }
+
+                        let t = 0;
+                        function frame() {
+                          t += 0.011;
+                          ctx.clearRect(0, 0, W, H);
+                          const cx = W / 2 + mx * 0.6;
+                          const cy = H / 2 + Math.sin(t * 1.4) * 7 + my * 0.5;
+                          const R = Math.min(W, H) * 0.34;
+
+                          // Soft emerald ambient glow behind floating orb
+                          const g = ctx.createRadialGradient(cx, cy, R * 0.15, cx, cy, R * 1.65);
+                          g.addColorStop(0, "rgba(74,222,128,0.28)");
+                          g.addColorStop(0.5, "rgba(56,189,248,0.10)");
+                          g.addColorStop(1, "rgba(5,7,11,0)");
+                          ctx.fillStyle = g;
+                          ctx.beginPath(); ctx.arc(cx, cy, R * 1.65, 0, Math.PI * 2); ctx.fill();
+
+                          // Orbital ring + moving luminous nodes
+                          ctx.strokeStyle = "rgba(134,239,172,0.20)";
+                          ctx.lineWidth = 1.2;
+                          ctx.beginPath(); ctx.ellipse(cx, cy, R * 1.38, R * 0.42, -0.18, 0, Math.PI * 2); ctx.stroke();
+
+                          for (let k = 0; k < 3; k++) {
+                            const a = t * (k % 2 === 0 ? 1.2 : -0.9) + k * 2.09;
+                            const ox = cx + Math.cos(a) * R * 1.38 * Math.cos(-0.18) - Math.sin(a) * R * 0.42 * Math.sin(-0.18);
+                            const oy = cy + Math.cos(a) * R * 1.38 * Math.sin(-0.18) + Math.sin(a) * R * 0.42 * Math.cos(-0.18);
+                            ctx.fillStyle = k === 0 ? "#4ADE80" : (k === 1 ? "#A3E635" : "#38BDF8");
+                            ctx.beginPath(); ctx.arc(ox, oy, 3.2, 0, Math.PI * 2); ctx.fill();
+                          }
+
+                          // 3D rotating particle sphere
+                          const cosY = Math.cos(t), sinY = Math.sin(t);
+                          const cosX = Math.cos(t * 0.35), sinX = Math.sin(t * 0.35);
+                          for (const p of pts) {
+                            const x1 = p.x * cosY - p.z * sinY;
+                            const z1 = p.x * sinY + p.z * cosY;
+                            const y2 = p.y * cosX - z1 * sinX;
+                            const z2 = p.y * sinX + z1 * cosX;
+                            const depth = (z2 + 1.3) / 2.3;
+                            const sx = cx + x1 * R;
+                            const sy = cy + y2 * R;
+                            ctx.fillStyle = `rgba(${p.hue}, ${0.16 + depth * 0.78})`;
+                            ctx.beginPath();
+                            ctx.arc(sx, sy, 1.1 + depth * 2.1, 0, Math.PI * 2);
+                            ctx.fill();
+                          }
+                          requestAnimationFrame(frame);
+                        }
+                        frame();
+
+                        // Smooth rotating editorial headlines (MailStrike-style)
+                        const lines = [
+                          'Cada operación merece <span>datos reales.</span>',
+                          'Lee velas en vivo <span>directo del broker.</span>',
+                          'Precisión en Futuros, <span>Spot y OTC.</span>',
+                          'Disciplina primero. <span>Ecosistema ATLAS.</span>'
+                        ];
+                        let idx = 0;
+                        const hl = document.getElementById("hl");
+                        setInterval(() => {
+                          hl.style.opacity = "0"; hl.style.transform = "translateY(8px)";
+                          setTimeout(() => {
+                            idx = (idx + 1) % lines.length;
+                            hl.innerHTML = lines[idx];
+                            hl.style.opacity = "1"; hl.style.transform = "translateY(0)";
+                          }, 420);
+                        }, 3600);
+                      </script>
+                    </body>
+                    </html>
+                    """,
+                    height=340,
+                    scrolling=False,
+                )
                 st.markdown('<div class="ag-stage" style="padding-top:0.95rem;"><div class="ag-comet"></div>', unsafe_allow_html=True)
 
                 with st.container(key="gemini_prompt_box"):
@@ -3520,7 +3697,7 @@ if _pending_welcome and active_tab == "Nube":
 
 st.markdown(
     f"""
-<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:18px 22px;margin-bottom:12px;border-radius:18px;background:linear-gradient(115deg,#0B1426 0%,#0F1D36 52%,#102A43 100%);border:1px solid rgba(148,163,184,0.18);box-shadow:0 14px 34px rgba(0,0,0,0.28);">
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:18px 22px;margin-bottom:12px;border-radius:18px;background:linear-gradient(115deg,#07101E 0%,#0D1B2A 48%,#0B2823 100%);background-size:180% 180%;border:1px solid rgba(148,163,184,0.18);box-shadow:0 14px 34px rgba(0,0,0,0.28);">
   <div style="display:flex;align-items:center;gap:14px;">
     {a_logo_64}
     <div>
@@ -3593,7 +3770,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v107 / Ext v12
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v108 / Ext v12
   </div>
 </div>
 """,
