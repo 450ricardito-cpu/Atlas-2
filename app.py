@@ -3541,39 +3541,42 @@ with st.sidebar:
         st.session_state["theme_manually_picked"] = True
         st.rerun()
 
-    sb_q = st.text_input("Buscar", placeholder="🔍 Buscar...", key="sb_search_q", label_visibility="collapsed").strip().lower()
-    st.markdown('<div class="gsb-lbl">MENÚ</div>', unsafe_allow_html=True)
+    st.markdown('<div class="gsb-lbl" style="margin-top:8px;">MENÚ</div>', unsafe_allow_html=True)
+
+    is_home_in = st.session_state["active_view"] == "home_ui"
+    if st.button("🏠 Inicio", key="sb_home_ui", use_container_width=True, type="primary" if is_home_in else "secondary"):
+        st.session_state["active_view"] = "home_ui"
+        st.rerun()
+
+    is_perf = st.session_state["active_view"] == "performance"
+    if st.button("📊 Rendimiento", key="sb_perf", use_container_width=True, type="primary" if is_perf else "secondary"):
+        st.session_state["active_view"] = "performance"
+        st.rerun()
 
     sb_items = [
-        ("Spot", "⚡ Spot", "dashboard"),
-        ("Futuros", "📈 Futuros", "dashboard"),
-        ("OTC", "📷 OTC", "dashboard"),
-        ("Nube", "☁️ Nube", "dashboard"),
+        ("Spot", "⚡ Spot"),
+        ("Futuros", "📈 Futuros"),
+        ("OTC", "🤖 Bot"),
     ]
-    for tab_id, tab_lbl, _ in sb_items:
-        if sb_q and sb_q not in tab_lbl.lower():
-            continue
+    for tab_id, tab_lbl in sb_items:
         is_active = active_tab == tab_id and st.session_state["active_view"] == "dashboard"
         if st.button(tab_lbl, key=f"sb_{tab_id}", use_container_width=True, type="primary" if is_active else "secondary"):
             st.session_state["market_tab"] = tab_id
             st.session_state["active_view"] = "dashboard"
             st.rerun()
 
-    st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
-    st.markdown('<div class="gsb-lbl">CUENTA</div>', unsafe_allow_html=True)
-
-    is_home_in = st.session_state["active_view"] == "home_ui"
-    if st.button("🏠 Inicio", key="sb_home_ui", use_container_width=True, type="primary" if is_home_in else "secondary"):
-        st.session_state["active_view"] = "home_ui"
-        st.rerun()
-    is_perf = st.session_state["active_view"] == "performance"
-    if st.button("📊 Rendimiento", key="sb_perf", use_container_width=True, type="primary" if is_perf else "secondary"):
-        st.session_state["active_view"] = "performance"
-        st.rerun()
     is_cfg = st.session_state["active_view"] == "settings"
     if st.button("⚙️ Configuración", key="sb_cfg", use_container_width=True, type="primary" if is_cfg else "secondary"):
         st.session_state["active_view"] = "settings"
         st.rerun()
+
+    is_wal = st.session_state["active_view"] == "wallet"
+    if st.button("💳 Wallet", key="sb_wallet", use_container_width=True, type="primary" if is_wal else "secondary"):
+        st.session_state["active_view"] = "wallet"
+        st.rerun()
+
+    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+    st.markdown('<div class="gsb-lbl">CUENTA</div>', unsafe_allow_html=True)
 
     is_prof = st.session_state["active_view"] == "profile"
     if st.button("👤 Mi Perfil", key="sb_prof", use_container_width=True, type="primary" if is_prof else "secondary"):
@@ -3685,7 +3688,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v122 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v124 / Ext v15
   </div>
 </div>
 """,
@@ -3732,191 +3735,521 @@ if st.session_state["active_view"] == "profile":
     st.stop()
 
 
-# --- VISTA INTERNA: INICIO (DISEÑO VOLTREX · v122) ---
+# --- VISTA INTERNA: INICIO (OBSIDIAN WEB3 REAL-TIME · v124) ---
 if st.session_state["active_view"] == "home_ui":
+    import json as _json_vx
+    from datetime import datetime as _dt_vx
+
+    if "home_tf" not in st.session_state:
+        st.session_state["home_tf"] = "1h"
+
+    @st.cache_data(ttl=20, show_spinner=False)
+    def _fetch_vx_live(tf="1h"):
+        candles = []
+        vols = []
+        tickers = {}
+        try:
+            rk = requests.get(
+                "https://api.binance.com/api/v3/klines",
+                params={"symbol": "BTCUSDT", "interval": tf, "limit": 56},
+                timeout=6,
+            )
+            if rk.status_code == 200:
+                for row in rk.json():
+                    ts_ms = int(row[0])
+                    dt_lbl = _dt_vx.utcfromtimestamp(ts_ms / 1000.0).strftime(
+                        "%d %b %H:%M" if tf in ("15m", "1h", "4h") else "%d %b"
+                    )
+                    candles.append([
+                        float(row[1]),  # open
+                        float(row[4]),  # close
+                        float(row[3]),  # low
+                        float(row[2]),  # high
+                        dt_lbl,         # label
+                    ])
+                    vols.append(float(row[5]))
+        except Exception:
+            pass
+        for sym in ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT"):
+            try:
+                rt = requests.get(
+                    "https://api.binance.com/api/v3/ticker/24hr",
+                    params={"symbol": sym},
+                    timeout=5,
+                )
+                if rt.status_code == 200:
+                    dj = rt.json()
+                    tickers[sym] = {
+                        "price": float(dj.get("lastPrice", 0)),
+                        "chg": float(dj.get("priceChangePercent", 0)),
+                        "high": float(dj.get("highPrice", 0)),
+                        "low": float(dj.get("lowPrice", 0)),
+                        "qvol": float(dj.get("quoteVolume", 0)),
+                    }
+            except Exception:
+                pass
+        return candles, vols, tickers
+
+    @st.cache_data(ttl=45, show_spinner=False)
+    def _fetch_vx_sparks():
+        sp = {}
+        for sym in ("ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT"):
+            try:
+                rs = requests.get(
+                    "https://api.binance.com/api/v3/klines",
+                    params={"symbol": sym, "interval": "1h", "limit": 20},
+                    timeout=5,
+                )
+                if rs.status_code == 200:
+                    sp[sym] = [float(r[4]) for r in rs.json()]
+            except Exception:
+                pass
+        return sp
+
+    _cur_tf = st.session_state["home_tf"]
+    _tf_cols = st.columns([0.62, 0.095, 0.095, 0.095, 0.095])
+    with _tf_cols[0]:
+        st.markdown(
+            '<div style="font-size:0.78rem;color:#7D8A74;font-weight:700;padding-top:8px;letter-spacing:0.06em;">'
+            '● MERCADO EN VIVO · VELAS JAPONESAS · BINANCE</div>',
+            unsafe_allow_html=True,
+        )
+    for _idx, (_lbl, _val) in enumerate([("15m", "15m"), ("1H", "1h"), ("4H", "4h"), ("1D", "1d")]):
+        with _tf_cols[_idx + 1]:
+            if st.button(
+                _lbl,
+                key=f"home_tf_{_val}",
+                type="primary" if _cur_tf == _val else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state["home_tf"] = _val
+                st.rerun()
+
+    _vx_candles, _vx_vols, _vx_ticks = _fetch_vx_live(_cur_tf)
+    _vx_sparks = _fetch_vx_sparks()
+
+    _btc = _vx_ticks.get("BTCUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
+    _eth = _vx_ticks.get("ETHUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
+    _sol = _vx_ticks.get("SOLUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
+    _xrp = _vx_ticks.get("XRPUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
+    _bnb = _vx_ticks.get("BNBUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
+
+    def _fmt_p(v, d=2):
+        return f"${v:,.{d}f}" if v > 0 else "—"
+
+    def _fmt_b(v):
+        if v >= 1e9:
+            return f"${v/1e9:,.2f}B"
+        if v >= 1e6:
+            return f"${v/1e6:,.1f}M"
+        return "—"
+
+    # Real session stats or real 24h range position for the semi-circle gauge
+    _ops_h = st.session_state.get("atlas_ops_log", [])
+    _wins_h = sum(1 for o in _ops_h if float(o.get("pnl", 0)) > 0)
+    _losses_h = sum(1 for o in _ops_h if float(o.get("pnl", 0)) < 0)
+    if (_wins_h + _losses_h) > 0:
+        _gauge_pct = round((_wins_h / (_wins_h + _losses_h)) * 100.0, 1)
+        _gauge_label = "Win Rate Sesión"
+        _g_left_lbl, _g_left_val = "Ganadas", str(_wins_h)
+        _g_right_lbl, _g_right_val = "Perdidas", str(_losses_h)
+    else:
+        _rng24 = max(1e-6, _btc["high"] - _btc["low"])
+        _gauge_pct = round(max(0.0, min(100.0, ((_btc["price"] - _btc["low"]) / _rng24) * 100.0)), 1) if _btc["price"] > 0 else 50.0
+        _gauge_label = "Posición Rango 24h"
+        _g_left_lbl, _g_left_val = "Mín 24h", _fmt_p(_btc["low"], 0)
+        _g_right_lbl, _g_right_val = "Máx 24h", _fmt_p(_btc["high"], 0)
+
+    _c_json = _json_vx.dumps(_vx_candles)
+    _v_json = _json_vx.dumps(_vx_vols[-18:])
+    _s_json = _json_vx.dumps(_vx_sparks)
+    _btc_col = "#B8FF3C" if _btc["chg"] >= 0 else "#F43F5E"
+    _btc_arr = "▲" if _btc["chg"] >= 0 else "▼"
+    _range_pct = (((_btc["high"] - _btc["low"]) / _btc["low"]) * 100.0) if _btc["low"] > 0 else 0.0
+    _mode_lbl = st.session_state.get("broker_acct_mode", "DEMO")
+    _tf_disp = {"15m": "15M", "1h": "1H", "4h": "4H", "1d": "1D"}.get(_cur_tf, _cur_tf.upper())
+    _src_tag = "EN VIVO" if _vx_candles else "SIN FEED"
+
+    def _chg_html(c):
+        col = "#B8FF3C" if c >= 0 else "#F43F5E"
+        bg = "rgba(184,255,60,0.12)" if c >= 0 else "rgba(244,63,94,0.14)"
+        ar = "▲" if c >= 0 else "▼"
+        return f'<span style="color:{col};background:{bg};padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">{ar} {c:+.2f}%</span>'
+
     components.html(
-        """
+        f"""
         <!doctype html>
         <html><head><meta charset="utf-8"/>
         <style>
-          *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}
-          html,body{background:transparent;color:#F8FAFC;overflow:hidden;}
-          .outer{
-            border-radius:26px;padding:18px;
+          *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}}
+          html,body{{background:transparent;color:#F3F6EF;overflow:hidden;}}
+          .shell{{
+            border-radius:20px;padding:16px 18px;
             background:
-              radial-gradient(circle at 18% 12%, rgba(168,85,247,0.42) 0%, transparent 44%),
-              radial-gradient(circle at 86% 22%, rgba(124,58,237,0.34) 0%, transparent 46%),
-              radial-gradient(circle at 75% 88%, rgba(236,72,153,0.20) 0%, transparent 42%),
-              linear-gradient(145deg, #1E1642 0%, #0D0E21 48%, #070814 100%);
-            border:1px solid rgba(196,181,253,0.22);
-            box-shadow:0 34px 90px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.16);
-          }
-          .nav{display:flex;justify-content:space-between;align-items:center;padding:4px 8px 14px 8px;}
-          .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:-0.02em;}
-          .logo{width:24px;height:24px;border-radius:50%;border:2.5px solid #FBBF24;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#FBBF24;font-weight:900;}
-          .tabs{display:flex;gap:16px;font-size:11.5px;color:rgba(226,232,240,0.68);font-weight:600;}
-          .tabs .on{color:#FFF;padding:5px 13px;border-radius:999px;background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.14);}
-          .wallet{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);font-size:11px;font-weight:600;color:#E2E8F0;}
-          .grid{display:grid;grid-template-columns:1fr 278px;gap:14px;}
-          .chart-card{
-            background:rgba(10,11,26,0.62);border:1px solid rgba(196,181,253,0.14);
-            border-radius:20px;padding:16px 18px 12px 18px;backdrop-filter:blur(18px);
-          }
-          .pair-row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
-          .pair-name{display:flex;align-items:center;gap:7px;font-size:12px;color:rgba(226,232,240,0.80);font-weight:700;}
-          .bdot{width:18px;height:18px;border-radius:50%;background:#F59E0B;color:#111;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;}
-          .price{font-size:32px;font-weight:700;letter-spacing:-0.03em;margin-top:4px;display:flex;align-items:center;gap:10px;}
-          .chg{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,184,166,0.18);color:#5EEAD4;border:1px solid rgba(45,212,191,0.32);}
-          .tfs{display:flex;gap:6px;}
-          .tf{font-size:10.5px;font-weight:700;color:rgba(226,232,240,0.60);padding:4px 8px;border-radius:999px;}
-          .tf.on{background:#FFF;color:#0F172A;}
-          .ticket{
-            background:rgba(13,13,30,0.68);border:1px solid rgba(196,181,253,0.18);
-            border-radius:20px;padding:14px;backdrop-filter:blur(22px);
-            display:flex;flex-direction:column;gap:10px;
-          }
-          .bs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(255,255,255,0.06);padding:3px;border-radius:999px;}
-          .bs div{text-align:center;font-size:10.5px;font-weight:800;padding:6px 0;border-radius:999px;color:rgba(226,232,240,0.65);}
-          .bs .act{background:#FFFFFF;color:#0F172A;}
-          .box{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);border-radius:14px;padding:9px 11px;}
-          .blbl{font-size:9.5px;color:rgba(226,232,240,0.60);display:flex;justify-content:space-between;font-weight:600;}
-          .bval{font-size:19px;font-weight:700;margin-top:3px;color:#FFF;}
-          .chips{display:flex;gap:4px;margin-top:7px;}
-          .chip{flex:1;text-align:center;font-size:9px;font-weight:700;padding:3px 0;border-radius:999px;background:rgba(255,255,255,0.06);color:#CBD5E1;}
-          .chip.on{background:#FFF;color:#0F172A;}
-          .slider{height:4px;border-radius:999px;background:rgba(255,255,255,0.14);margin-top:9px;position:relative;}
-          .slider i{position:absolute;left:0;top:0;height:4px;width:52%;background:linear-gradient(90deg,#A855F7,#FBBF24);border-radius:999px;}
-          .slider b{position:absolute;left:50%;top:-4px;width:12px;height:12px;border-radius:50%;background:#FFF;box-shadow:0 0 10px #FFF;}
-          .place{width:100%;padding:10px 0;border:none;border-radius:999px;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(255,255,255,0.18);}
-          .meta{display:flex;justify-content:space-between;font-size:9.5px;color:rgba(226,232,240,0.62);padding:1px 2px;}
-          .meta b{color:#F8FAFC;}
-          .minis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px;}
-          .mcard{background:rgba(12,12,28,0.66);border:1px solid rgba(196,181,253,0.14);border-radius:16px;padding:11px 12px;}
-          .mtop{display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:700;color:rgba(226,232,240,0.82);}
-          .mval{font-size:18px;font-weight:700;margin-top:5px;letter-spacing:-0.02em;}
+              radial-gradient(ellipse at 50% -10%, rgba(184,255,60,0.08) 0%, transparent 52%),
+              linear-gradient(180deg, #070807 0%, #050605 100%);
+            border:1px solid rgba(255,255,255,0.07);
+            box-shadow:0 24px 60px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06);
+          }}
+          .topbar{{
+            display:flex;justify-content:space-between;align-items:center;
+            padding:0 2px 12px 2px;border-bottom:1px solid rgba(255,255,255,0.06);margin-bottom:14px;
+          }}
+          .brand{{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;letter-spacing:-0.01em;}}
+          .dotlogo{{width:22px;height:22px;border-radius:6px;background:rgba(184,255,60,0.14);border:1px solid rgba(184,255,60,0.45);display:inline-flex;align-items:center;justify-content:center;color:#B8FF3C;font-size:11px;font-weight:900;}}
+          .meta-right{{display:flex;align-items:center;gap:8px;}}
+          .pill{{font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:#C9D3C0;letter-spacing:0.05em;}}
+          .pill.live{{border-color:rgba(184,255,60,0.32);background:rgba(184,255,60,0.08);color:#B8FF3C;}}
+          .hero-head{{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;}}
+          .hero-sub{{font-size:11px;color:#78836F;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:3px;}}
+          .hero-price{{font-size:34px;font-weight:700;letter-spacing:-0.03em;color:#F6F9F2;display:flex;align-items:center;gap:12px;}}
+          .hero-chg{{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;color:{_btc_col};background:{'rgba(184,255,60,0.12)' if _btc['chg']>=0 else 'rgba(244,63,94,0.14)'};border:1px solid {'rgba(184,255,60,0.28)' if _btc['chg']>=0 else 'rgba(244,63,94,0.28)'};}}
+          .chart-wrap{{position:relative;width:100%;height:265px;}}
+          #tip{{
+            display:none;position:absolute;top:8px;left:10px;pointer-events:none;
+            background:rgba(10,12,10,0.92);border:1px solid rgba(184,255,60,0.28);
+            border-radius:10px;padding:6px 10px;font-size:10.5px;color:#E7EFE0;line-height:1.45;
+          }}
+          .slider-bar{{
+            margin:8px 0 14px 0;height:4px;border-radius:999px;background:rgba(255,255,255,0.06);
+            position:relative;overflow:hidden;
+          }}
+          .slider-thumb{{
+            position:absolute;left:30%;width:40%;height:100%;border-radius:999px;
+            background:linear-gradient(90deg, rgba(184,255,60,0.35), #E9F5D8, rgba(184,255,60,0.35));
+          }}
+          .bento{{display:grid;grid-template-columns:1.15fr 1fr 1.05fr 1fr;gap:12px;}}
+          .stack{{display:flex;flex-direction:column;gap:10px;}}
+          .card{{
+            background:#0B0D0A;border:1px solid rgba(255,255,255,0.065);
+            border-radius:14px;padding:12px 13px;position:relative;overflow:hidden;
+          }}
+          .ctitle{{font-size:10.5px;color:#7D8874;font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;}}
+          .crow{{display:flex;justify-content:space-between;align-items:center;}}
+          .cname{{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#EEF3E9;}}
+          .ico{{width:24px;height:24px;border-radius:7px;background:rgba(184,255,60,0.10);border:1px solid rgba(184,255,60,0.22);color:#B8FF3C;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}}
+          .cprice{{font-size:15px;font-weight:700;color:#F3F6EF;margin-top:4px;letter-spacing:-0.02em;}}
+          .kpi-big{{font-size:21px;font-weight:700;color:#F3F6EF;letter-spacing:-0.02em;margin-bottom:6px;}}
+          .gwrap{{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:2px;}}
+          .gpct{{font-size:22px;font-weight:800;color:#F3F6EF;margin-top:-26px;letter-spacing:-0.02em;}}
+          .gsub{{font-size:10px;color:#7D8874;font-weight:600;margin-top:2px;}}
+          .mini-pair{{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:12px;}}
+          .mpill{{background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);border-radius:9px;padding:7px 8px;text-align:center;}}
+          .mpl{{font-size:9.5px;color:#78836F;font-weight:600;}}
+          .mpv{{font-size:12px;color:#EEF3E9;font-weight:700;margin-top:2px;}}
+          .wrow{{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);}}
+          .wrow:last-child{{border-bottom:none;padding-bottom:2px;}}
+          .wleft{{display:flex;align-items:center;gap:8px;}}
+          .wsym{{font-size:11.5px;font-weight:700;color:#EEF3E9;}}
+          .wsub{{font-size:9.5px;color:#6E7866;}}
+          .wright{{text-align:right;}}
+          .wpx{{font-size:11.5px;font-weight:700;color:#F3F6EF;}}
         </style></head><body>
-        <div class="outer">
-          <div class="nav">
-            <div class="brand"><span class="logo">A</span> ATLAS</div>
-            <div class="tabs"><span class="on">🔥 Trade</span><span>Vault</span><span>OTC</span><span>Activity</span><span>Signals</span></div>
-            <div class="wallet">● IQ Option · DEMO</div>
-          </div>
-          <div class="grid">
-            <div class="chart-card">
-              <div class="pair-row">
-                <div>
-                  <div class="pair-name"><span class="bdot">₿</span> BTC/USDT</div>
-                  <div class="price">97,417.05 <span class="chg">▲ 0.74%</span></div>
-                </div>
-                <div class="tfs">
-                  <span class="tf">1m</span><span class="tf">5m</span><span class="tf">15m</span><span class="tf on">1h</span><span class="tf">4h</span><span class="tf">1d</span>
-                </div>
-              </div>
-              <canvas id="vx_candles" width="760" height="290" style="width:100%;height:268px;display:block;"></canvas>
-            </div>
-            <div class="ticket">
-              <div class="bs"><div class="act">BUY</div><div>SELL</div></div>
-              <div class="box">
-                <div class="blbl"><span>Amount</span><span>USDT ▾</span></div>
-                <div class="bval">5,500</div>
-                <div class="chips"><span class="chip">100</span><span class="chip">250</span><span class="chip">500</span><span class="chip">1,000</span><span class="chip">5,500</span></div>
-              </div>
-              <div class="box">
-                <div class="blbl"><span>Leverage</span><span style="color:#FBBF24;">Low Risk</span></div>
-                <div class="bval">50x</div>
-                <div class="slider"><i></i><b></b></div>
-              </div>
-              <div class="box">
-                <div class="blbl"><span>Stop Loss</span><span>USDT ▾</span></div>
-                <div class="bval">-10%</div>
-                <div class="chips"><span class="chip">-5%</span><span class="chip on">-10%</span><span class="chip">-25%</span><span class="chip">-50%</span></div>
-              </div>
-              <div class="box">
-                <div class="blbl"><span>Take Profit</span><span></span></div>
-                <div class="bval">300%</div>
-                <div class="chips"><span class="chip">50%</span><span class="chip">100%</span><span class="chip on">300%</span><span class="chip">500%</span></div>
-              </div>
-              <button class="place">Place Buy</button>
-              <div>
-                <div class="meta"><span>Execution price</span><b>97,417.05</b></div>
-                <div class="meta"><span>Spread</span><b>0%</b></div>
-                <div class="meta"><span>Daily limit</span><b>10,000 USD</b></div>
-              </div>
+        <div class="shell">
+          <div class="topbar">
+            <div class="brand"><span class="dotlogo">A</span> ATLAS · Terminal de Mercado</div>
+            <div class="meta-right">
+              <span class="pill live">● {_src_tag} · {_tf_disp}</span>
+              <span class="pill">CUENTA {_mode_lbl}</span>
             </div>
           </div>
-          <div class="minis">
-            <div class="mcard"><div class="mtop"><span>ETH/USD</span><span style="color:#F43F5E;">▼ -1.39%</span></div><div class="mval">$3,865.12</div><canvas id="ms1" width="180" height="36" style="width:100%;height:30px;"></canvas></div>
-            <div class="mcard"><div class="mtop"><span>SOL/USD</span><span style="color:#FBBF24;">▲ +2.84%</span></div><div class="mval">$229.56</div><canvas id="ms2" width="180" height="36" style="width:100%;height:30px;"></canvas></div>
-            <div class="mcard"><div class="mtop"><span>MATIC/USD</span><span style="color:#FB7185;">▼ -2.12%</span></div><div class="mval">$0.72</div><canvas id="ms3" width="180" height="36" style="width:100%;height:30px;"></canvas></div>
-            <div class="mcard"><div class="mtop"><span>EUR/USD</span><span style="color:#5EEAD4;">▲ +0.72%</span></div><div class="mval">$1.08</div><canvas id="ms4" width="180" height="36" style="width:100%;height:30px;"></canvas></div>
+
+          <div class="hero-head">
+            <div>
+              <div class="hero-sub">BTC / USDT · Velas Japonesas en Tiempo Real</div>
+              <div class="hero-price">{_fmt_p(_btc["price"])} <span class="hero-chg">{_btc_arr} {_btc["chg"]:+.2f}%</span></div>
+            </div>
+            <div style="text-align:right;font-size:11px;color:#7D8874;">
+              Vol 24h <b style="color:#E7EFE0;">{_fmt_b(_btc["qvol"])}</b> &nbsp;·&nbsp; Rango <b style="color:#B8FF3C;">{_range_pct:.2f}%</b>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="jc" width="1100" height="265" style="width:100%;height:265px;display:block;"></canvas>
+            <div id="tip"></div>
+          </div>
+          <div class="slider-bar"><div class="slider-thumb"></div></div>
+
+          <div class="bento">
+            <!-- Col 1: Top Movers con sparklines -->
+            <div class="stack">
+              <div class="card">
+                <div class="crow"><span class="cname"><span class="ico">E</span> ETH/USDT</span>{_chg_html(_eth["chg"])}</div>
+                <div class="cprice">{_fmt_p(_eth["price"])}</div>
+                <canvas id="sp_eth" width="220" height="34" style="width:100%;height:30px;margin-top:4px;"></canvas>
+              </div>
+              <div class="card">
+                <div class="crow"><span class="cname"><span class="ico">S</span> SOL/USDT</span>{_chg_html(_sol["chg"])}</div>
+                <div class="cprice">{_fmt_p(_sol["price"])}</div>
+                <canvas id="sp_sol" width="220" height="34" style="width:100%;height:30px;margin-top:4px;"></canvas>
+              </div>
+              <div class="card">
+                <div class="crow"><span class="cname"><span class="ico">X</span> XRP/USDT</span>{_chg_html(_xrp["chg"])}</div>
+                <div class="cprice">{_fmt_p(_xrp["price"], 4)}</div>
+                <canvas id="sp_xrp" width="220" height="34" style="width:100%;height:30px;margin-top:4px;"></canvas>
+              </div>
+            </div>
+
+            <!-- Col 2: Volumen y Rango -->
+            <div class="stack">
+              <div class="card" style="flex:1;">
+                <div class="ctitle"><span>Volumen BTC (24h)</span><span style="color:#B8FF3C;">LIVE</span></div>
+                <div class="kpi-big">{_fmt_b(_btc["qvol"])}</div>
+                <canvas id="vol_bars" width="220" height="72" style="width:100%;height:70px;display:block;"></canvas>
+              </div>
+              <div class="card" style="flex:1;">
+                <div class="ctitle"><span>Rango 24h</span><span>Máx–Mín</span></div>
+                <div class="kpi-big">{_range_pct:.2f}%</div>
+                <canvas id="sp_bnb" width="220" height="58" style="width:100%;height:54px;display:block;"></canvas>
+              </div>
+            </div>
+
+            <!-- Col 3: Gauge semicircular -->
+            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+              <div class="ctitle"><span>{_gauge_label}</span><span style="color:#B8FF3C;">●</span></div>
+              <div class="gwrap">
+                <canvas id="gauge" width="210" height="120" style="width:100%;max-width:210px;height:115px;display:block;"></canvas>
+                <div class="gpct">{_gauge_pct:.1f}%</div>
+                <div class="gsub">{'Operaciones registradas' if (_wins_h+_losses_h)>0 else 'Precio vs rango 24h'}</div>
+                <div class="mini-pair">
+                  <div class="mpill"><div class="mpl">{_g_left_lbl}</div><div class="mpv">{_g_left_val}</div></div>
+                  <div class="mpill"><div class="mpl">{_g_right_lbl}</div><div class="mpv">{_g_right_val}</div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Col 4: Watchlist -->
+            <div class="card">
+              <div class="ctitle"><span>Watchlist</span><span>24h</span></div>
+              <div class="wrow">
+                <div class="wleft"><span class="ico">₿</span><div><div class="wsym">BTC</div><div class="wsub">Bitcoin</div></div></div>
+                <div class="wright"><div class="wpx">{_fmt_p(_btc["price"], 0)}</div>{_chg_html(_btc["chg"])}</div>
+              </div>
+              <div class="wrow">
+                <div class="wleft"><span class="ico">E</span><div><div class="wsym">ETH</div><div class="wsub">Ethereum</div></div></div>
+                <div class="wright"><div class="wpx">{_fmt_p(_eth["price"], 0)}</div>{_chg_html(_eth["chg"])}</div>
+              </div>
+              <div class="wrow">
+                <div class="wleft"><span class="ico">S</span><div><div class="wsym">SOL</div><div class="wsub">Solana</div></div></div>
+                <div class="wright"><div class="wpx">{_fmt_p(_sol["price"], 2)}</div>{_chg_html(_sol["chg"])}</div>
+              </div>
+              <div class="wrow">
+                <div class="wleft"><span class="ico">B</span><div><div class="wsym">BNB</div><div class="wsub">BNB Chain</div></div></div>
+                <div class="wright"><div class="wpx">{_fmt_p(_bnb["price"], 1)}</div>{_chg_html(_bnb["chg"])}</div>
+              </div>
+              <div class="wrow">
+                <div class="wleft"><span class="ico">X</span><div><div class="wsym">XRP</div><div class="wsub">Ripple</div></div></div>
+                <div class="wright"><div class="wpx">{_fmt_p(_xrp["price"], 4)}</div>{_chg_html(_xrp["chg"])}</div>
+              </div>
+            </div>
           </div>
         </div>
-        <script>
-          (function(){
-            const cv=document.getElementById("vx_candles"), ctx=cv.getContext("2d");
-            const W=cv.width, H=cv.height;
-            // Grid
-            ctx.strokeStyle="rgba(196,181,253,0.08)"; ctx.lineWidth=1;
-            for(let y=30;y<H-20;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-            // Gold/Rose candlesticks
-            const data=[
-              [42,58,36,64],[58,48,44,62],[48,66,44,70],[66,52,48,69],[52,40,36,56],[40,46,35,51],
-              [46,38,32,50],[38,44,34,47],[44,33,28,48],[33,39,29,42],[39,28,24,43],[28,36,24,40],
-              [36,48,32,52],[48,41,38,52],[41,54,39,58],[54,60,50,65],[60,50,46,64],[50,42,38,54],
-              [42,31,26,46],[31,39,28,43],[39,24,20,42],[24,35,21,38],[35,44,32,48],[44,58,40,62],
-              [58,52,48,61],[52,66,49,72],[66,74,62,78],[74,64,59,78],[64,79,60,86],[79,88,75,93],
-              [88,78,73,91],[78,84,74,89],[84,70,66,87],[70,74,66,77],[74,65,61,78],[65,71,62,75]
-            ];
-            const cw=W/data.length;
-            data.forEach((d,i)=>{
-              const [o,c,l,h]=d, x=i*cw+cw*0.5;
-              const sy=v=>H-24-(v/100)*(H-52);
-              const bull=c>=o;
-              const col=bull?"#FBBF24":"#F43F5E";
-              ctx.strokeStyle=col; ctx.lineWidth=1.5;
-              ctx.beginPath(); ctx.moveTo(x,sy(h)); ctx.lineTo(x,sy(l)); ctx.stroke();
-              const y1=sy(Math.max(o,c)), y2=sy(Math.min(o,c));
-              ctx.fillStyle=col;
-              ctx.beginPath(); ctx.roundRect(x-4.5,y1,9,Math.max(4,y2-y1),3); ctx.fill();
-            });
-            // Dashed crosshair
-            ctx.save(); ctx.setLineDash([4,4]); ctx.strokeStyle="rgba(255,255,255,0.28)";
-            ctx.beginPath(); ctx.moveTo(0,118); ctx.lineTo(W,118); ctx.stroke(); ctx.restore();
-            ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.roundRect(8,108,58,20,6); ctx.fill();
-            ctx.fillStyle="#0F172A"; ctx.font="bold 10px Inter,sans-serif"; ctx.fillText("97,417",16,121);
 
-            // Mini sparklines
-            function mini(id, pts, col){
-              const c=document.getElementById(id).getContext("2d");
+        <script>
+          (function(){{
+            const data = {_c_json};
+            const vols = {_v_json};
+            const sparks = {_s_json};
+            const gpct = {_gauge_pct};
+
+            // 1. Real Japanese Candlesticks (ZERO vertical grid stripes!)
+            const cv = document.getElementById("jc"), ctx = cv.getContext("2d");
+            const tip = document.getElementById("tip");
+            const W = cv.width, H = cv.height;
+            const padL = 12, padR = 76, padT = 18, padB = 26;
+            const plotW = W - padL - padR, plotH = H - padT - padB;
+
+            let mn = Infinity, mx = -Infinity;
+            data.forEach(d => {{ if(d[2] < mn) mn = d[2]; if(d[3] > mx) mx = d[3]; }});
+            const rng = Math.max(1e-6, mx - mn);
+            const sy = v => padT + (1 - (v - mn) / rng) * plotH;
+
+            function drawCandles(hoverIdx) {{
+              ctx.clearRect(0, 0, W, H);
+              if(!data.length) return;
+
+              // Only clean horizontal dashed price lines (NO vertical lines/bars!)
+              ctx.save();
+              ctx.strokeStyle = "rgba(255,255,255,0.05)";
+              ctx.setLineDash([3, 6]);
+              ctx.lineWidth = 1;
+              ctx.fillStyle = "#6E7866";
+              ctx.font = "600 10px Inter,sans-serif";
+              for(let i = 0; i <= 4; i++) {{
+                const y = padT + (plotH * i) / 4;
+                const val = mx - (rng * i) / 4;
+                ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+                ctx.fillText(val.toLocaleString("en-US", {{maximumFractionDigits: 0}}), W - padR + 8, y + 3);
+              }}
+              ctx.restore();
+
+              const cw = plotW / data.length;
+              const bw = Math.max(4, Math.min(13, cw * 0.58));
+
+              data.forEach((d, i) => {{
+                const [o, c, l, h] = d;
+                const x = padL + i * cw + cw * 0.5;
+                const bull = c >= o;
+                const col = bull ? "#B8FF3C" : "#F43F5E";
+
+                // Wick
+                ctx.strokeStyle = col;
+                ctx.lineWidth = (hoverIdx === i) ? 2.1 : 1.35;
+                ctx.beginPath();
+                ctx.moveTo(x, sy(h));
+                ctx.lineTo(x, sy(l));
+                ctx.stroke();
+
+                // Body
+                const yTop = sy(Math.max(o, c));
+                const yBot = sy(Math.min(o, c));
+                const bh = Math.max(2.5, yBot - yTop);
+                ctx.fillStyle = bull ? (hoverIdx === i ? "#D6FF80" : "#B8FF3C") : (hoverIdx === i ? "#FB7185" : "#E11D48");
+                ctx.beginPath();
+                ctx.roundRect(x - bw / 2, yTop, bw, bh, 2);
+                ctx.fill();
+              }});
+
+              // Live price horizontal dashed guide
+              const lastC = data[data.length - 1][1];
+              const ly = sy(lastC);
+              ctx.save();
+              ctx.setLineDash([4, 4]);
+              ctx.strokeStyle = "rgba(184,255,60,0.45)";
+              ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(W - padR, ly); ctx.stroke();
+              ctx.restore();
+
+              // Right-side live price badge
+              ctx.fillStyle = "#B8FF3C";
+              ctx.beginPath(); ctx.roundRect(W - padR + 4, ly - 10, 68, 20, 5); ctx.fill();
+              ctx.fillStyle = "#060805";
+              ctx.font = "bold 10.5px Inter,sans-serif";
+              ctx.fillText(lastC.toLocaleString("en-US", {{maximumFractionDigits: 1}}), W - padR + 10, ly + 4);
+
+              // Subtle time ticks along bottom
+              ctx.fillStyle = "#626C5B";
+              ctx.font = "600 9.5px Inter,sans-serif";
+              const step = Math.max(1, Math.floor(data.length / 6));
+              for(let i = 0; i < data.length; i += step) {{
+                const x = padL + i * cw + cw * 0.5;
+                ctx.fillText(data[i][4] || "", x - 18, H - 7);
+              }}
+            }}
+
+            drawCandles(-1);
+
+            cv.addEventListener("mousemove", (e) => {{
+              if(!data.length) return;
+              const rect = cv.getBoundingClientRect();
+              const mxPos = ((e.clientX - rect.left) / rect.width) * W;
+              const idx = Math.floor((mxPos - padL) / (plotW / data.length));
+              if(idx >= 0 && idx < data.length) {{
+                drawCandles(idx);
+                const [o, c, l, h, dt] = data[idx];
+                const col = c >= o ? "#B8FF3C" : "#F43F5E";
+                tip.style.display = "block";
+                tip.innerHTML = `<b style="color:${{col}}">${{dt}}</b> · O: $${{o.toFixed(1)}} · H: $${{h.toFixed(1)}} · L: $${{l.toFixed(1)}} · C: $${{c.toFixed(1)}}`;
+              }}
+            }});
+            cv.addEventListener("mouseleave", () => {{
+              drawCandles(-1);
+              tip.style.display = "none";
+            }});
+
+            // 2. Smooth Area Sparklines
+            function drawSpark(id, arr, col) {{
+              const el = document.getElementById(id);
+              if(!el || !arr || arr.length < 2) return;
+              const c = el.getContext("2d");
+              const w = el.width, h = el.height;
+              const mnS = Math.min(...arr), mxS = Math.max(...arr), rS = Math.max(1e-6, mxS - mnS);
               c.beginPath();
-              pts.forEach((v,i)=>{const x=(i/(pts.length-1))*180, y=30-(v/100)*24; i===0?c.moveTo(x,y):c.lineTo(x,y);});
-              c.strokeStyle=col; c.lineWidth=2; c.stroke();
-            }
-            mini("ms1",[42,58,48,66,52,38,44,30,48,62],"#FBBF24");
-            mini("ms2",[22,35,30,48,62,55,70,66,78,86],"#FBBF24");
-            mini("ms3",[72,60,65,48,54,42,35,40,28,32],"#F43F5E");
-            mini("ms4",[36,42,38,52,46,60,55,64,70,66],"#5EEAD4");
-          })();
+              arr.forEach((v, i) => {{
+                const x = (i / (arr.length - 1)) * w;
+                const y = h - 4 - ((v - mnS) / rS) * (h - 9);
+                i === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+              }});
+              c.strokeStyle = col; c.lineWidth = 1.9; c.stroke();
+              c.lineTo(w, h); c.lineTo(0, h); c.closePath();
+              const g = c.createLinearGradient(0, 0, 0, h);
+              g.addColorStop(0, col === "#B8FF3C" ? "rgba(184,255,60,0.22)" : "rgba(244,63,94,0.22)");
+              g.addColorStop(1, "rgba(0,0,0,0)");
+              c.fillStyle = g; c.fill();
+            }}
+            drawSpark("sp_eth", sparks.ETHUSDT, {_eth["chg"]} >= 0 ? "#B8FF3C" : "#F43F5E");
+            drawSpark("sp_sol", sparks.SOLUSDT, {_sol["chg"]} >= 0 ? "#B8FF3C" : "#F43F5E");
+            drawSpark("sp_xrp", sparks.XRPUSDT, {_xrp["chg"]} >= 0 ? "#B8FF3C" : "#F43F5E");
+            drawSpark("sp_bnb", sparks.BNBUSDT, "#B8FF3C");
+
+            // 3. Slim Volume Bars
+            const vb = document.getElementById("vol_bars");
+            if(vb && vols.length) {{
+              const c = vb.getContext("2d"), w = vb.width, h = vb.height;
+              const mxV = Math.max(...vols, 1e-6);
+              const bw = w / vols.length;
+              vols.forEach((v, i) => {{
+                const bh = Math.max(4, (v / mxV) * (h - 10));
+                c.fillStyle = i >= vols.length - 3 ? "#B8FF3C" : "rgba(255,255,255,0.16)";
+                c.beginPath(); c.roundRect(i * bw + 2, h - bh, Math.max(4, bw - 5), bh, 2); c.fill();
+              }});
+            }}
+
+            // 4. Semi-circular Gauge Arc
+            const gv = document.getElementById("gauge");
+            if(gv) {{
+              const c = gv.getContext("2d"), w = gv.width, h = gv.height;
+              const cx = w / 2, cy = h - 14, r = 74;
+              c.lineCap = "round";
+              c.beginPath(); c.arc(cx, cy, r, Math.PI, 2 * Math.PI);
+              c.strokeStyle = "rgba(255,255,255,0.09)"; c.lineWidth = 10; c.stroke();
+              const endA = Math.PI + (Math.max(0, Math.min(100, gpct)) / 100) * Math.PI;
+              const grd = c.createLinearGradient(cx - r, cy, cx + r, cy);
+              grd.addColorStop(0, "#7CC42A"); grd.addColorStop(1, "#B8FF3C");
+              c.beginPath(); c.arc(cx, cy, r, Math.PI, endA);
+              c.strokeStyle = grd; c.lineWidth = 10; c.stroke();
+            }}
+          }})();
         </script>
         </body></html>
         """,
-        height=588,
+        height=720,
         scrolling=False,
     )
-
-    c_h1, c_h2 = st.columns(2)
-    with c_h1:
-        if st.button("📊 Ver Rendimiento (AIBots)", type="primary", use_container_width=True, key="home_go_perf"):
-            st.session_state["active_view"] = "performance"
-            st.rerun()
-    with c_h2:
-        if st.button("📈 Ir al Tablero Principal", use_container_width=True, key="home_go_dash"):
-            st.session_state["active_view"] = "dashboard"
-            st.rerun()
     st.stop()
 
 
-# --- VISTA DE RENDIMIENTO Y OPERACIONES (v119) ---
+# --- VISTA: WALLET (v123) ---
+if st.session_state["active_view"] == "wallet":
+    st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
+    st.subheader("💳 Wallet y Cuentas Conectadas")
+    _mode_w = st.session_state.get("broker_acct_mode", "DEMO")
+    _ops_w = st.session_state.get("atlas_ops_log", [])
+    _pnl_w = sum(float(o.get("pnl", 0)) for o in _ops_w if o.get("cuenta") == _mode_w)
+    _brk_w = st.session_state.get("atlas_brokers", [])
+    c_w1, c_w2, c_w3 = st.columns(3)
+    c_w1.metric("Modo Activo", _mode_w)
+    c_w2.metric("P/L Registrado en Sesión", f"${_pnl_w:+.2f}")
+    c_w3.metric("Brokers Conectados", f"{sum(1 for b in _brk_w if b.get('status')=='Conectada')} / {len(_brk_w)}")
+    if _brk_w:
+        for br in _brk_w:
+            st.markdown(
+                f"""<div style="padding:12px 16px;margin:8px 0;border-radius:14px;background:rgba(15,23,42,0.72);border:1px solid rgba(59,130,246,0.22);display:flex;justify-content:space-between;align-items:center;">
+                  <div><b>{br['alias']}</b> · {br['broker']}<br/><span style="font-size:0.78rem;color:#94A3B8;">{br['email_masked']} · Cuenta {br.get('mode','DEMO')}</span></div>
+                  <div style="font-weight:800;color:{'#4ADE80' if br['status']=='Conectada' else '#F87171'};">● {br['status']}</div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+    else:
+        st.info("No tienes cuentas de broker conectadas todavía. Ve a **⚙️ Configuración → Brokers** para vincular IQ Option o ExNova.")
+    if st.button("⚙️ Ir a Configuración de Brokers", type="primary", use_container_width=True, key="wal_go_cfg"):
+        st.session_state["active_view"] = "settings"
+        st.rerun()
+    st.markdown("</div>", unsafe_allow_html=True)
+    st.stop()
+
+
+# --- VISTA DE RENDIMIENTO Y OPERACIONES (v119) ---# --- VISTA DE RENDIMIENTO Y OPERACIONES (v119) ---
 if st.session_state["active_view"] == "performance":
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
     st.subheader("📊 Rendimiento y Registro de Operaciones")
@@ -4017,7 +4350,7 @@ if st.session_state["active_view"] == "performance":
             </div>
             <div class="card">
               <div class="ctitle"><span>Active Bots</span><span style="color:#38BDF8;">3 Online</span></div>
-              <div class="bot-row"><span>ATLAS Core v122</span><span class="bpill g">Activo</span></div>
+              <div class="bot-row"><span>ATLAS Core v123</span><span class="bpill g">Activo</span></div>
               <div class="bot-row"><span>OTC Sniper v15</span><span class="bpill">Listo</span></div>
               <div class="bot-row"><span>Rechazo OHLC</span><span class="bpill g">Activo</span></div>
             </div>
