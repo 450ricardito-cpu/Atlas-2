@@ -3525,7 +3525,7 @@ with st.sidebar:
         st.rerun()
 
     is_wal = st.session_state["active_view"] == "wallet"
-    if st.button("💳 Wallet", key="sb_wallet", use_container_width=True, type="primary" if is_wal else "secondary"):
+    if st.button("Wallet", key="sb_wallet", use_container_width=True, type="primary" if is_wal else "secondary"):
         st.session_state["active_view"] = "wallet"
         st.rerun()
 
@@ -3537,7 +3537,7 @@ with st.sidebar:
         st.session_state["active_view"] = "profile"
         st.rerun()
 
-    if st.button("🚪 Salir", key="sb_exit", use_container_width=True, type="secondary"):
+    if st.button("Salir", key="sb_exit", use_container_width=True, type="secondary"):
         st.session_state["user"] = None
         st.rerun()
 
@@ -3847,6 +3847,84 @@ div[data-testid="stExpander"] {{
     border: 1px solid var(--atlas-border) !important;
     border-radius: 13px !important;
 }}
+/* === ATLAS v132 — Botones y menú estilo plano oscuro (patrón tipo BotsStrike) ===
+   Filas planas sin brillo ni bordes; opción activa en azul grisáceo;
+   botones secundarios en pizarra oscura, radio 10px. Se mantiene
+   el verde lima de Atlas solo como acento del botón primario. */
+html body section[data-testid="stSidebar"] .stButton > button {{
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    color: #A7B0BE !important;
+    font-weight: 500 !important;
+    font-size: 0.85rem !important;
+    min-height: 38px !important;
+    padding: 0.42rem 0.7rem !important;
+    transform: none !important;
+}}
+html body section[data-testid="stSidebar"] .stButton > button:hover {{
+    background: rgba(255,255,255,0.06) !important;
+    border-color: transparent !important;
+    color: #FFFFFF !important;
+    transform: none !important;
+}}
+html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+    background: #26334D !important;
+    border: 1px solid transparent !important;
+    border-radius: 10px !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+    transform: none !important;
+}}
+html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
+    color: #FFFFFF !important;
+}}
+html body section[data-testid="stSidebar"] .gsb-lbl {{
+    color: rgba(255,255,255,0.36) !important;
+}}
+html body section[data-testid="stSidebar"] .gsb-user-card {{
+    background: #141C2B !important;
+    border: 1px solid #26334D !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+}}
+.main .stButton > button[kind="secondary"], .main .stButton > button:not([kind="primary"]) {{
+    background: #161E2A !important;
+    border: 1px solid #273449 !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    color: #E6EDF7 !important;
+}}
+.main .stButton > button[kind="secondary"]:hover, .main .stButton > button:not([kind="primary"]):hover {{
+    background: #1D2839 !important;
+    border-color: #34465F !important;
+}}
+.main .stButton > button[kind="primary"] {{
+    border-radius: 10px !important;
+    box-shadow: none !important;
+}}
+.stTabs [data-baseweb="tab-list"] {{
+    background: transparent !important;
+    border-bottom: 1px solid rgba(255,255,255,0.07) !important;
+    gap: 18px !important;
+}}
+.stTabs [data-baseweb="tab"] {{
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important;
+    color: #8A94A6 !important;
+    padding: 8px 2px !important;
+}}
+.stTabs [aria-selected="true"] {{
+    background: transparent !important;
+    border-bottom: 2px solid var(--atlas-lime) !important;
+    color: #FFFFFF !important;
+}}
+/* === FIN ATLAS v132 === */
 </style>
 <div class="session-strip">
   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -3854,7 +3932,7 @@ div[data-testid="stExpander"] {{
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v131 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v132 / Ext v15
   </div>
 </div>
 """,
