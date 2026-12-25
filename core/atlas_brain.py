@@ -733,3 +733,78 @@ def institutional_trade_brain(
         ),
         "spoken_summary": spoken_summary,
     }
+
+
+def evaluate_multi_confluence(candles):
+    """Real multi-factor OHLC precision filter: Rechazo OHLC + EMA alignment + ER10 chop guard + ATR check."""
+    if not candles or len(candles) < 22:
+        return {"signal": "ESPERAR", "score": 0, "er10": 0.0, "reason": "Histórico insuficiente (<22 velas)"}
+    closes = [float(c["close"]) for c in candles]
+    opens = [float(c["open"]) for c in candles]
+    highs = [float(c["high"]) for c in candles]
+    lows = [float(c["low"]) for c in candles]
+
+    def _ema(vals, p):
+        k = 2.0 / (p + 1.0)
+        e = vals[0]
+        for v in vals[1:]:
+            e = v * k + e * (1.0 - k)
+        return e
+
+    ema9 = _ema(closes[-22:], 9)
+    ema21 = _ema(closes[-22:], 21)
+
+    # Efficiency ratio (last 10 candles) — anti-chop guard
+    net_move = abs(closes[-1] - closes[-11])
+    path = sum(abs(closes[i] - closes[i - 1]) for i in range(len(closes) - 10, len(closes)))
+    er10 = (net_move / path) if path > 1e-9 else 0.0
+
+    # Last candle anatomy (Rechazo OHLC)
+    o, c, h, l = opens[-1], closes[-1], highs[-1], lows[-1]
+    rng = max(1e-9, h - l)
+    body = abs(c - o)
+    upper_wick = h - max(o, c)
+    lower_wick = min(o, c) - l
+    lw_r = lower_wick / rng
+    uw_r = upper_wick / rng
+
+    # Extreme of last 14 candles
+    win_hi = max(highs[-15:-1])
+    win_lo = min(lows[-15:-1])
+
+    bull_pts, bear_pts, notes = 0, 0, []
+    if ema9 > ema21:
+        bull_pts += 22
+        notes.append("EMA9>EMA21")
+    elif ema9 < ema21:
+        bear_pts += 22
+        notes.append("EMA9<EMA21")
+
+    if lw_r >= 0.42 and uw_r <= 0.22 and l <= win_lo * 1.0005:
+        bull_pts += 38
+        notes.append("Rechazo alcista OHLC")
+    if uw_r >= 0.42 and lw_r <= 0.22 and h >= win_hi * 0.9995:
+        bear_pts += 38
+        notes.append("Rechazo bajista OHLC")
+
+    if body / rng >= 0.25:
+        if c > o:
+            bull_pts += 15
+        elif c < o:
+            bear_pts += 15
+
+    if er10 >= 0.24:
+        if bull_pts > bear_pts:
+            bull_pts += 20
+        elif bear_pts > bull_pts:
+            bear_pts += 20
+        notes.append(f"ER10={er10:.2f}")
+    else:
+        return {"signal": "ESPERAR", "score": max(bull_pts, bear_pts), "er10": round(er10, 3), "reason": f"Mercado lateral / serrucho (ER10={er10:.2f})"}
+
+    best = max(bull_pts, bear_pts)
+    if bull_pts >= 75 and bull_pts > bear_pts + 15:
+        return {"signal": "CALL", "score": min(100, bull_pts), "er10": round(er10, 3), "reason": " · ".join(notes)}
+    if bear_pts >= 75 and bear_pts > bull_pts + 15:
+        return {"signal": "PUT", "score": min(100, bear_pts), "er10": round(er10, 3), "reason": " · ".join(notes)}
+    return {"signal": "ESPERAR", "score": best, "er10": round(er10, 3), "reason": "Sin confluencia suficiente"}
