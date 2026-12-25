@@ -3241,20 +3241,7 @@ st.markdown(
         position: relative !important;
         min-height: 100% !important;
     }
-    /* Rail blanco vertical derecho estilo Glassy Sidebar V10 */
-    section[data-testid="stSidebar"] > div:first-child::after {
-        content: "";
-        position: fixed;
-        right: 9px;
-        top: 12px;
-        bottom: 12px;
-        width: 34px;
-        background: #FFFFFF;
-        border-radius: 20px;
-        z-index: 1;
-        pointer-events: none;
-        box-shadow: -4px 0 22px rgba(255, 255, 255, 0.18);
-    }
+    /* Rail blanco eliminado en v130 */
     section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
         position: relative;
         z-index: 2;
@@ -3262,7 +3249,7 @@ st.markdown(
     /* Espacio para el rail blanco en controles del sidebar */
     section[data-testid="stSidebar"] div[data-baseweb="input"],
     section[data-testid="stSidebar"] .stButton {
-        padding-right: 40px !important;
+        padding-right: 0 !important;
     }
     section[data-testid="stSidebar"] div[data-baseweb="input"] > div {
         background: rgba(255, 255, 255, 0.11) !important;
@@ -3313,26 +3300,7 @@ st.markdown(
     section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {
         color: #0F172A !important;
     }
-    section[data-testid="stSidebar"] .stButton > button[kind="primary"]::before {
-        content: "";
-        position: absolute;
-        right: 12px;
-        top: -14px;
-        width: 14px;
-        height: 14px;
-        background: radial-gradient(circle at 0 0, transparent 14px, #FFFFFF 14.5px);
-        pointer-events: none;
-    }
-    section[data-testid="stSidebar"] .stButton > button[kind="primary"]::after {
-        content: "";
-        position: absolute;
-        right: 12px;
-        bottom: -14px;
-        width: 14px;
-        height: 14px;
-        background: radial-gradient(circle at 0 100%, transparent 14px, #FFFFFF 14.5px);
-        pointer-events: none;
-    }
+    /* Esquinas blancas del botón activo eliminadas en v130 */
     /* Ocultar botones puente del toggle sin sacarlos del DOM */
     section[data-testid="stSidebar"] div[data-testid="stElementContainer"]:has(.atlas-hidden-theme-bridge) + div,
     section[data-testid="stSidebar"] div[data-testid="stElementContainer"]:has(.atlas-hidden-theme-bridge) + div + div,
@@ -3348,7 +3316,7 @@ st.markdown(
     }
     .gsb-head {
         display: flex; align-items: center; gap: 9px;
-        padding: 4px 40px 10px 2px;
+        padding: 4px 6px 10px 2px;
     }
     .gsb-orb {
         width: 34px; height: 34px; border-radius: 50%;
@@ -3360,22 +3328,22 @@ st.markdown(
     }
     .gsb-lbl {
         font-size: 0.68rem; font-weight: 700; letter-spacing: 1.3px; text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.56) !important; margin: 10px 0 4px 4px; padding-right: 40px;
+        color: rgba(255, 255, 255, 0.56) !important; margin: 10px 0 4px 4px; padding-right: 0;
     }
-    .gsb-rail-top-icon {
+    .gsb-rail-top-icon { display: none !important; 
         position: fixed; right: 14px; top: 20px; width: 24px; height: 24px; border-radius: 8px;
         background: #2563EB; color: #FFFFFF !important; display: flex; align-items: center; justify-content: center;
         font-size: 12px; font-weight: 800; z-index: 5; pointer-events: none;
         box-shadow: 0 4px 10px rgba(37, 99, 235, 0.40);
     }
-    .gsb-rail-vert {
+    .gsb-rail-vert { display: none !important; 
         position: fixed; right: 17px; bottom: 26px; writing-mode: vertical-rl; transform: rotate(180deg);
         font-size: 9px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
         color: #94A3B8 !important; z-index: 5; pointer-events: none;
     }
     .gsb-user-card {
         display: flex; align-items: center; gap: 8px; margin-top: 10px;
-        padding: 7px 8px; margin-right: 40px; border-radius: 14px;
+        padding: 7px 8px; margin-right: 0; border-radius: 14px;
         background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14);
     }
     .gsb-user-ini {
@@ -3389,21 +3357,7 @@ st.markdown(
 with st.sidebar:
     _cur_t = st.session_state.get("atlas_theme", "glassy")
     _mood_idx = 0 if _cur_t == "crema" else (1 if _cur_t == "twilight" else 2)
-    _rail_label = active_tab if st.session_state["active_view"] == "dashboard" else ("INICIO" if st.session_state["active_view"] == "home_ui" else ("RENDIMIENTO" if st.session_state["active_view"] == "performance" else ("AJUSTES" if st.session_state["active_view"] == "settings" else "PERFIL")))
-    st.markdown(f'<div class="gsb-rail-top-icon">✦</div><div class="gsb-rail-vert">{_rail_label}</div>', unsafe_allow_html=True)
-
-    st.markdown(
-        """
-        <div class="gsb-head">
-            <div class="gsb-orb">A</div>
-            <div>
-                <div style="font-size:0.92rem;font-weight:800;color:#FFFFFF;line-height:1.1;">ATLAS</div>
-                <div style="font-size:0.68rem;color:rgba(255,255,255,0.68);">Rojas Workspace</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    # Rail blanco y cabecera ATLAS/Rojas Workspace eliminados en v130
 
     # Toggle animado 3-estados (Día / Atardecer / Noche) idéntico al video, click directo sin botón debajo
     components.html(
@@ -3553,17 +3507,17 @@ with st.sidebar:
         st.session_state["active_view"] = "performance"
         st.rerun()
 
-    sb_items = [
-        ("Spot", "⚡ Spot"),
-        ("Futuros", "📈 Futuros"),
-        ("OTC", "🤖 Bot"),
-    ]
-    for tab_id, tab_lbl in sb_items:
+    for tab_id, tab_lbl in [("Spot", "⚡ Spot"), ("Futuros", "📈 Futuros")]:
         is_active = active_tab == tab_id and st.session_state["active_view"] == "dashboard"
         if st.button(tab_lbl, key=f"sb_{tab_id}", use_container_width=True, type="primary" if is_active else "secondary"):
             st.session_state["market_tab"] = tab_id
             st.session_state["active_view"] = "dashboard"
             st.rerun()
+
+    is_bots_v = st.session_state["active_view"] == "bots"
+    if st.button("🤖 Bot", key="sb_bots", use_container_width=True, type="primary" if is_bots_v else "secondary"):
+        st.session_state["active_view"] = "bots"
+        st.rerun()
 
     is_cfg = st.session_state["active_view"] == "settings"
     if st.button("⚙️ Configuración", key="sb_cfg", use_container_width=True, type="primary" if is_cfg else "secondary"):
@@ -3881,7 +3835,7 @@ div[data-testid="stExpander"] {{
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v129 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v130 / Ext v15
   </div>
 </div>
 """,
@@ -4384,6 +4338,194 @@ if st.session_state["active_view"] == "home_ui":
         height=690,
         scrolling=False,
     )
+    st.stop()
+
+
+# --- VISTA: MIS BOTS (v130 · MODELO VIDEO + ESTÉTICA OBSIDIAN LIME) ---
+if st.session_state["active_view"] == "bots":
+    bots = st.session_state.setdefault("atlas_bots", [])
+    brokers = st.session_state.get("atlas_brokers", [])
+    ops_b = st.session_state.get("atlas_ops_log", [])
+    mode_b = st.session_state.get("broker_acct_mode", "DEMO")
+    pnl_b = sum(float(o.get("pnl", 0)) for o in ops_b if o.get("cuenta", mode_b) == mode_b)
+    wins_b = sum(1 for o in ops_b if float(o.get("pnl", 0)) > 0)
+    tot_b = sum(1 for o in ops_b if float(o.get("pnl", 0)) != 0)
+    wr_b = (wins_b / tot_b * 100.0) if tot_b > 0 else 0.0
+
+    # Header bar
+    h_c1, h_c2, h_c3, h_c4 = st.columns([0.52, 0.16, 0.16, 0.16])
+    with h_c1:
+        st.markdown(
+            f'<div style="padding:2px 0 6px 0;"><div style="font-size:1.38rem;font-weight:800;color:#F3F6EF;letter-spacing:-0.02em;">🤖 Mis BOTs</div>'
+            f'<div style="font-size:0.78rem;color:#829078;">{sum(1 for b in bots if b.get("estado")=="En marcha")} en marcha · {len(bots)} creados · Modo activo: <b style="color:#B8FF3C;">{mode_b}</b></div></div>',
+            unsafe_allow_html=True,
+        )
+    with h_c2:
+        if st.button("⚡ BOT rápido", key="btn_bot_quick", use_container_width=True, type="primary"):
+            st.session_state["bot_modal"] = "quick"
+    with h_c3:
+        if st.button("➕ Nuevo BOT", key="btn_bot_new", use_container_width=True):
+            st.session_state["bot_modal"] = "new"
+    with h_c4:
+        if st.button("🔬 Escáner OTC", key="btn_bot_otc", use_container_width=True):
+            st.session_state["market_tab"] = "OTC"
+            st.session_state["active_view"] = "dashboard"
+            st.rerun()
+
+    # 5 KPI Cards (exact video structure)
+    k1, k2, k3, k4, k5 = st.columns(5)
+    k1.metric(f"Resultado ({mode_b})", f"${pnl_b:+.2f}")
+    k2.metric("En marcha", sum(1 for b in bots if b.get("estado") == "En marcha"))
+    k3.metric("Atención", sum(1 for b in bots if b.get("estado") == "Atención"))
+    k4.metric("Detenidos", sum(1 for b in bots if b.get("estado") in ("Detenido", "Pausado")))
+    k5.metric("Win Rate", f"{wr_b:.1f}%" if tot_b > 0 else "—")
+
+    # Creation Panel ("BOT rápido" or "Nuevo BOT") with live Resumen card on right
+    modal_mode = st.session_state.get("bot_modal")
+    if modal_mode in ("quick", "new"):
+        st.markdown('<div class="bento-white-card" style="padding:14px 16px;margin:10px 0;">', unsafe_allow_html=True)
+        mh1, mh2 = st.columns([0.85, 0.15])
+        with mh1:
+            st.markdown(f"#### {'⚡ BOT rápido' if modal_mode=='quick' else '➕ Nuevo BOT'}")
+        with mh2:
+            if st.button("✖ Cerrar", key="bot_close_modal", use_container_width=True):
+                st.session_state["bot_modal"] = None
+                st.rerun()
+
+        col_cfg, col_sum = st.columns([0.66, 0.34])
+        _pairs_all = [
+            "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+            "EURUSD-OTC", "GBPUSD-OTC", "USDJPY-OTC", "AUDUSD-OTC", "EURGBP-OTC",
+        ]
+        _strats = ["Rechazo OHLC", "Estallido de Rango", "Extremos de Fuerza", "Pulso de Rango"]
+        with col_cfg:
+            c_a, c_b = st.columns(2)
+            with c_a:
+                b_pair = st.selectbox("Activo", _pairs_all, key="nb_pair")
+                b_strat = st.selectbox("Estrategia", _strats, key="nb_strat")
+                b_tf = st.selectbox("Temporalidad", ["1 min", "2 min", "5 min", "15 min", "1H"], index=1, key="nb_tf")
+            with c_b:
+                b_acct = st.radio("Cuenta", ["DEMO", "REAL"], horizontal=True, index=0 if mode_b == "DEMO" else 1, key="nb_acct")
+                b_exec = st.selectbox("Ejecución", ["Solo señales", "Autónomo"], key="nb_exec")
+                b_stake = st.number_input("Importe por operación (USD)", min_value=1.0, max_value=10000.0, value=5.0, step=1.0, key="nb_stake")
+
+            if modal_mode == "new":
+                c_m1, c_m2, c_m3 = st.columns(3)
+                with c_m1:
+                    b_mg = st.selectbox("Martingala", ["Desactivada", "Tras perder", "Tras ganar"], key="nb_mg")
+                with c_m2:
+                    b_mg_steps = st.number_input("Pasos máx.", min_value=0, max_value=10, value=2, step=1, key="nb_mg_s", disabled=(b_mg == "Desactivada"))
+                with c_m3:
+                    b_mg_mult = st.number_input("Multiplicador", min_value=1.2, max_value=4.0, value=2.0, step=0.1, key="nb_mg_m", disabled=(b_mg == "Desactivada"))
+                b_name = st.text_input("Nombre del BOT", placeholder="Ej. Rechazo BTC 5m", key="nb_name")
+                b_start_now = st.checkbox("Activar al crearlo", value=True, key="nb_start")
+            else:
+                b_mg, b_mg_steps, b_mg_mult = "Desactivada", 0, 1.0
+                b_name = f"{b_strat.split()[0]} · {b_pair}"
+                b_start_now = True
+
+        with col_sum:
+            _brk_lbl = brokers[0]["alias"] if brokers else "Sin broker conectado"
+            st.markdown(
+                f"""<div style="background:#070907;border:1px solid rgba(184,255,60,0.22);border-radius:14px;padding:14px;">
+                  <div style="font-size:0.82rem;font-weight:800;color:#B8FF3C;margin-bottom:8px;">Resumen</div>
+                  <div style="font-size:0.82rem;line-height:1.9;color:#E7EFE0;">
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#829078;">Activo</span><b>{b_pair}</b></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#829078;">Cuenta</span><b>{b_acct}</b></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#829078;">Broker</span><b>{_brk_lbl}</b></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#829078;">Estrategia</span><b>{b_strat}</b></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#829078;">Temporalidad</span><b>{b_tf}</b></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#829078;">Importe</span><b>${b_stake:,.2f}</b></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#829078;">Martingala</span><b>{b_mg if b_mg=='Desactivada' else f'{b_mg} ({b_mg_steps}x{b_mg_mult})'}</b></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#829078;">Modo</span><b>{b_exec}</b></div>
+                  </div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+            if st.button("✅ Crear BOT", type="primary", use_container_width=True, key="nb_create"):
+                bots.append({
+                    "id": f"bot_{len(bots)+1}_{b_pair}",
+                    "nombre": (b_name.strip() or f"{b_strat} · {b_pair}"),
+                    "par": b_pair,
+                    "estrategia": b_strat,
+                    "tf": b_tf,
+                    "cuenta": b_acct,
+                    "stake": float(b_stake),
+                    "exec": b_exec,
+                    "mg": b_mg,
+                    "mg_steps": int(b_mg_steps),
+                    "mg_mult": float(b_mg_mult),
+                    "estado": "En marcha" if b_start_now else "Detenido",
+                    "broker": _brk_lbl,
+                    "ops": 0,
+                    "wr": None,
+                })
+                st.session_state["bot_modal"] = None
+                st.rerun()
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    # Filter bar + search
+    f_c1, f_c2 = st.columns([0.62, 0.38])
+    with f_c1:
+        b_flt = st.radio("Filtrar", ["Todos", "En marcha", "Atención", "Detenidos"], horizontal=True, label_visibility="collapsed", key="bot_flt")
+    with f_c2:
+        b_q = st.text_input("Buscar BOT", placeholder="Buscar BOT por nombre o par...", label_visibility="collapsed", key="bot_q").strip().lower()
+
+    shown = []
+    for idx_b, bt in enumerate(bots):
+        if b_flt == "En marcha" and bt.get("estado") != "En marcha":
+            continue
+        if b_flt == "Atención" and bt.get("estado") != "Atención":
+            continue
+        if b_flt == "Detenidos" and bt.get("estado") not in ("Detenido", "Pausado"):
+            continue
+        if b_q and b_q not in bt.get("nombre", "").lower() and b_q not in bt.get("par", "").lower():
+            continue
+        shown.append((idx_b, bt))
+
+    if not shown:
+        st.info("No hay BOTs en esta vista todavía. Pulsa **⚡ BOT rápido** o **➕ Nuevo BOT** para crear el primero.")
+    else:
+        for idx_b, bt in shown:
+            st_col = "#B8FF3C" if bt["estado"] == "En marcha" else ("#FBBF24" if bt["estado"] == "Atención" else "#FB7185")
+            st.markdown(
+                f"""<div style="background:#0B0D0A;border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px 15px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:0.95rem;font-weight:800;color:#F3F6EF;">{bt['nombre']} <span style="font-size:0.70rem;padding:2px 8px;border-radius:999px;background:rgba(184,255,60,0.12);color:#B8FF3C;margin-left:6px;">{bt['cuenta']}</span></div>
+                    <div style="font-size:0.76rem;color:#829078;margin-top:3px;">{bt['par']} · {bt['estrategia']} · {bt['tf']} · ${bt['stake']:,.2f} · {bt['exec']} · Martingala: {bt['mg']}</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-weight:800;font-size:0.82rem;color:{st_col};">● {bt['estado']}</div>
+                    <div style="font-size:0.72rem;color:#829078;">{bt['broker']} · {bt['ops']} ops · WR {f"{bt['wr']:.1f}%" if bt.get('wr') is not None else "—"}</div>
+                  </div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+            ac1, ac2, ac3, ac4 = st.columns(4)
+            with ac1:
+                if bt["estado"] == "En marcha":
+                    if st.button("⏸ Pausar", key=f"bt_pause_{idx_b}", use_container_width=True):
+                        bots[idx_b]["estado"] = "Pausado"
+                        st.rerun()
+                else:
+                    if st.button("▶ Activar", key=f"bt_play_{idx_b}", use_container_width=True, type="primary"):
+                        bots[idx_b]["estado"] = "En marcha"
+                        st.rerun()
+            with ac2:
+                if st.button("⏹ Detener", key=f"bt_stop_{idx_b}", use_container_width=True):
+                    bots[idx_b]["estado"] = "Detenido"
+                    st.rerun()
+            with ac3:
+                if st.button("📋 Duplicar", key=f"bt_dup_{idx_b}", use_container_width=True):
+                    _cp = dict(bt)
+                    _cp["nombre"] = bt["nombre"] + " (copia)"
+                    _cp["estado"] = "Detenido"
+                    bots.append(_cp)
+                    st.rerun()
+            with ac4:
+                if st.button("🗑 Eliminar", key=f"bt_del_{idx_b}", use_container_width=True):
+                    bots.pop(idx_b)
+                    st.rerun()
     st.stop()
 
 
