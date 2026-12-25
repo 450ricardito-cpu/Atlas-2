@@ -3932,7 +3932,7 @@ html body section[data-testid="stSidebar"] .gsb-user-card {{
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v132 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v133 / Ext v15
   </div>
 </div>
 """,
@@ -4489,13 +4489,23 @@ if st.session_state["active_view"] == "bots":
                 st.session_state["active_view"] = "settings"
                 st.rerun()
 
-    # 5 Compact KPI Hairline Strip (video structure)
-    k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric(f"Resultado activo · {mode_b}", f"{pnl_b:+.2f} USD")
-    k2.metric("En marcha", sum(1 for b in bots if b.get("estado") == "En marcha"))
-    k3.metric("Necesitan atención", sum(1 for b in bots if b.get("estado") == "Atención"))
-    k4.metric("Detenidos", sum(1 for b in bots if b.get("estado") in ("Detenido", "Pausado")))
-    k5.metric(f"Win rate · {mode_b}", f"{wr_b:.1f}%" if tot_b > 0 else "—")
+    # KPI strip estilo BotsStrike: una sola tarjeta dividida en segmentos
+    _n_run = sum(1 for b in bots if b.get("estado") == "En marcha")
+    _n_att = sum(1 for b in bots if b.get("estado") == "Atención")
+    _n_stop = sum(1 for b in bots if b.get("estado") in ("Detenido", "Pausado"))
+    _run_pct = round(_n_run / len(bots) * 100) if bots else 0
+    _wr_disp = f"{wr_b:.1f} %" if tot_b > 0 else "—"
+    _pnl_col_b = "#4ADE80" if pnl_b >= 0 else "#F87171"
+    st.markdown(
+        f"""<div style="display:flex;background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;overflow:hidden;margin:4px 0 10px 0;">
+          <div style="flex:1;padding:12px 16px;"><div style="font-size:0.72rem;color:#8A94A6;">Resultado · {mode_b}</div><div style="font-size:1.05rem;font-weight:700;color:{_pnl_col_b};">{pnl_b:+.2f} <span style="font-size:0.72rem;color:#8A94A6;">USD</span></div><div style="font-size:0.68rem;color:#5E6B7E;">Última lectura disponible</div></div>
+          <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">En marcha</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_run}</div><div style="height:4px;background:#22314A;border-radius:2px;margin-top:6px;"><div style="height:4px;width:{_run_pct}%;background:#4ADE80;border-radius:2px;"></div></div></div>
+          <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">Necesitan atención</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_att}</div><div style="font-size:0.68rem;color:#5E6B7E;">Todo en orden</div></div>
+          <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">Detenidos</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_stop}</div><div style="font-size:0.68rem;color:#5E6B7E;">de {len(bots)} BOTs</div></div>
+          <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">Win rate · {mode_b}</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_wr_disp}</div><div style="height:4px;background:#22314A;border-radius:2px;margin-top:6px;"><div style="height:4px;width:{wr_b:.0f}%;background:#5EA0FF;border-radius:2px;"></div></div></div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
 
     # Creation Panel (Video two-column modal style with live Resumen on right)
     modal_mode = st.session_state.get("bot_modal")
@@ -4598,11 +4608,17 @@ if st.session_state["active_view"] == "bots":
                 st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # Filter bar (exact video row)
-    f1, f2 = st.columns([0.65, 0.35])
-    with f1:
-        b_flt = st.radio("Estado", ["Todos", "En marcha", "Atención", "Detenidos"], horizontal=True, label_visibility="collapsed", key="bot_flt")
-    with f2:
+    # Filter bar estilo BotsStrike: botones con conteo + buscador
+    b_flt = st.session_state.setdefault("bot_flt_sel", "Todos")
+    _fc1, _fc2, _fc3, _fc4, _fc5 = st.columns([0.15, 0.15, 0.15, 0.15, 0.40])
+    _flt_defs = [("Todos", len(bots)), ("En marcha", _n_run), ("Atención", _n_att), ("Detenidos", _n_stop)]
+    for _fi, (_flbl, _fn) in enumerate(_flt_defs):
+        _fcol = [_fc1, _fc2, _fc3, _fc4][_fi]
+        with _fcol:
+            if st.button(f"{_flbl} · {_fn}", key=f"bot_flt_{_fi}", use_container_width=True, type="primary" if b_flt == _flbl else "secondary"):
+                st.session_state["bot_flt_sel"] = _flbl
+                st.rerun()
+    with _fc5:
         b_q = st.text_input("Buscar BOT", placeholder="Buscar BOT", label_visibility="collapsed", key="bot_q").strip().lower()
 
     shown = []
@@ -4633,7 +4649,7 @@ if st.session_state["active_view"] == "bots":
         )
         for idx_b, bt in shown:
             st_col = "#B8FF3C" if bt["estado"] == "En marcha" else ("#FBBF24" if bt["estado"] == "Atención" else "#8B9584")
-            rc1, rc2, rc3, rc4 = st.columns([0.66, 0.12, 0.11, 0.11])
+            rc1, rc2, rc3 = st.columns([0.80, 0.11, 0.09])
             with rc1:
                 st.markdown(
                     f"""<div style="display:grid;grid-template-columns:2.2fr 1.25fr 1fr 0.65fr 0.65fr;align-items:center;background:#0B0D0A;border:1px solid rgba(255,255,255,0.065);border-radius:10px;padding:10px 14px;font-size:0.82rem;">
@@ -4646,55 +4662,163 @@ if st.session_state["active_view"] == "bots":
                     unsafe_allow_html=True,
                 )
             with rc2:
-                if bt["estado"] == "En marcha":
-                    if st.button("Pausar", key=f"bt_pause_{idx_b}", use_container_width=True):
-                        bots[idx_b]["estado"] = "Pausado"
-                        st.rerun()
-                else:
-                    if st.button("Activar", key=f"bt_play_{idx_b}", use_container_width=True, type="primary", disabled=not has_conn):
-                        bots[idx_b]["estado"] = "En marcha"
-                        st.rerun()
+                st.markdown('<div style="font-size:0.66rem;color:#737E6B;text-align:center;">Encendido</div>', unsafe_allow_html=True)
+                _enc = bt["estado"] == "En marcha"
+                _tg = st.toggle("Encendido", value=_enc, key=f"bt_tg_{idx_b}", disabled=(not has_conn and not _enc), label_visibility="collapsed")
+                if _tg != _enc:
+                    bots[idx_b]["estado"] = "En marcha" if _tg else "Pausado"
+                    st.rerun()
             with rc3:
-                if st.button("Duplicar", key=f"bt_dup_{idx_b}", use_container_width=True):
-                    _cp = dict(bt)
-                    _cp["nombre"] = bt["nombre"] + " (copia)"
-                    _cp["estado"] = "Detenido"
-                    bots.append(_cp)
-                    st.rerun()
-            with rc4:
-                if st.button("Eliminar", key=f"bt_del_{idx_b}", use_container_width=True):
-                    bots.pop(idx_b)
-                    st.rerun()
+                with st.popover("⋮", use_container_width=True):
+                    if st.button("Duplicar", key=f"bt_dup_{idx_b}", use_container_width=True):
+                        _cp = dict(bt)
+                        _cp["nombre"] = bt["nombre"] + " (copia)"
+                        _cp["estado"] = "Detenido"
+                        bots.append(_cp)
+                        st.rerun()
+                    if st.button("Eliminar", key=f"bt_del_{idx_b}", use_container_width=True):
+                        bots.pop(idx_b)
+                        st.rerun()
     st.stop()
 
 
-# --- VISTA: WALLET (v123) ---
+# --- VISTA: WALLET (v133, estilo BotsStrike) ---
 if st.session_state["active_view"] == "wallet":
-    st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
-    st.subheader("💳 Wallet y Cuentas Conectadas")
     _mode_w = st.session_state.get("broker_acct_mode", "DEMO")
     _ops_w = st.session_state.get("atlas_ops_log", [])
-    _pnl_w = sum(float(o.get("pnl", 0)) for o in _ops_w if o.get("cuenta") == _mode_w)
     _brk_w = st.session_state.get("atlas_brokers", [])
-    c_w1, c_w2, c_w3 = st.columns(3)
-    c_w1.metric("Modo Activo", _mode_w)
-    c_w2.metric("P/L Registrado en Sesión", f"${_pnl_w:+.2f}")
-    c_w3.metric("Brokers Conectados", f"{sum(1 for b in _brk_w if b.get('status')=='Conectada')} / {len(_brk_w)}")
-    if _brk_w:
+    _ops_mode = [o for o in _ops_w if o.get("cuenta") == _mode_w]
+    _pnl_w = sum(float(o.get("pnl", 0)) for o in _ops_mode)
+    _wins_w = sum(1 for o in _ops_mode if float(o.get("pnl", 0)) > 0)
+    _loss_w = sum(1 for o in _ops_mode if float(o.get("pnl", 0)) < 0)
+    _wr_w = (_wins_w / (_wins_w + _loss_w) * 100.0) if (_wins_w + _loss_w) > 0 else 0.0
+    _conn_w = [b for b in _brk_w if b.get("status") == "Conectada"]
+
+    _wh1, _wh2 = st.columns([0.78, 0.22])
+    with _wh1:
+        st.markdown(
+            '<div style="padding:2px 0 4px 0;">'
+            '<div style="font-size:1.35rem;font-weight:700;color:#F3F6EF;letter-spacing:-0.025em;">Wallet</div>'
+            '<div style="font-size:0.78rem;color:#7E8A75;">Cuentas y resultados de tu trading</div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+    with _wh2:
+        if st.button("+ Añadir conexión", key="wal_add_conn", use_container_width=True):
+            st.session_state["active_view"] = "settings"
+            st.rerun()
+
+    _tab_res, _tab_mov, _tab_cta = st.tabs(["Resumen", "Movimientos", "Cuentas"])
+
+    def _wallet_accounts_html():
+        if not _brk_w:
+            return '<div style="font-size:0.82rem;color:#8A94A6;padding:10px 2px;">No tienes cuentas de broker conectadas todavía. Pulsa <b>+ Añadir conexión</b> para vincular IQ Option, ExNova o Quotex.</div>'
+        _rows = ""
         for br in _brk_w:
+            _dot = "#4ADE80" if br.get("status") == "Conectada" else "#F87171"
+            _badge_bg = "rgba(94,160,255,0.16)" if br.get("mode", "DEMO") == "REAL" else "rgba(184,255,60,0.14)"
+            _badge_fg = "#5EA0FF" if br.get("mode", "DEMO") == "REAL" else "#B8FF3C"
+            _rows += (
+                f'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid #1E2A3D;">'
+                f'<div><div style="font-size:0.86rem;font-weight:600;color:#FFFFFF;">{br["alias"]} <span style="font-size:0.64rem;font-weight:700;padding:2px 7px;border-radius:6px;background:{_badge_bg};color:{_badge_fg};">{br.get("mode", "DEMO")}</span></div>'
+                f'<div style="font-size:0.72rem;color:#8A94A6;">{br["broker"]} · {br.get("email_masked", "")}</div></div>'
+                f'<div style="font-size:0.78rem;font-weight:600;color:{_dot};">● {br.get("status", "—")}</div></div>'
+            )
+        return _rows
+
+    with _tab_res:
+        _wm1, _wm2 = st.columns([0.15, 0.15, 0.70])
+        with _wm1:
+            if st.button("DEMO", key="wal_mode_demo", use_container_width=True, type="primary" if _mode_w == "DEMO" else "secondary"):
+                st.session_state["broker_acct_mode"] = "DEMO"
+                st.rerun()
+        with _wm2:
+            if st.button("REAL", key="wal_mode_real", use_container_width=True, type="primary" if _mode_w == "REAL" else "secondary"):
+                st.session_state["broker_acct_mode"] = "REAL"
+                st.rerun()
+        _wc1, _wc2 = st.columns([0.64, 0.36])
+        with _wc1:
+            _pnl_col_w = "#4ADE80" if _pnl_w >= 0 else "#F87171"
+            _last_ops = list(reversed(_ops_mode))[-14:]
+            _max_abs = max([abs(float(o.get("pnl", 0))) for o in _last_ops] + [1.0])
+            _bars = ""
+            for _o in _last_ops:
+                _pv2 = float(_o.get("pnl", 0))
+                _bh = max(8, round(abs(_pv2) / _max_abs * 100))
+                _bc = "#4ADE80" if _pv2 >= 0 else "#F87171"
+                _bars += f'<div style="flex:1;display:flex;align-items:flex-end;height:100%;justify-content:center;"><div style="width:60%;border-radius:3px 3px 0 0;height:{_bh}%;background:{_bc};"></div></div>'
+            if not _bars:
+                _bars = '<div style="font-size:0.80rem;color:#8A94A6;">Sin operaciones registradas en modo ' + _mode_w + ' todavía.</div>'
             st.markdown(
-                f"""<div style="padding:12px 16px;margin:8px 0;border-radius:14px;background:rgba(15,23,42,0.72);border:1px solid rgba(59,130,246,0.22);display:flex;justify-content:space-between;align-items:center;">
-                  <div><b>{br['alias']}</b> · {br['broker']}<br/><span style="font-size:0.78rem;color:#94A3B8;">{br['email_masked']} · Cuenta {br.get('mode','DEMO')}</span></div>
-                  <div style="font-weight:800;color:{'#4ADE80' if br['status']=='Conectada' else '#F87171'};">● {br['status']}</div>
+                f"""<div style="background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;padding:16px 18px;">
+                  <div style="font-size:0.72rem;color:#8A94A6;">Resultado registrado · {_mode_w}</div>
+                  <div style="font-size:1.6rem;font-weight:700;color:{_pnl_col_w};margin:2px 0 10px 0;">{_pnl_w:+.2f} <span style="font-size:0.8rem;color:#8A94A6;">USD</span></div>
+                  <div style="display:flex;gap:6px;height:52px;align-items:flex-end;border-bottom:1px solid #1E2A3D;padding-bottom:0;">{_bars}</div>
+                  <div style="display:flex;gap:18px;margin-top:12px;font-size:0.76rem;color:#8A94A6;">
+                    <div>Operaciones<br/><span style="color:#FFFFFF;font-weight:700;font-size:0.9rem;">{len(_ops_mode)}</span></div>
+                    <div>Ganadas<br/><span style="color:#4ADE80;font-weight:700;font-size:0.9rem;">{_wins_w}</span></div>
+                    <div>Perdidas<br/><span style="color:#F87171;font-weight:700;font-size:0.9rem;">{_loss_w}</span></div>
+                    <div>Win rate<br/><span style="color:#FFFFFF;font-weight:700;font-size:0.9rem;">{_wr_w:.1f} %</span></div>
+                  </div>
                 </div>""",
                 unsafe_allow_html=True,
             )
-    else:
-        st.info("No tienes cuentas de broker conectadas todavía. Ve a **⚙️ Configuración → Brokers** para vincular IQ Option o ExNova.")
-    if st.button("⚙️ Ir a Configuración de Brokers", type="primary", use_container_width=True, key="wal_go_cfg"):
-        st.session_state["active_view"] = "settings"
-        st.rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
+        with _wc2:
+            st.markdown(
+                f"""<div style="background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;padding:16px 18px;margin-bottom:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:0.86rem;font-weight:700;color:#FFFFFF;">Cuentas</span><span style="font-size:0.74rem;color:#5EA0FF;">{len(_conn_w)} conectada(s) de {len(_brk_w)}</span></div>
+                  {_wallet_accounts_html()}
+                </div>""",
+                unsafe_allow_html=True,
+            )
+            _ops_demo = sum(1 for o in _ops_w if o.get("cuenta") == "DEMO")
+            _ops_real = sum(1 for o in _ops_w if o.get("cuenta") == "REAL")
+            _tot_ops_w = max(1, _ops_demo + _ops_real)
+            _pd = round(_ops_demo / _tot_ops_w * 100)
+            _pr = 100 - _pd
+            st.markdown(
+                f"""<div style="background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;padding:16px 18px;">
+                  <div style="font-size:0.86rem;font-weight:700;color:#FFFFFF;margin-bottom:10px;">Reparto de operaciones</div>
+                  <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:#22314A;">
+                    <div style="width:{_pd}%;background:#B8FF3C;"></div><div style="width:{_pr}%;background:#5EA0FF;"></div>
+                  </div>
+                  <div style="font-size:0.76rem;color:#8A94A6;margin-top:8px;">DEMO {_pd} % · REAL {_pr} % <span style="color:#5E6B7E;">({len(_ops_w)} operaciones)</span></div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+    with _tab_mov:
+        if not _ops_w:
+            st.info("Todavía no hay movimientos registrados. Guarda operaciones desde **Rendimiento** y aparecerán aquí.")
+        else:
+            _mrows = ""
+            for o in list(reversed(_ops_w))[-15:]:
+                _pv = float(o.get("pnl", 0))
+                _pc = "#4ADE80" if _pv >= 0 else "#F87171"
+                _mrows += (
+                    f'<div style="display:grid;grid-template-columns:1.1fr 1.6fr 0.7fr 0.9fr 1fr;gap:10px;padding:9px 4px;border-bottom:1px solid #1E2A3D;font-size:0.82rem;align-items:center;">'
+                    f'<div style="color:#8A94A6;">{o.get("fecha", "—")}</div>'
+                    f'<div style="color:#FFFFFF;font-weight:600;">{o.get("activo", "—")} <span style="color:#8A94A6;font-weight:500;">{o.get("dir", "")} · {o.get("exp", "")}</span></div>'
+                    f'<div style="color:#DCE4D5;">{o.get("estado", "—")}</div>'
+                    f'<div style="color:#8A94A6;">{o.get("cuenta", "—")}</div>'
+                    f'<div style="text-align:right;font-weight:700;color:{_pc};">{_pv:+.2f} USD</div></div>'
+                )
+            st.markdown(
+                f"""<div style="background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;padding:16px 18px;">
+                  <div style="font-size:0.9rem;font-weight:700;color:#FFFFFF;margin-bottom:8px;">Últimos movimientos</div>
+                  <div style="display:grid;grid-template-columns:1.1fr 1.6fr 0.7fr 0.9fr 1fr;gap:10px;padding:6px 4px;font-size:0.68rem;font-weight:700;color:#5E6B7E;text-transform:uppercase;letter-spacing:0.05em;">
+                    <div>Fecha</div><div>Movimiento</div><div>Estado</div><div>Cuenta</div><div style="text-align:right;">Resultado</div>
+                  </div>{_mrows}
+                </div>""",
+                unsafe_allow_html=True,
+            )
+    with _tab_cta:
+        st.markdown(
+            f'<div style="background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;padding:16px 18px;"><div style="font-size:0.9rem;font-weight:700;color:#FFFFFF;margin-bottom:4px;">Cuentas conectadas</div>{_wallet_accounts_html()}</div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("⚙️ Ir a Configuración de Brokers", type="primary", use_container_width=True, key="wal_go_cfg"):
+            st.session_state["active_view"] = "settings"
+            st.rerun()
     st.stop()
 
 
