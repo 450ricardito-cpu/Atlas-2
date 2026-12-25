@@ -1425,7 +1425,7 @@ if "user" not in st.session_state:
 if "market_tab" not in st.session_state:
     st.session_state["market_tab"] = "Spot"
 if "active_view" not in st.session_state:
-    st.session_state["active_view"] = "dashboard"
+    st.session_state["active_view"] = "home_ui"
 if "voice_auto" not in st.session_state:
     st.session_state["voice_auto"] = True
 if "voice_gender" not in st.session_state:
@@ -3688,7 +3688,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v124 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v125 / Ext v15
   </div>
 </div>
 """,
@@ -3735,7 +3735,7 @@ if st.session_state["active_view"] == "profile":
     st.stop()
 
 
-# --- VISTA INTERNA: INICIO (OBSIDIAN WEB3 REAL-TIME · v124) ---
+# --- VISTA INTERNA: INICIO (OBSIDIAN LIME + LIVE TERMINAL · v125) ---
 if st.session_state["active_view"] == "home_ui":
     import json as _json_vx
     from datetime import datetime as _dt_vx
@@ -3743,42 +3743,48 @@ if st.session_state["active_view"] == "home_ui":
     if "home_tf" not in st.session_state:
         st.session_state["home_tf"] = "1h"
 
+    _BINANCE_HOSTS = (
+        "https://data-api.binance.vision",
+        "https://api.binance.com",
+        "https://api1.binance.com",
+    )
+
+    def _bget(path, params, timeout=5):
+        for host in _BINANCE_HOSTS:
+            try:
+                r = requests.get(host + path, params=params, timeout=timeout)
+                if r.status_code == 200:
+                    return r.json()
+            except Exception:
+                continue
+        return None
+
     @st.cache_data(ttl=20, show_spinner=False)
     def _fetch_vx_live(tf="1h"):
         candles = []
         vols = []
         tickers = {}
-        try:
-            rk = requests.get(
-                "https://api.binance.com/api/v3/klines",
-                params={"symbol": "BTCUSDT", "interval": tf, "limit": 56},
-                timeout=6,
-            )
-            if rk.status_code == 200:
-                for row in rk.json():
-                    ts_ms = int(row[0])
-                    dt_lbl = _dt_vx.utcfromtimestamp(ts_ms / 1000.0).strftime(
-                        "%d %b %H:%M" if tf in ("15m", "1h", "4h") else "%d %b"
-                    )
-                    candles.append([
-                        float(row[1]),  # open
-                        float(row[4]),  # close
-                        float(row[3]),  # low
-                        float(row[2]),  # high
-                        dt_lbl,         # label
-                    ])
-                    vols.append(float(row[5]))
-        except Exception:
-            pass
-        for sym in ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT"):
-            try:
-                rt = requests.get(
-                    "https://api.binance.com/api/v3/ticker/24hr",
-                    params={"symbol": sym},
-                    timeout=5,
+        rk = _bget("/api/v3/klines", {"symbol": "BTCUSDT", "interval": tf, "limit": 56}, timeout=6)
+        if rk:
+            for row in rk:
+                ts_ms = int(row[0])
+                dt_lbl = _dt_vx.utcfromtimestamp(ts_ms / 1000.0).strftime(
+                    "%d %b %H:%M" if tf in ("15m", "1h", "4h") else "%d %b"
                 )
-                if rt.status_code == 200:
-                    dj = rt.json()
+                candles.append([
+                    float(row[1]),
+                    float(row[4]),
+                    float(row[3]),
+                    float(row[2]),
+                    dt_lbl,
+                ])
+                vols.append(float(row[5]))
+        syms = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "AVAXUSDT")
+        batch = _bget("/api/v3/ticker/24hr", {"symbols": _json_vx.dumps(list(syms), separators=(",", ":"))}, timeout=6)
+        if isinstance(batch, list):
+            for dj in batch:
+                sym = dj.get("symbol")
+                if sym in syms:
                     tickers[sym] = {
                         "price": float(dj.get("lastPrice", 0)),
                         "chg": float(dj.get("priceChangePercent", 0)),
@@ -3786,95 +3792,47 @@ if st.session_state["active_view"] == "home_ui":
                         "low": float(dj.get("lowPrice", 0)),
                         "qvol": float(dj.get("quoteVolume", 0)),
                     }
-            except Exception:
-                pass
         return candles, vols, tickers
 
     @st.cache_data(ttl=45, show_spinner=False)
     def _fetch_vx_sparks():
         sp = {}
-        for sym in ("ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT"):
-            try:
-                rs = requests.get(
-                    "https://api.binance.com/api/v3/klines",
-                    params={"symbol": sym, "interval": "1h", "limit": 20},
-                    timeout=5,
-                )
-                if rs.status_code == 200:
-                    sp[sym] = [float(r[4]) for r in rs.json()]
-            except Exception:
-                pass
+        for sym in ("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "AVAXUSDT"):
+            rs = _bget("/api/v3/klines", {"symbol": sym, "interval": "1h", "limit": 18}, timeout=4)
+            if isinstance(rs, list) and len(rs) > 1:
+                sp[sym] = [float(r[4]) for r in rs]
         return sp
 
     _cur_tf = st.session_state["home_tf"]
-    _tf_cols = st.columns([0.62, 0.095, 0.095, 0.095, 0.095])
-    with _tf_cols[0]:
-        st.markdown(
-            '<div style="font-size:0.78rem;color:#7D8A74;font-weight:700;padding-top:8px;letter-spacing:0.06em;">'
-            '● MERCADO EN VIVO · VELAS JAPONESAS · BINANCE</div>',
-            unsafe_allow_html=True,
-        )
-    for _idx, (_lbl, _val) in enumerate([("15m", "15m"), ("1H", "1h"), ("4H", "4h"), ("1D", "1d")]):
-        with _tf_cols[_idx + 1]:
-            if st.button(
-                _lbl,
-                key=f"home_tf_{_val}",
-                type="primary" if _cur_tf == _val else "secondary",
-                use_container_width=True,
-            ):
-                st.session_state["home_tf"] = _val
-                st.rerun()
-
     _vx_candles, _vx_vols, _vx_ticks = _fetch_vx_live(_cur_tf)
     _vx_sparks = _fetch_vx_sparks()
 
-    _btc = _vx_ticks.get("BTCUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
-    _eth = _vx_ticks.get("ETHUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
-    _sol = _vx_ticks.get("SOLUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
-    _xrp = _vx_ticks.get("XRPUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
-    _bnb = _vx_ticks.get("BNBUSDT", {"price": 0.0, "chg": 0.0, "high": 0.0, "low": 0.0, "qvol": 0.0})
-
-    def _fmt_p(v, d=2):
-        return f"${v:,.{d}f}" if v > 0 else "—"
-
-    def _fmt_b(v):
-        if v >= 1e9:
-            return f"${v/1e9:,.2f}B"
-        if v >= 1e6:
-            return f"${v/1e6:,.1f}M"
-        return "—"
-
-    # Real session stats or real 24h range position for the semi-circle gauge
     _ops_h = st.session_state.get("atlas_ops_log", [])
     _wins_h = sum(1 for o in _ops_h if float(o.get("pnl", 0)) > 0)
     _losses_h = sum(1 for o in _ops_h if float(o.get("pnl", 0)) < 0)
-    if (_wins_h + _losses_h) > 0:
-        _gauge_pct = round((_wins_h / (_wins_h + _losses_h)) * 100.0, 1)
-        _gauge_label = "Win Rate Sesión"
-        _g_left_lbl, _g_left_val = "Ganadas", str(_wins_h)
-        _g_right_lbl, _g_right_val = "Perdidas", str(_losses_h)
-    else:
-        _rng24 = max(1e-6, _btc["high"] - _btc["low"])
-        _gauge_pct = round(max(0.0, min(100.0, ((_btc["price"] - _btc["low"]) / _rng24) * 100.0)), 1) if _btc["price"] > 0 else 50.0
-        _gauge_label = "Posición Rango 24h"
-        _g_left_lbl, _g_left_val = "Mín 24h", _fmt_p(_btc["low"], 0)
-        _g_right_lbl, _g_right_val = "Máx 24h", _fmt_p(_btc["high"], 0)
-
-    _c_json = _json_vx.dumps(_vx_candles)
-    _v_json = _json_vx.dumps(_vx_vols[-18:])
-    _s_json = _json_vx.dumps(_vx_sparks)
-    _btc_col = "#B8FF3C" if _btc["chg"] >= 0 else "#F43F5E"
-    _btc_arr = "▲" if _btc["chg"] >= 0 else "▼"
-    _range_pct = (((_btc["high"] - _btc["low"]) / _btc["low"]) * 100.0) if _btc["low"] > 0 else 0.0
+    _pnl_h = sum(float(o.get("pnl", 0)) for o in _ops_h)
+    _brk_h = st.session_state.get("atlas_brokers", [])
+    _brk_on = sum(1 for b in _brk_h if b.get("status") == "Conectada")
     _mode_lbl = st.session_state.get("broker_acct_mode", "DEMO")
-    _tf_disp = {"15m": "15M", "1h": "1H", "4h": "4H", "1d": "1D"}.get(_cur_tf, _cur_tf.upper())
-    _src_tag = "EN VIVO" if _vx_candles else "SIN FEED"
+    _has_ops = (_wins_h + _losses_h) > 0
+    _wr_pct = round((_wins_h / (_wins_h + _losses_h)) * 100.0, 1) if _has_ops else 0.0
 
-    def _chg_html(c):
-        col = "#B8FF3C" if c >= 0 else "#F43F5E"
-        bg = "rgba(184,255,60,0.12)" if c >= 0 else "rgba(244,63,94,0.14)"
-        ar = "▲" if c >= 0 else "▼"
-        return f'<span style="color:{col};background:{bg};padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">{ar} {c:+.2f}%</span>'
+    _init_json = _json_vx.dumps({
+        "tf": _cur_tf,
+        "candles": _vx_candles,
+        "vols": _vx_vols[-18:],
+        "ticks": _vx_ticks,
+        "sparks": _vx_sparks,
+        "mode": _mode_lbl,
+        "ops": _wins_h + _losses_h,
+        "wins": _wins_h,
+        "losses": _losses_h,
+        "pnl": round(_pnl_h, 2),
+        "wr": _wr_pct,
+        "hasOps": _has_ops,
+        "brkOn": _brk_on,
+        "brkTot": len(_brk_h),
+    })
 
     components.html(
         f"""
@@ -3884,336 +3842,479 @@ if st.session_state["active_view"] == "home_ui":
           *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}}
           html,body{{background:transparent;color:#F3F6EF;overflow:hidden;}}
           .shell{{
-            border-radius:20px;padding:16px 18px;
+            border-radius:20px;padding:15px 16px;
             background:
-              radial-gradient(ellipse at 50% -10%, rgba(184,255,60,0.08) 0%, transparent 52%),
+              radial-gradient(ellipse at 50% -10%, rgba(184,255,60,0.08) 0%, transparent 48%),
               linear-gradient(180deg, #070807 0%, #050605 100%);
             border:1px solid rgba(255,255,255,0.07);
-            box-shadow:0 24px 60px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06);
+            box-shadow:0 24px 60px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.05);
           }}
-          .topbar{{
-            display:flex;justify-content:space-between;align-items:center;
-            padding:0 2px 12px 2px;border-bottom:1px solid rgba(255,255,255,0.06);margin-bottom:14px;
-          }}
-          .brand{{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;letter-spacing:-0.01em;}}
-          .dotlogo{{width:22px;height:22px;border-radius:6px;background:rgba(184,255,60,0.14);border:1px solid rgba(184,255,60,0.45);display:inline-flex;align-items:center;justify-content:center;color:#B8FF3C;font-size:11px;font-weight:900;}}
-          .meta-right{{display:flex;align-items:center;gap:8px;}}
-          .pill{{font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:#C9D3C0;letter-spacing:0.05em;}}
-          .pill.live{{border-color:rgba(184,255,60,0.32);background:rgba(184,255,60,0.08);color:#B8FF3C;}}
-          .hero-head{{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;}}
-          .hero-sub{{font-size:11px;color:#78836F;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:3px;}}
-          .hero-price{{font-size:34px;font-weight:700;letter-spacing:-0.03em;color:#F6F9F2;display:flex;align-items:center;gap:12px;}}
-          .hero-chg{{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;color:{_btc_col};background:{'rgba(184,255,60,0.12)' if _btc['chg']>=0 else 'rgba(244,63,94,0.14)'};border:1px solid {'rgba(184,255,60,0.28)' if _btc['chg']>=0 else 'rgba(244,63,94,0.28)'};}}
-          .chart-wrap{{position:relative;width:100%;height:265px;}}
-          #tip{{
-            display:none;position:absolute;top:8px;left:10px;pointer-events:none;
-            background:rgba(10,12,10,0.92);border:1px solid rgba(184,255,60,0.28);
-            border-radius:10px;padding:6px 10px;font-size:10.5px;color:#E7EFE0;line-height:1.45;
-          }}
-          .slider-bar{{
-            margin:8px 0 14px 0;height:4px;border-radius:999px;background:rgba(255,255,255,0.06);
-            position:relative;overflow:hidden;
-          }}
-          .slider-thumb{{
-            position:absolute;left:30%;width:40%;height:100%;border-radius:999px;
-            background:linear-gradient(90deg, rgba(184,255,60,0.35), #E9F5D8, rgba(184,255,60,0.35));
-          }}
-          .bento{{display:grid;grid-template-columns:1.15fr 1fr 1.05fr 1fr;gap:12px;}}
-          .stack{{display:flex;flex-direction:column;gap:10px;}}
           .card{{
             background:#0B0D0A;border:1px solid rgba(255,255,255,0.065);
-            border-radius:14px;padding:12px 13px;position:relative;overflow:hidden;
+            border-radius:14px;padding:12px 14px;position:relative;overflow:hidden;
           }}
-          .ctitle{{font-size:10.5px;color:#7D8874;font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;}}
-          .crow{{display:flex;justify-content:space-between;align-items:center;}}
-          .cname{{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#EEF3E9;}}
-          .ico{{width:24px;height:24px;border-radius:7px;background:rgba(184,255,60,0.10);border:1px solid rgba(184,255,60,0.22);color:#B8FF3C;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}}
-          .cprice{{font-size:15px;font-weight:700;color:#F3F6EF;margin-top:4px;letter-spacing:-0.02em;}}
-          .kpi-big{{font-size:21px;font-weight:700;color:#F3F6EF;letter-spacing:-0.02em;margin-bottom:6px;}}
-          .gwrap{{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:2px;}}
-          .gpct{{font-size:22px;font-weight:800;color:#F3F6EF;margin-top:-26px;letter-spacing:-0.02em;}}
+          .top-hero{{
+            display:grid;grid-template-columns:1.45fr 1fr;gap:14px;align-items:center;
+            margin-bottom:12px;padding:14px 16px;
+            background:linear-gradient(135deg, rgba(184,255,60,0.06) 0%, rgba(11,13,10,0.95) 55%);
+            border:1px solid rgba(184,255,60,0.16);border-radius:16px;
+          }}
+          .th-lbl{{font-size:10.5px;color:#829078;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;display:flex;align-items:center;gap:8px;}}
+          .badge-live{{font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(184,255,60,0.12);color:#B8FF3C;border:1px solid rgba(184,255,60,0.32);}}
+          .th-val{{font-size:28px;font-weight:800;letter-spacing:-0.03em;color:#F6F9F2;margin-top:4px;}}
+          .th-sub{{font-size:11px;color:#8E9A84;margin-top:4px;}}
+          .th-sub b{{color:#E9F2E0;}}
+          .th-stats{{display:flex;gap:10px;justify-content:flex-end;align-items:center;}}
+          .mini-kpi{{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:11px;padding:8px 12px;min-width:96px;text-align:left;}}
+          .mk-l{{font-size:9.5px;color:#78836F;font-weight:600;}}
+          .mk-v{{font-size:15px;font-weight:700;color:#F3F6EF;margin-top:2px;}}
+
+          .mid-grid{{display:grid;grid-template-columns:2.15fr 1fr;gap:12px;margin-bottom:12px;}}
+          .chart-head{{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;}}
+          .pair-tabs{{display:flex;gap:5px;flex-wrap:wrap;}}
+          .ptab{{
+            font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:8px;cursor:pointer;
+            background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);color:#A8B49E;
+          }}
+          .ptab.on{{background:#B8FF3C;color:#060805;border-color:#B8FF3C;}}
+          .price-row{{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;}}
+          .big-px{{font-size:28px;font-weight:800;letter-spacing:-0.03em;color:#F6F9F2;}}
+          .chg-pill{{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;}}
+          .chart-wrap{{position:relative;width:100%;height:265px;}}
+          #tip{{
+            display:none;position:absolute;top:6px;left:8px;pointer-events:none;
+            background:rgba(8,10,8,0.92);border:1px solid rgba(184,255,60,0.32);
+            border-radius:8px;padding:5px 9px;font-size:10px;color:#E7EFE0;
+          }}
+          .slider-bar{{margin-top:6px;height:4px;border-radius:999px;background:rgba(255,255,255,0.06);position:relative;}}
+          .slider-thumb{{position:absolute;left:28%;width:44%;height:100%;border-radius:999px;background:linear-gradient(90deg, rgba(184,255,60,0.35), #EBF7DA, rgba(184,255,60,0.35));}}
+
+          .sig-title{{font-size:11.5px;font-weight:800;color:#EEF3E9;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}}
+          .sig-row{{
+            display:flex;justify-content:space-between;align-items:center;padding:8px 9px;margin-bottom:6px;
+            border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.055);cursor:pointer;
+          }}
+          .sig-row:hover{{border-color:rgba(184,255,60,0.35);background:rgba(184,255,60,0.04);}}
+          .sig-row.active{{border-color:rgba(184,255,60,0.52);background:rgba(184,255,60,0.07);}}
+          .sleft{{display:flex;align-items:center;gap:8px;}}
+          .ico{{width:24px;height:24px;border-radius:7px;background:rgba(184,255,60,0.11);border:1px solid rgba(184,255,60,0.24);color:#B8FF3C;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}}
+          .ssym{{font-size:11.5px;font-weight:700;color:#F3F6EF;}}
+          .ssub{{font-size:9.5px;color:#78836F;}}
+          .sbadge{{font-size:9.5px;font-weight:800;padding:3px 8px;border-radius:6px;letter-spacing:0.03em;}}
+          .call{{color:#B8FF3C;background:rgba(184,255,60,0.13);border:1px solid rgba(184,255,60,0.28);}}
+          .put{{color:#FB7185;background:rgba(244,63,94,0.14);border:1px solid rgba(244,63,94,0.28);}}
+
+          .bento-3{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;}}
+          .ctitle{{font-size:10.5px;color:#7D8874;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;}}
+          .kpi-big{{font-size:20px;font-weight:800;color:#F3F6EF;letter-spacing:-0.02em;}}
+          .gwrap{{display:flex;align-items:center;gap:12px;}}
           .gsub{{font-size:10px;color:#7D8874;font-weight:600;margin-top:2px;}}
-          .mini-pair{{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:12px;}}
-          .mpill{{background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);border-radius:9px;padding:7px 8px;text-align:center;}}
-          .mpl{{font-size:9.5px;color:#78836F;font-weight:600;}}
-          .mpv{{font-size:12px;color:#EEF3E9;font-weight:700;margin-top:2px;}}
-          .wrow{{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);}}
-          .wrow:last-child{{border-bottom:none;padding-bottom:2px;}}
-          .wleft{{display:flex;align-items:center;gap:8px;}}
-          .wsym{{font-size:11.5px;font-weight:700;color:#EEF3E9;}}
-          .wsub{{font-size:9.5px;color:#6E7866;}}
-          .wright{{text-align:right;}}
-          .wpx{{font-size:11.5px;font-weight:700;color:#F3F6EF;}}
+
+          .tbl{{width:100%;border-collapse:collapse;font-size:11px;}}
+          .tbl th{{text-align:left;color:#78836F;font-weight:700;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:10px;text-transform:uppercase;}}
+          .tbl td{{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,0.045);color:#E8F0E1;vertical-align:middle;}}
+          .tbl tr:last-child td{{border-bottom:none;}}
+          .tbl tr:hover td{{background:rgba(184,255,60,0.03);}}
+          .num{{text-align:right;font-variant-numeric:tabular-nums;}}
         </style></head><body>
         <div class="shell">
-          <div class="topbar">
-            <div class="brand"><span class="dotlogo">A</span> ATLAS · Terminal de Mercado</div>
-            <div class="meta-right">
-              <span class="pill live">● {_src_tag} · {_tf_disp}</span>
-              <span class="pill">CUENTA {_mode_lbl}</span>
-            </div>
-          </div>
-
-          <div class="hero-head">
+          <!-- Row 1: Hero balance / session strip -->
+          <div class="top-hero">
             <div>
-              <div class="hero-sub">BTC / USDT · Velas Japonesas en Tiempo Real</div>
-              <div class="hero-price">{_fmt_p(_btc["price"])} <span class="hero-chg">{_btc_arr} {_btc["chg"]:+.2f}%</span></div>
+              <div class="th-lbl">ATLAS · Cuenta <span id="h_mode">DEMO</span> <span class="badge-live" id="feed_badge">● CARGANDO...</span></div>
+              <div class="th-val" id="h_pnl">$0.00 <span style="font-size:13px;color:#8D9984;font-weight:600;">P/L sesión</span></div>
+              <div class="th-sub" id="h_sub">Brokers conectados: <b>0/0</b> · Haz clic en cualquier par para ver sus velas japonesas en vivo</div>
             </div>
-            <div style="text-align:right;font-size:11px;color:#7D8874;">
-              Vol 24h <b style="color:#E7EFE0;">{_fmt_b(_btc["qvol"])}</b> &nbsp;·&nbsp; Rango <b style="color:#B8FF3C;">{_range_pct:.2f}%</b>
+            <div class="th-stats">
+              <div class="mini-kpi"><div class="mk-l">Volumen BTC 24h</div><div class="mk-v" id="k_vol">—</div></div>
+              <div class="mini-kpi"><div class="mk-l">Rango BTC 24h</div><div class="mk-v" id="k_rng" style="color:#B8FF3C;">—</div></div>
+              <div class="mini-kpi"><div class="mk-l">Win Rate</div><div class="mk-v" id="k_wr">—</div></div>
             </div>
           </div>
 
-          <div class="chart-wrap">
-            <canvas id="jc" width="1100" height="265" style="width:100%;height:265px;display:block;"></canvas>
-            <div id="tip"></div>
+          <!-- Row 2: Japanese Candlestick Chart + Right Live Signals Panel -->
+          <div class="mid-grid">
+            <div class="card">
+              <div class="chart-head">
+                <div class="pair-tabs" id="pair_tabs">
+                  <span class="ptab on" data-sym="BTCUSDT">BTC/USDT</span>
+                  <span class="ptab" data-sym="ETHUSDT">ETH/USDT</span>
+                  <span class="ptab" data-sym="SOLUSDT">SOL/USDT</span>
+                  <span class="ptab" data-sym="BNBUSDT">BNB/USDT</span>
+                  <span class="ptab" data-sym="XRPUSDT">XRP/USDT</span>
+                </div>
+                <div class="pair-tabs" id="tf_tabs">
+                  <span class="ptab" data-tf="15m">15m</span>
+                  <span class="ptab on" data-tf="1h">1H</span>
+                  <span class="ptab" data-tf="4h">4H</span>
+                  <span class="ptab" data-tf="1d">1D</span>
+                </div>
+              </div>
+              <div class="price-row">
+                <span class="big-px" id="main_px">—</span>
+                <span class="chg-pill call" id="main_chg">+0.00%</span>
+                <span style="font-size:10.5px;color:#78836F;" id="main_lbl">Velas japonesas · tiempo real</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="jc" width="900" height="265" style="width:100%;height:265px;display:block;"></canvas>
+                <div id="tip"></div>
+              </div>
+              <div class="slider-bar"><div class="slider-thumb"></div></div>
+            </div>
+
+            <div class="card">
+              <div class="sig-title"><span>Señales &amp; Pares en Vivo</span><span style="color:#B8FF3C;font-size:10px;">MOMENTUM 24H</span></div>
+              <div id="sig_list"></div>
+            </div>
           </div>
-          <div class="slider-bar"><div class="slider-thumb"></div></div>
 
-          <div class="bento">
-            <!-- Col 1: Top Movers con sparklines -->
-            <div class="stack">
-              <div class="card">
-                <div class="crow"><span class="cname"><span class="ico">E</span> ETH/USDT</span>{_chg_html(_eth["chg"])}</div>
-                <div class="cprice">{_fmt_p(_eth["price"])}</div>
-                <canvas id="sp_eth" width="220" height="34" style="width:100%;height:30px;margin-top:4px;"></canvas>
-              </div>
-              <div class="card">
-                <div class="crow"><span class="cname"><span class="ico">S</span> SOL/USDT</span>{_chg_html(_sol["chg"])}</div>
-                <div class="cprice">{_fmt_p(_sol["price"])}</div>
-                <canvas id="sp_sol" width="220" height="34" style="width:100%;height:30px;margin-top:4px;"></canvas>
-              </div>
-              <div class="card">
-                <div class="crow"><span class="cname"><span class="ico">X</span> XRP/USDT</span>{_chg_html(_xrp["chg"])}</div>
-                <div class="cprice">{_fmt_p(_xrp["price"], 4)}</div>
-                <canvas id="sp_xrp" width="220" height="34" style="width:100%;height:30px;margin-top:4px;"></canvas>
-              </div>
+          <!-- Row 3: 3-card Bento telemetry -->
+          <div class="bento-3">
+            <div class="card">
+              <div class="ctitle"><span>Volumen de Velas</span><span style="color:#B8FF3C;" id="v_sym">BTC/USDT</span></div>
+              <div class="kpi-big" id="v_kpi">—</div>
+              <canvas id="vol_bars" width="280" height="58" style="width:100%;height:56px;margin-top:4px;display:block;"></canvas>
             </div>
-
-            <!-- Col 2: Volumen y Rango -->
-            <div class="stack">
-              <div class="card" style="flex:1;">
-                <div class="ctitle"><span>Volumen BTC (24h)</span><span style="color:#B8FF3C;">LIVE</span></div>
-                <div class="kpi-big">{_fmt_b(_btc["qvol"])}</div>
-                <canvas id="vol_bars" width="220" height="72" style="width:100%;height:70px;display:block;"></canvas>
-              </div>
-              <div class="card" style="flex:1;">
-                <div class="ctitle"><span>Rango 24h</span><span>Máx–Mín</span></div>
-                <div class="kpi-big">{_range_pct:.2f}%</div>
-                <canvas id="sp_bnb" width="220" height="58" style="width:100%;height:54px;display:block;"></canvas>
-              </div>
-            </div>
-
-            <!-- Col 3: Gauge semicircular -->
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
-              <div class="ctitle"><span>{_gauge_label}</span><span style="color:#B8FF3C;">●</span></div>
+            <div class="card">
+              <div class="ctitle"><span id="g_title">Posición Rango 24h</span><span style="color:#B8FF3C;">●</span></div>
               <div class="gwrap">
-                <canvas id="gauge" width="210" height="120" style="width:100%;max-width:210px;height:115px;display:block;"></canvas>
-                <div class="gpct">{_gauge_pct:.1f}%</div>
-                <div class="gsub">{'Operaciones registradas' if (_wins_h+_losses_h)>0 else 'Precio vs rango 24h'}</div>
-                <div class="mini-pair">
-                  <div class="mpill"><div class="mpl">{_g_left_lbl}</div><div class="mpv">{_g_left_val}</div></div>
-                  <div class="mpill"><div class="mpl">{_g_right_lbl}</div><div class="mpv">{_g_right_val}</div></div>
+                <canvas id="gauge" width="130" height="82" style="width:128px;height:78px;flex-shrink:0;"></canvas>
+                <div>
+                  <div class="kpi-big" id="g_pct">50.0%</div>
+                  <div class="gsub" id="g_sub">Precio vs mín/máx 24h</div>
+                  <div style="font-size:10px;color:#B8FF3C;margin-top:4px;" id="g_hl">—</div>
                 </div>
               </div>
             </div>
-
-            <!-- Col 4: Watchlist -->
             <div class="card">
-              <div class="ctitle"><span>Watchlist</span><span>24h</span></div>
-              <div class="wrow">
-                <div class="wleft"><span class="ico">₿</span><div><div class="wsym">BTC</div><div class="wsub">Bitcoin</div></div></div>
-                <div class="wright"><div class="wpx">{_fmt_p(_btc["price"], 0)}</div>{_chg_html(_btc["chg"])}</div>
-              </div>
-              <div class="wrow">
-                <div class="wleft"><span class="ico">E</span><div><div class="wsym">ETH</div><div class="wsub">Ethereum</div></div></div>
-                <div class="wright"><div class="wpx">{_fmt_p(_eth["price"], 0)}</div>{_chg_html(_eth["chg"])}</div>
-              </div>
-              <div class="wrow">
-                <div class="wleft"><span class="ico">S</span><div><div class="wsym">SOL</div><div class="wsub">Solana</div></div></div>
-                <div class="wright"><div class="wpx">{_fmt_p(_sol["price"], 2)}</div>{_chg_html(_sol["chg"])}</div>
-              </div>
-              <div class="wrow">
-                <div class="wleft"><span class="ico">B</span><div><div class="wsym">BNB</div><div class="wsub">BNB Chain</div></div></div>
-                <div class="wright"><div class="wpx">{_fmt_p(_bnb["price"], 1)}</div>{_chg_html(_bnb["chg"])}</div>
-              </div>
-              <div class="wrow">
-                <div class="wleft"><span class="ico">X</span><div><div class="wsym">XRP</div><div class="wsub">Ripple</div></div></div>
-                <div class="wright"><div class="wpx">{_fmt_p(_xrp["price"], 4)}</div>{_chg_html(_xrp["chg"])}</div>
-              </div>
+              <div class="ctitle"><span>Estado de Sesión</span><span>ATLAS</span></div>
+              <div class="kpi-big" id="s_ops">0 Ops</div>
+              <div class="gsub" id="s_detail" style="margin-top:6px;line-height:1.5;">Sin operaciones cerradas aún.<br/>Configura tu broker en ⚙️ Configuración.</div>
             </div>
+          </div>
+
+          <!-- Row 4: Market Trends table (live sparklines) -->
+          <div class="card">
+            <div class="ctitle"><span>Tendencias del Mercado</span><span style="color:#78836F;">Datos reales en vivo · Binance Vision</span></div>
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Par</th>
+                  <th class="num">Precio</th>
+                  <th class="num">24h</th>
+                  <th style="text-align:center;">Tendencia</th>
+                  <th class="num">Mín / Máx 24h</th>
+                  <th class="num">Volumen 24h</th>
+                </tr>
+              </thead>
+              <tbody id="mkt_tbody"></tbody>
+            </table>
           </div>
         </div>
 
         <script>
           (function(){{
-            const data = {_c_json};
-            const vols = {_v_json};
-            const sparks = {_s_json};
-            const gpct = {_gauge_pct};
+            const INIT = {_init_json};
+            const HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
+            const SYMS = [
+              {{sym:"BTCUSDT", short:"BTC", name:"Bitcoin", dec:2, ico:"₿"}},
+              {{sym:"ETHUSDT", short:"ETH", name:"Ethereum", dec:2, ico:"E"}},
+              {{sym:"SOLUSDT", short:"SOL", name:"Solana", dec:2, ico:"S"}},
+              {{sym:"BNBUSDT", short:"BNB", name:"BNB Chain", dec:2, ico:"B"}},
+              {{sym:"XRPUSDT", short:"XRP", name:"Ripple", dec:4, ico:"X"}},
+              {{sym:"AVAXUSDT", short:"AVAX", name:"Avalanche", dec:2, ico:"A"}}
+            ];
+            let activeSym = "BTCUSDT";
+            let activeTf = INIT.tf || "1h";
+            let candles = INIT.candles || [];
+            let vols = INIT.vols || [];
+            let ticks = INIT.ticks || {{}};
+            let sparks = INIT.sparks || {{}};
 
-            // 1. Real Japanese Candlesticks (ZERO vertical grid stripes!)
-            const cv = document.getElementById("jc"), ctx = cv.getContext("2d");
-            const tip = document.getElementById("tip");
-            const W = cv.width, H = cv.height;
-            const padL = 12, padR = 76, padT = 18, padB = 26;
-            const plotW = W - padL - padR, plotH = H - padT - padB;
+            const fmtP = (v, d=2) => (v > 0 ? "$" + v.toLocaleString("en-US", {{minimumFractionDigits:d, maximumFractionDigits:d}}) : "—");
+            const fmtB = v => (v >= 1e9 ? "$" + (v/1e9).toFixed(2) + "B" : (v >= 1e6 ? "$" + (v/1e6).toFixed(1) + "M" : "—"));
+            const symMeta = s => SYMS.find(x => x.sym === s) || SYMS[0];
 
-            let mn = Infinity, mx = -Infinity;
-            data.forEach(d => {{ if(d[2] < mn) mn = d[2]; if(d[3] > mx) mx = d[3]; }});
-            const rng = Math.max(1e-6, mx - mn);
-            const sy = v => padT + (1 - (v - mn) / rng) * plotH;
+            // Static session info from Python
+            document.getElementById("h_mode").textContent = INIT.mode;
+            document.getElementById("h_pnl").innerHTML = `${{INIT.pnl >= 0 ? "+" : ""}}$${{Math.abs(INIT.pnl).toFixed(2)}} <span style="font-size:13px;color:#8D9984;font-weight:600;">P/L sesión</span>`;
+            document.getElementById("h_sub").innerHTML = `Brokers conectados: <b>${{INIT.brkOn}}/${{INIT.brkTot}}</b> · Toca cualquier par para ver sus velas japonesas en vivo`;
+            document.getElementById("k_wr").textContent = INIT.hasOps ? (INIT.wr.toFixed(1) + "%") : "—";
+            document.getElementById("s_ops").textContent = `${{INIT.ops}} Ops`;
+            document.getElementById("s_detail").innerHTML = INIT.hasOps
+              ? `Ganadas: <b style="color:#B8FF3C;">${{INIT.wins}}</b> · Perdidas: <b style="color:#FB7185;">${{INIT.losses}}</b><br/>Win Rate real de esta sesión.`
+              : `Sin operaciones cerradas aún.<br/>Brokers activos: <b>${{INIT.brkOn}}</b> en modo <b>${{INIT.mode}}</b>.`;
+
+            async function bFetch(path) {{
+              for (const h of HOSTS) {{
+                try {{
+                  const r = await fetch(h + path, {{cache:"no-store"}});
+                  if (r.ok) return await r.json();
+                }} catch(e) {{}}
+              }}
+              return null;
+            }}
 
             function drawCandles(hoverIdx) {{
+              const cv = document.getElementById("jc"), ctx = cv.getContext("2d");
+              const W = cv.width, H = cv.height;
+              const padL = 10, padR = 74, padT = 16, padB = 24;
+              const plotW = W - padL - padR, plotH = H - padT - padB;
               ctx.clearRect(0, 0, W, H);
-              if(!data.length) return;
+              if (!candles.length) {{
+                ctx.fillStyle = "#7D8874"; ctx.font = "600 13px Inter,sans-serif";
+                ctx.fillText("Cargando velas japonesas en vivo...", W/2 - 120, H/2);
+                return;
+              }}
+              let mn = Infinity, mx = -Infinity;
+              candles.forEach(d => {{ if(d[2] < mn) mn = d[2]; if(d[3] > mx) mx = d[3]; }});
+              const rng = Math.max(1e-6, mx - mn);
+              const sy = v => padT + (1 - (v - mn) / rng) * plotH;
+              const meta = symMeta(activeSym);
 
-              // Only clean horizontal dashed price lines (NO vertical lines/bars!)
+              // ONLY clean horizontal dashed grid lines (NO vertical stripes/bars!)
               ctx.save();
               ctx.strokeStyle = "rgba(255,255,255,0.05)";
-              ctx.setLineDash([3, 6]);
-              ctx.lineWidth = 1;
-              ctx.fillStyle = "#6E7866";
-              ctx.font = "600 10px Inter,sans-serif";
-              for(let i = 0; i <= 4; i++) {{
+              ctx.setLineDash([3, 6]); ctx.lineWidth = 1;
+              ctx.fillStyle = "#6E7866"; ctx.font = "600 10px Inter,sans-serif";
+              for (let i = 0; i <= 4; i++) {{
                 const y = padT + (plotH * i) / 4;
                 const val = mx - (rng * i) / 4;
                 ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-                ctx.fillText(val.toLocaleString("en-US", {{maximumFractionDigits: 0}}), W - padR + 8, y + 3);
+                ctx.fillText(val.toLocaleString("en-US", {{maximumFractionDigits: meta.dec === 4 ? 4 : 1}}), W - padR + 7, y + 3);
               }}
               ctx.restore();
 
-              const cw = plotW / data.length;
-              const bw = Math.max(4, Math.min(13, cw * 0.58));
-
-              data.forEach((d, i) => {{
+              const cw = plotW / candles.length;
+              const bw = Math.max(4, Math.min(12, cw * 0.58));
+              candles.forEach((d, i) => {{
                 const [o, c, l, h] = d;
                 const x = padL + i * cw + cw * 0.5;
                 const bull = c >= o;
                 const col = bull ? "#B8FF3C" : "#F43F5E";
-
-                // Wick
                 ctx.strokeStyle = col;
-                ctx.lineWidth = (hoverIdx === i) ? 2.1 : 1.35;
-                ctx.beginPath();
-                ctx.moveTo(x, sy(h));
-                ctx.lineTo(x, sy(l));
-                ctx.stroke();
-
-                // Body
-                const yTop = sy(Math.max(o, c));
-                const yBot = sy(Math.min(o, c));
-                const bh = Math.max(2.5, yBot - yTop);
+                ctx.lineWidth = (hoverIdx === i) ? 2.1 : 1.3;
+                ctx.beginPath(); ctx.moveTo(x, sy(h)); ctx.lineTo(x, sy(l)); ctx.stroke();
+                const y1 = sy(Math.max(o, c)), y2 = sy(Math.min(o, c));
                 ctx.fillStyle = bull ? (hoverIdx === i ? "#D6FF80" : "#B8FF3C") : (hoverIdx === i ? "#FB7185" : "#E11D48");
-                ctx.beginPath();
-                ctx.roundRect(x - bw / 2, yTop, bw, bh, 2);
-                ctx.fill();
+                ctx.beginPath(); ctx.roundRect(x - bw/2, y1, bw, Math.max(2.5, y2 - y1), 2); ctx.fill();
               }});
 
-              // Live price horizontal dashed guide
-              const lastC = data[data.length - 1][1];
+              const lastC = candles[candles.length - 1][1];
               const ly = sy(lastC);
-              ctx.save();
-              ctx.setLineDash([4, 4]);
-              ctx.strokeStyle = "rgba(184,255,60,0.45)";
-              ctx.lineWidth = 1;
-              ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(W - padR, ly); ctx.stroke();
-              ctx.restore();
+              ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(184,255,60,0.45)";
+              ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(W - padR, ly); ctx.stroke(); ctx.restore();
+              ctx.fillStyle = "#B8FF3C"; ctx.beginPath(); ctx.roundRect(W - padR + 4, ly - 9, 68, 19, 5); ctx.fill();
+              ctx.fillStyle = "#060805"; ctx.font = "bold 10px Inter,sans-serif";
+              ctx.fillText(lastC.toLocaleString("en-US", {{maximumFractionDigits: meta.dec === 4 ? 4 : 1}}), W - padR + 8, ly + 4);
 
-              // Right-side live price badge
-              ctx.fillStyle = "#B8FF3C";
-              ctx.beginPath(); ctx.roundRect(W - padR + 4, ly - 10, 68, 20, 5); ctx.fill();
-              ctx.fillStyle = "#060805";
-              ctx.font = "bold 10.5px Inter,sans-serif";
-              ctx.fillText(lastC.toLocaleString("en-US", {{maximumFractionDigits: 1}}), W - padR + 10, ly + 4);
-
-              // Subtle time ticks along bottom
-              ctx.fillStyle = "#626C5B";
-              ctx.font = "600 9.5px Inter,sans-serif";
-              const step = Math.max(1, Math.floor(data.length / 6));
-              for(let i = 0; i < data.length; i += step) {{
+              ctx.fillStyle = "#626C5B"; ctx.font = "600 9.5px Inter,sans-serif";
+              const step = Math.max(1, Math.floor(candles.length / 6));
+              for (let i = 0; i < candles.length; i += step) {{
                 const x = padL + i * cw + cw * 0.5;
-                ctx.fillText(data[i][4] || "", x - 18, H - 7);
+                ctx.fillText(candles[i][4] || "", x - 18, H - 6);
               }}
             }}
 
-            drawCandles(-1);
-
-            cv.addEventListener("mousemove", (e) => {{
-              if(!data.length) return;
-              const rect = cv.getBoundingClientRect();
-              const mxPos = ((e.clientX - rect.left) / rect.width) * W;
-              const idx = Math.floor((mxPos - padL) / (plotW / data.length));
-              if(idx >= 0 && idx < data.length) {{
-                drawCandles(idx);
-                const [o, c, l, h, dt] = data[idx];
-                const col = c >= o ? "#B8FF3C" : "#F43F5E";
-                tip.style.display = "block";
-                tip.innerHTML = `<b style="color:${{col}}">${{dt}}</b> · O: $${{o.toFixed(1)}} · H: $${{h.toFixed(1)}} · L: $${{l.toFixed(1)}} · C: $${{c.toFixed(1)}}`;
-              }}
-            }});
-            cv.addEventListener("mouseleave", () => {{
-              drawCandles(-1);
-              tip.style.display = "none";
-            }});
-
-            // 2. Smooth Area Sparklines
-            function drawSpark(id, arr, col) {{
-              const el = document.getElementById(id);
-              if(!el || !arr || arr.length < 2) return;
-              const c = el.getContext("2d");
-              const w = el.width, h = el.height;
-              const mnS = Math.min(...arr), mxS = Math.max(...arr), rS = Math.max(1e-6, mxS - mnS);
-              c.beginPath();
-              arr.forEach((v, i) => {{
-                const x = (i / (arr.length - 1)) * w;
-                const y = h - 4 - ((v - mnS) / rS) * (h - 9);
-                i === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
-              }});
-              c.strokeStyle = col; c.lineWidth = 1.9; c.stroke();
-              c.lineTo(w, h); c.lineTo(0, h); c.closePath();
-              const g = c.createLinearGradient(0, 0, 0, h);
-              g.addColorStop(0, col === "#B8FF3C" ? "rgba(184,255,60,0.22)" : "rgba(244,63,94,0.22)");
-              g.addColorStop(1, "rgba(0,0,0,0)");
-              c.fillStyle = g; c.fill();
-            }}
-            drawSpark("sp_eth", sparks.ETHUSDT, {_eth["chg"]} >= 0 ? "#B8FF3C" : "#F43F5E");
-            drawSpark("sp_sol", sparks.SOLUSDT, {_sol["chg"]} >= 0 ? "#B8FF3C" : "#F43F5E");
-            drawSpark("sp_xrp", sparks.XRPUSDT, {_xrp["chg"]} >= 0 ? "#B8FF3C" : "#F43F5E");
-            drawSpark("sp_bnb", sparks.BNBUSDT, "#B8FF3C");
-
-            // 3. Slim Volume Bars
-            const vb = document.getElementById("vol_bars");
-            if(vb && vols.length) {{
+            function drawBars() {{
+              const vb = document.getElementById("vol_bars");
+              if (!vb || !vols.length) return;
               const c = vb.getContext("2d"), w = vb.width, h = vb.height;
-              const mxV = Math.max(...vols, 1e-6);
-              const bw = w / vols.length;
+              c.clearRect(0, 0, w, h);
+              const mxV = Math.max(...vols, 1e-6), bw = w / vols.length;
               vols.forEach((v, i) => {{
-                const bh = Math.max(4, (v / mxV) * (h - 10));
+                const bh = Math.max(4, (v / mxV) * (h - 8));
                 c.fillStyle = i >= vols.length - 3 ? "#B8FF3C" : "rgba(255,255,255,0.16)";
-                c.beginPath(); c.roundRect(i * bw + 2, h - bh, Math.max(4, bw - 5), bh, 2); c.fill();
+                c.beginPath(); c.roundRect(i * bw + 2, h - bh, Math.max(4, bw - 4), bh, 2); c.fill();
               }});
             }}
 
-            // 4. Semi-circular Gauge Arc
-            const gv = document.getElementById("gauge");
-            if(gv) {{
+            function drawGauge(pct) {{
+              const gv = document.getElementById("gauge");
+              if (!gv) return;
               const c = gv.getContext("2d"), w = gv.width, h = gv.height;
-              const cx = w / 2, cy = h - 14, r = 74;
+              c.clearRect(0, 0, w, h);
+              const cx = w / 2, cy = h - 10, r = 50;
               c.lineCap = "round";
               c.beginPath(); c.arc(cx, cy, r, Math.PI, 2 * Math.PI);
-              c.strokeStyle = "rgba(255,255,255,0.09)"; c.lineWidth = 10; c.stroke();
-              const endA = Math.PI + (Math.max(0, Math.min(100, gpct)) / 100) * Math.PI;
+              c.strokeStyle = "rgba(255,255,255,0.10)"; c.lineWidth = 9; c.stroke();
+              const endA = Math.PI + (Math.max(0, Math.min(100, pct)) / 100) * Math.PI;
               const grd = c.createLinearGradient(cx - r, cy, cx + r, cy);
               grd.addColorStop(0, "#7CC42A"); grd.addColorStop(1, "#B8FF3C");
               c.beginPath(); c.arc(cx, cy, r, Math.PI, endA);
-              c.strokeStyle = grd; c.lineWidth = 10; c.stroke();
+              c.strokeStyle = grd; c.lineWidth = 9; c.stroke();
             }}
+
+            function drawMiniSpark(id, arr, bull) {{
+              const el = document.getElementById(id);
+              if (!el || !arr || arr.length < 2) return;
+              const c = el.getContext("2d"), w = el.width, h = el.height;
+              c.clearRect(0, 0, w, h);
+              const mn = Math.min(...arr), mx = Math.max(...arr), r = Math.max(1e-6, mx - mn);
+              c.beginPath();
+              arr.forEach((v, i) => {{
+                const x = (i / (arr.length - 1)) * w;
+                const y = h - 3 - ((v - mn) / r) * (h - 6);
+                i === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+              }});
+              c.strokeStyle = bull ? "#B8FF3C" : "#F43F5E";
+              c.lineWidth = 1.8; c.stroke();
+            }}
+
+            function renderUI() {{
+              const meta = symMeta(activeSym);
+              const tk = ticks[activeSym] || {{price:0, chg:0, high:0, low:0, qvol:0}};
+              const btc = ticks["BTCUSDT"] || tk;
+              document.getElementById("main_px").textContent = fmtP(tk.price, meta.dec);
+              const chgEl = document.getElementById("main_chg");
+              chgEl.textContent = `${{tk.chg >= 0 ? "▲" : "▼"}} ${{tk.chg >= 0 ? "+" : ""}}${{tk.chg.toFixed(2)}}%`;
+              chgEl.className = "chg-pill " + (tk.chg >= 0 ? "call" : "put");
+              document.getElementById("main_lbl").textContent = `${{meta.short}}/USDT · ${{activeTf.toUpperCase()}} · ${{candles.length}} velas japonesas`;
+              document.getElementById("v_sym").textContent = `${{meta.short}}/USDT`;
+              document.getElementById("v_kpi").textContent = fmtB(tk.qvol);
+
+              const rngPct = btc.low > 0 ? ((btc.high - btc.low) / btc.low * 100) : 0;
+              document.getElementById("k_vol").textContent = fmtB(btc.qvol);
+              document.getElementById("k_rng").textContent = rngPct > 0 ? rngPct.toFixed(2) + "%" : "—";
+
+              const hasData = Object.keys(ticks).length > 0 && candles.length > 0;
+              const fb = document.getElementById("feed_badge");
+              fb.textContent = hasData ? `● EN VIVO · ${{activeTf.toUpperCase()}}` : "● CONECTANDO...";
+
+              if (INIT.hasOps) {{
+                document.getElementById("g_title").textContent = "Win Rate Sesión";
+                document.getElementById("g_pct").textContent = INIT.wr.toFixed(1) + "%";
+                document.getElementById("g_sub").textContent = "Operaciones registradas";
+                document.getElementById("g_hl").textContent = `${{INIT.wins}}G / ${{INIT.losses}}P`;
+                drawGauge(INIT.wr);
+              }} else {{
+                const pos = (tk.high > tk.low && tk.price > 0) ? Math.max(0, Math.min(100, (tk.price - tk.low) / (tk.high - tk.low) * 100)) : 50;
+                document.getElementById("g_title").textContent = `Posición Rango 24h`;
+                document.getElementById("g_pct").textContent = pos.toFixed(1) + "%";
+                document.getElementById("g_sub").textContent = `${{meta.short}}/USDT vs mín/máx 24h`;
+                document.getElementById("g_hl").textContent = `${{fmtP(tk.low, meta.dec)}} — ${{fmtP(tk.high, meta.dec)}}`;
+                drawGauge(pos);
+              }}
+
+              // Signals / Live Pairs Panel
+              const sigEl = document.getElementById("sig_list");
+              sigEl.innerHTML = SYMS.map(m => {{
+                const t = ticks[m.sym] || {{price:0, chg:0}};
+                const bull = t.chg >= 0;
+                return `<div class="sig-row ${{m.sym===activeSym?'active':''}}" data-sym="${{m.sym}}">
+                  <div class="sleft"><span class="ico">${{m.ico}}</span><div><div class="ssym">${{m.short}}/USDT</div><div class="ssub">${{fmtP(t.price, m.dec)}} · ${{t.chg>=0?'+':''}}${{t.chg.toFixed(2)}}%</div></div></div>
+                  <span class="sbadge ${{bull?'call':'put'}}">${{bull?'CALL ▲':'PUT ▼'}}</span>
+                </div>`;
+              }}).join("");
+              sigEl.querySelectorAll(".sig-row").forEach(el => {{
+                el.addEventListener("click", () => selectPair(el.dataset.sym));
+              }});
+
+              // Market Trends Table
+              const tb = document.getElementById("mkt_tbody");
+              tb.innerHTML = SYMS.map(m => {{
+                const t = ticks[m.sym] || {{price:0, chg:0, low:0, high:0, qvol:0}};
+                const bull = t.chg >= 0;
+                return `<tr>
+                  <td><b>${{m.short}}</b><span style="color:#6E7866;">/USDT</span></td>
+                  <td class="num"><b>${{fmtP(t.price, m.dec)}}</b></td>
+                  <td class="num" style="color:${{bull?'#B8FF3C':'#FB7185'}};font-weight:700;">${{bull?'+':''}}${{t.chg.toFixed(2)}}%</td>
+                  <td style="text-align:center;"><canvas id="tb_sp_${{m.short}}" width="88" height="24" style="width:88px;height:24px;"></canvas></td>
+                  <td class="num" style="color:#9AA690;">${{fmtP(t.low, m.dec)}} / ${{fmtP(t.high, m.dec)}}</td>
+                  <td class="num">${{fmtB(t.qvol)}}</td>
+                </tr>`;
+              }}).join("");
+              SYMS.forEach(m => {{
+                const t = ticks[m.sym] || {{chg:0}};
+                drawMiniSpark("tb_sp_" + m.short, sparks[m.sym], t.chg >= 0);
+              }});
+
+              drawCandles(-1);
+              drawBars();
+            }}
+
+            async function loadCandles(sym, tf) {{
+              const rk = await bFetch(`/api/v3/klines?symbol=${{sym}}&interval=${{tf}}&limit=56`);
+              if (Array.isArray(rk) && rk.length) {{
+                candles = rk.map(r => {{
+                  const d = new Date(r[0]);
+                  const lbl = d.toISOString().slice(5, 16).replace("T", " ");
+                  return [parseFloat(r[1]), parseFloat(r[4]), parseFloat(r[3]), parseFloat(r[2]), lbl];
+                }});
+                vols = rk.slice(-18).map(r => parseFloat(r[5]));
+                renderUI();
+              }}
+            }}
+
+            async function refreshAllLive() {{
+              const symsParam = encodeURIComponent(JSON.stringify(SYMS.map(s => s.sym)));
+              const batch = await bFetch(`/api/v3/ticker/24hr?symbols=${{symsParam}}`);
+              if (Array.isArray(batch)) {{
+                batch.forEach(dj => {{
+                  ticks[dj.symbol] = {{
+                    price: parseFloat(dj.lastPrice || 0),
+                    chg: parseFloat(dj.priceChangePercent || 0),
+                    high: parseFloat(dj.highPrice || 0),
+                    low: parseFloat(dj.lowPrice || 0),
+                    qvol: parseFloat(dj.quoteVolume || 0)
+                  }};
+                }});
+              }}
+              await loadCandles(activeSym, activeTf);
+              // Refresh missing sparklines in background
+              SYMS.forEach(async m => {{
+                if (!sparks[m.sym] || sparks[m.sym].length < 2) {{
+                  const rs = await bFetch(`/api/v3/klines?symbol=${{m.sym}}&interval=1h&limit=18`);
+                  if (Array.isArray(rs)) {{
+                    sparks[m.sym] = rs.map(r => parseFloat(r[4]));
+                    drawMiniSpark("tb_sp_" + m.short, sparks[m.sym], (ticks[m.sym]?.chg || 0) >= 0);
+                  }}
+                }}
+              }});
+            }}
+
+            function selectPair(sym) {{
+              activeSym = sym;
+              document.querySelectorAll("#pair_tabs .ptab").forEach(el => el.classList.toggle("on", el.dataset.sym === sym));
+              loadCandles(activeSym, activeTf);
+            }}
+
+            document.querySelectorAll("#pair_tabs .ptab").forEach(el => {{
+              el.addEventListener("click", () => selectPair(el.dataset.sym));
+            }});
+            document.querySelectorAll("#tf_tabs .ptab").forEach(el => {{
+              el.addEventListener("click", () => {{
+                activeTf = el.dataset.tf;
+                document.querySelectorAll("#tf_tabs .ptab").forEach(x => x.classList.toggle("on", x.dataset.tf === activeTf));
+                loadCandles(activeSym, activeTf);
+              }});
+            }});
+
+            const jc = document.getElementById("jc"), tip = document.getElementById("tip");
+            jc.addEventListener("mousemove", e => {{
+              if (!candles.length) return;
+              const rect = jc.getBoundingClientRect();
+              const x = ((e.clientX - rect.left) / rect.width) * jc.width;
+              const idx = Math.floor((x - 10) / ((jc.width - 84) / candles.length));
+              if (idx >= 0 && idx < candles.length) {{
+                drawCandles(idx);
+                const [o, c, l, h, dt] = candles[idx];
+                const col = c >= o ? "#B8FF3C" : "#FB7185";
+                tip.style.display = "block";
+                tip.innerHTML = `<b style="color:${{col}}">${{dt}}</b> · O: $${{o.toFixed(2)}} · H: $${{h.toFixed(2)}} · L: $${{l.toFixed(2)}} · C: $${{c.toFixed(2)}}`;
+              }}
+            }});
+            jc.addEventListener("mouseleave", () => {{ drawCandles(-1); tip.style.display = "none"; }});
+
+            renderUI();
+            // Always fetch fresh real-time prices from browser too (bypasses server geo-blocks!)
+            refreshAllLive();
+            setInterval(refreshAllLive, 12000);
           }})();
         </script>
         </body></html>
         """,
-        height=720,
+        height=940,
         scrolling=False,
     )
     st.stop()
