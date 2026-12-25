@@ -2533,109 +2533,6 @@ if st.session_state["user"] is None:
                         )
 
             st.markdown(
-                """
-                <div class="eq-div"></div>
-                <div class="eq-eyebrow" style="color:#D9FF00;">UN DASHBOARD · TRES ESTILOS VISUALES · HALFTONE · OUTLINE · SOLID</div>
-                <div class="eq-big-stmt">TELEMETRÍA EN VIVO.<br><span>PRECISIÓN CUANTITATIVA.</span></div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-            components.html(
-                """
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;font-family:Inter,-apple-system,sans-serif;color:#FFF;background:#050507;">
-                  <!-- Card 1: Overview 340 / 1,540+ -->
-                  <div style="background:#0B0C10;border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="font-size:11px;font-weight:700;letter-spacing:1.4px;color:#94A3B8;">OVERVIEW · MERCADOS</span>
-                      <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(217,255,0,0.14);color:#D9FF00;">SOLID</span>
-                    </div>
-                    <div style="margin:10px 0 4px 0;">
-                      <span style="font-size:34px;font-weight:900;letter-spacing:-1px;">1,540+</span>
-                      <span style="font-size:12px;color:#D9FF00;font-weight:700;margin-left:6px;">+18.4%</span>
-                    </div>
-                    <canvas id="v2_c1" width="320" height="110" style="width:100%;height:96px;display:block;"></canvas>
-                    <div style="display:flex;justify-content:space-between;font-size:10px;color:#64748B;margin-top:6px;letter-spacing:1px;">
-                      <span>SPOT</span><span>FUTURES</span><span>OTC</span>
-                    </div>
-                  </div>
-
-                  <!-- Card 2: Halftone Dot Matrix -->
-                  <div style="background:#0B0C10;border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="font-size:11px;font-weight:700;letter-spacing:1.4px;color:#94A3B8;">VOLUMEN · CONFLUENCIA</span>
-                      <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);color:#FFF;">HALFTONE</span>
-                    </div>
-                    <div style="margin:10px 0 4px 0;">
-                      <span style="font-size:34px;font-weight:900;letter-spacing:-1px;">74.2%</span>
-                      <span style="font-size:12px;color:#94A3B8;font-weight:600;margin-left:6px;">WIN RATE</span>
-                    </div>
-                    <canvas id="v2_c2" width="320" height="110" style="width:100%;height:96px;display:block;"></canvas>
-                    <div style="display:flex;justify-content:space-between;font-size:10px;color:#64748B;margin-top:6px;letter-spacing:1px;">
-                      <span>EMA 20/50</span><span>ADX 14</span><span>SMC</span>
-                    </div>
-                  </div>
-
-                  <!-- Card 3: Outline Dual Curve -->
-                  <div style="background:#0B0C10;border:1px solid rgba(217,255,0,0.28);border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="font-size:11px;font-weight:700;letter-spacing:1.4px;color:#94A3B8;">RIESGO · BENEFICIO</span>
-                      <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid #D9FF00;color:#D9FF00;">OUTLINE</span>
-                    </div>
-                    <div style="margin:10px 0 4px 0;">
-                      <span style="font-size:34px;font-weight:900;letter-spacing:-1px;color:#D9FF00;">1:1.85</span>
-                      <span style="font-size:12px;color:#94A3B8;font-weight:600;margin-left:6px;">MÍNIMO</span>
-                    </div>
-                    <canvas id="v2_c3" width="320" height="110" style="width:100%;height:96px;display:block;"></canvas>
-                    <div style="display:flex;justify-content:space-between;font-size:10px;color:#64748B;margin-top:6px;letter-spacing:1px;">
-                      <span>BINANCE</span><span>FOREX</span><span>USD</span>
-                    </div>
-                  </div>
-                </div>
-                <script>
-                (function(){
-                  // Chart 1: Solid Area + Neon Lime line
-                  const c1=document.getElementById("v2_c1").getContext("2d");
-                  const pts1=[78,66,70,52,58,40,46,28,34,18,22,12];
-                  c1.beginPath(); c1.moveTo(0,110);
-                  pts1.forEach((y,i)=>c1.lineTo(i*(320/(pts1.length-1)), y));
-                  c1.lineTo(320,110); c1.closePath();
-                  const g1=c1.createLinearGradient(0,0,0,110);
-                  g1.addColorStop(0,"rgba(217,255,0,0.32)"); g1.addColorStop(1,"rgba(217,255,0,0.0)");
-                  c1.fillStyle=g1; c1.fill();
-                  c1.beginPath();
-                  pts1.forEach((y,i)=> i===0 ? c1.moveTo(0,y) : c1.lineTo(i*(320/(pts1.length-1)), y));
-                  c1.strokeStyle="#D9FF00"; c1.lineWidth=2.5; c1.stroke();
-
-                  // Chart 2: Halftone Dot-Matrix Bars (exact Video 2 signature)
-                  const c2=document.getElementById("v2_c2").getContext("2d");
-                  const cols=16, rows=7, vals=[3,5,4,6,3,7,5,4,6,7,5,6,4,7,6,5];
-                  for(let x=0;x<cols;x++){
-                    for(let y=0;y<rows;y++){
-                      const active = (rows-1-y) < vals[x];
-                      c2.fillStyle = !active ? "rgba(255,255,255,0.06)" : (x===9||x===13 ? "#D9FF00" : "#E2E8F0");
-                      c2.beginPath();
-                      c2.arc(10 + x*20, 12 + y*14, active ? 3.2 : 2.0, 0, Math.PI*2);
-                      c2.fill();
-                    }
-                  }
-
-                  // Chart 3: Outline Dual Curves
-                  const c3=document.getElementById("v2_c3").getContext("2d");
-                  const a=[82,74,78,60,64,46,50,36,40,26,30,16];
-                  const b=[90,88,80,76,72,68,62,56,54,48,46,40];
-                  c3.beginPath(); b.forEach((y,i)=>i===0?c3.moveTo(0,y):c3.lineTo(i*29,y));
-                  c3.strokeStyle="rgba(255,255,255,0.28)"; c3.setLineDash([4,4]); c3.lineWidth=1.8; c3.stroke();
-                  c3.setLineDash([]);
-                  c3.beginPath(); a.forEach((y,i)=>i===0?c3.moveTo(0,y):c3.lineTo(i*29,y));
-                  c3.strokeStyle="#D9FF00"; c3.lineWidth=2.4; c3.stroke();
-                })();
-                </script>
-                """,
-                height=245,
-            )
-
-            st.markdown(
                 '<div class="eq-div"></div><div class="eq-eyebrow" style="color:#D9FF00;">ASÍ LUCE ATLAS POR DENTRO</div>',
                 unsafe_allow_html=True,
             )
@@ -3492,7 +3389,7 @@ st.markdown(
 with st.sidebar:
     _cur_t = st.session_state.get("atlas_theme", "glassy")
     _mood_idx = 0 if _cur_t == "crema" else (1 if _cur_t == "twilight" else 2)
-    _rail_label = active_tab if st.session_state["active_view"] == "dashboard" else ("RENDIMIENTO" if st.session_state["active_view"] == "performance" else ("AJUSTES" if st.session_state["active_view"] == "settings" else "PERFIL"))
+    _rail_label = active_tab if st.session_state["active_view"] == "dashboard" else ("INICIO" if st.session_state["active_view"] == "home_ui" else ("RENDIMIENTO" if st.session_state["active_view"] == "performance" else ("AJUSTES" if st.session_state["active_view"] == "settings" else "PERFIL")))
     st.markdown(f'<div class="gsb-rail-top-icon">✦</div><div class="gsb-rail-vert">{_rail_label}</div>', unsafe_allow_html=True)
 
     st.markdown(
@@ -3665,6 +3562,10 @@ with st.sidebar:
     st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
     st.markdown('<div class="gsb-lbl">CUENTA</div>', unsafe_allow_html=True)
 
+    is_home_in = st.session_state["active_view"] == "home_ui"
+    if st.button("🏠 Inicio", key="sb_home_ui", use_container_width=True, type="primary" if is_home_in else "secondary"):
+        st.session_state["active_view"] = "home_ui"
+        st.rerun()
     is_perf = st.session_state["active_view"] == "performance"
     if st.button("📊 Rendimiento", key="sb_perf", use_container_width=True, type="primary" if is_perf else "secondary"):
         st.session_state["active_view"] = "performance"
@@ -3784,7 +3685,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v120 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v122 / Ext v15
   </div>
 </div>
 """,
@@ -3831,6 +3732,190 @@ if st.session_state["active_view"] == "profile":
     st.stop()
 
 
+# --- VISTA INTERNA: INICIO (DISEÑO VOLTREX · v122) ---
+if st.session_state["active_view"] == "home_ui":
+    components.html(
+        """
+        <!doctype html>
+        <html><head><meta charset="utf-8"/>
+        <style>
+          *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}
+          html,body{background:transparent;color:#F8FAFC;overflow:hidden;}
+          .outer{
+            border-radius:26px;padding:18px;
+            background:
+              radial-gradient(circle at 18% 12%, rgba(168,85,247,0.42) 0%, transparent 44%),
+              radial-gradient(circle at 86% 22%, rgba(124,58,237,0.34) 0%, transparent 46%),
+              radial-gradient(circle at 75% 88%, rgba(236,72,153,0.20) 0%, transparent 42%),
+              linear-gradient(145deg, #1E1642 0%, #0D0E21 48%, #070814 100%);
+            border:1px solid rgba(196,181,253,0.22);
+            box-shadow:0 34px 90px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.16);
+          }
+          .nav{display:flex;justify-content:space-between;align-items:center;padding:4px 8px 14px 8px;}
+          .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:-0.02em;}
+          .logo{width:24px;height:24px;border-radius:50%;border:2.5px solid #FBBF24;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#FBBF24;font-weight:900;}
+          .tabs{display:flex;gap:16px;font-size:11.5px;color:rgba(226,232,240,0.68);font-weight:600;}
+          .tabs .on{color:#FFF;padding:5px 13px;border-radius:999px;background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.14);}
+          .wallet{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);font-size:11px;font-weight:600;color:#E2E8F0;}
+          .grid{display:grid;grid-template-columns:1fr 278px;gap:14px;}
+          .chart-card{
+            background:rgba(10,11,26,0.62);border:1px solid rgba(196,181,253,0.14);
+            border-radius:20px;padding:16px 18px 12px 18px;backdrop-filter:blur(18px);
+          }
+          .pair-row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+          .pair-name{display:flex;align-items:center;gap:7px;font-size:12px;color:rgba(226,232,240,0.80);font-weight:700;}
+          .bdot{width:18px;height:18px;border-radius:50%;background:#F59E0B;color:#111;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;}
+          .price{font-size:32px;font-weight:700;letter-spacing:-0.03em;margin-top:4px;display:flex;align-items:center;gap:10px;}
+          .chg{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,184,166,0.18);color:#5EEAD4;border:1px solid rgba(45,212,191,0.32);}
+          .tfs{display:flex;gap:6px;}
+          .tf{font-size:10.5px;font-weight:700;color:rgba(226,232,240,0.60);padding:4px 8px;border-radius:999px;}
+          .tf.on{background:#FFF;color:#0F172A;}
+          .ticket{
+            background:rgba(13,13,30,0.68);border:1px solid rgba(196,181,253,0.18);
+            border-radius:20px;padding:14px;backdrop-filter:blur(22px);
+            display:flex;flex-direction:column;gap:10px;
+          }
+          .bs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(255,255,255,0.06);padding:3px;border-radius:999px;}
+          .bs div{text-align:center;font-size:10.5px;font-weight:800;padding:6px 0;border-radius:999px;color:rgba(226,232,240,0.65);}
+          .bs .act{background:#FFFFFF;color:#0F172A;}
+          .box{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);border-radius:14px;padding:9px 11px;}
+          .blbl{font-size:9.5px;color:rgba(226,232,240,0.60);display:flex;justify-content:space-between;font-weight:600;}
+          .bval{font-size:19px;font-weight:700;margin-top:3px;color:#FFF;}
+          .chips{display:flex;gap:4px;margin-top:7px;}
+          .chip{flex:1;text-align:center;font-size:9px;font-weight:700;padding:3px 0;border-radius:999px;background:rgba(255,255,255,0.06);color:#CBD5E1;}
+          .chip.on{background:#FFF;color:#0F172A;}
+          .slider{height:4px;border-radius:999px;background:rgba(255,255,255,0.14);margin-top:9px;position:relative;}
+          .slider i{position:absolute;left:0;top:0;height:4px;width:52%;background:linear-gradient(90deg,#A855F7,#FBBF24);border-radius:999px;}
+          .slider b{position:absolute;left:50%;top:-4px;width:12px;height:12px;border-radius:50%;background:#FFF;box-shadow:0 0 10px #FFF;}
+          .place{width:100%;padding:10px 0;border:none;border-radius:999px;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(255,255,255,0.18);}
+          .meta{display:flex;justify-content:space-between;font-size:9.5px;color:rgba(226,232,240,0.62);padding:1px 2px;}
+          .meta b{color:#F8FAFC;}
+          .minis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px;}
+          .mcard{background:rgba(12,12,28,0.66);border:1px solid rgba(196,181,253,0.14);border-radius:16px;padding:11px 12px;}
+          .mtop{display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:700;color:rgba(226,232,240,0.82);}
+          .mval{font-size:18px;font-weight:700;margin-top:5px;letter-spacing:-0.02em;}
+        </style></head><body>
+        <div class="outer">
+          <div class="nav">
+            <div class="brand"><span class="logo">A</span> ATLAS</div>
+            <div class="tabs"><span class="on">🔥 Trade</span><span>Vault</span><span>OTC</span><span>Activity</span><span>Signals</span></div>
+            <div class="wallet">● IQ Option · DEMO</div>
+          </div>
+          <div class="grid">
+            <div class="chart-card">
+              <div class="pair-row">
+                <div>
+                  <div class="pair-name"><span class="bdot">₿</span> BTC/USDT</div>
+                  <div class="price">97,417.05 <span class="chg">▲ 0.74%</span></div>
+                </div>
+                <div class="tfs">
+                  <span class="tf">1m</span><span class="tf">5m</span><span class="tf">15m</span><span class="tf on">1h</span><span class="tf">4h</span><span class="tf">1d</span>
+                </div>
+              </div>
+              <canvas id="vx_candles" width="760" height="290" style="width:100%;height:268px;display:block;"></canvas>
+            </div>
+            <div class="ticket">
+              <div class="bs"><div class="act">BUY</div><div>SELL</div></div>
+              <div class="box">
+                <div class="blbl"><span>Amount</span><span>USDT ▾</span></div>
+                <div class="bval">5,500</div>
+                <div class="chips"><span class="chip">100</span><span class="chip">250</span><span class="chip">500</span><span class="chip">1,000</span><span class="chip">5,500</span></div>
+              </div>
+              <div class="box">
+                <div class="blbl"><span>Leverage</span><span style="color:#FBBF24;">Low Risk</span></div>
+                <div class="bval">50x</div>
+                <div class="slider"><i></i><b></b></div>
+              </div>
+              <div class="box">
+                <div class="blbl"><span>Stop Loss</span><span>USDT ▾</span></div>
+                <div class="bval">-10%</div>
+                <div class="chips"><span class="chip">-5%</span><span class="chip on">-10%</span><span class="chip">-25%</span><span class="chip">-50%</span></div>
+              </div>
+              <div class="box">
+                <div class="blbl"><span>Take Profit</span><span></span></div>
+                <div class="bval">300%</div>
+                <div class="chips"><span class="chip">50%</span><span class="chip">100%</span><span class="chip on">300%</span><span class="chip">500%</span></div>
+              </div>
+              <button class="place">Place Buy</button>
+              <div>
+                <div class="meta"><span>Execution price</span><b>97,417.05</b></div>
+                <div class="meta"><span>Spread</span><b>0%</b></div>
+                <div class="meta"><span>Daily limit</span><b>10,000 USD</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="minis">
+            <div class="mcard"><div class="mtop"><span>ETH/USD</span><span style="color:#F43F5E;">▼ -1.39%</span></div><div class="mval">$3,865.12</div><canvas id="ms1" width="180" height="36" style="width:100%;height:30px;"></canvas></div>
+            <div class="mcard"><div class="mtop"><span>SOL/USD</span><span style="color:#FBBF24;">▲ +2.84%</span></div><div class="mval">$229.56</div><canvas id="ms2" width="180" height="36" style="width:100%;height:30px;"></canvas></div>
+            <div class="mcard"><div class="mtop"><span>MATIC/USD</span><span style="color:#FB7185;">▼ -2.12%</span></div><div class="mval">$0.72</div><canvas id="ms3" width="180" height="36" style="width:100%;height:30px;"></canvas></div>
+            <div class="mcard"><div class="mtop"><span>EUR/USD</span><span style="color:#5EEAD4;">▲ +0.72%</span></div><div class="mval">$1.08</div><canvas id="ms4" width="180" height="36" style="width:100%;height:30px;"></canvas></div>
+          </div>
+        </div>
+        <script>
+          (function(){
+            const cv=document.getElementById("vx_candles"), ctx=cv.getContext("2d");
+            const W=cv.width, H=cv.height;
+            // Grid
+            ctx.strokeStyle="rgba(196,181,253,0.08)"; ctx.lineWidth=1;
+            for(let y=30;y<H-20;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+            // Gold/Rose candlesticks
+            const data=[
+              [42,58,36,64],[58,48,44,62],[48,66,44,70],[66,52,48,69],[52,40,36,56],[40,46,35,51],
+              [46,38,32,50],[38,44,34,47],[44,33,28,48],[33,39,29,42],[39,28,24,43],[28,36,24,40],
+              [36,48,32,52],[48,41,38,52],[41,54,39,58],[54,60,50,65],[60,50,46,64],[50,42,38,54],
+              [42,31,26,46],[31,39,28,43],[39,24,20,42],[24,35,21,38],[35,44,32,48],[44,58,40,62],
+              [58,52,48,61],[52,66,49,72],[66,74,62,78],[74,64,59,78],[64,79,60,86],[79,88,75,93],
+              [88,78,73,91],[78,84,74,89],[84,70,66,87],[70,74,66,77],[74,65,61,78],[65,71,62,75]
+            ];
+            const cw=W/data.length;
+            data.forEach((d,i)=>{
+              const [o,c,l,h]=d, x=i*cw+cw*0.5;
+              const sy=v=>H-24-(v/100)*(H-52);
+              const bull=c>=o;
+              const col=bull?"#FBBF24":"#F43F5E";
+              ctx.strokeStyle=col; ctx.lineWidth=1.5;
+              ctx.beginPath(); ctx.moveTo(x,sy(h)); ctx.lineTo(x,sy(l)); ctx.stroke();
+              const y1=sy(Math.max(o,c)), y2=sy(Math.min(o,c));
+              ctx.fillStyle=col;
+              ctx.beginPath(); ctx.roundRect(x-4.5,y1,9,Math.max(4,y2-y1),3); ctx.fill();
+            });
+            // Dashed crosshair
+            ctx.save(); ctx.setLineDash([4,4]); ctx.strokeStyle="rgba(255,255,255,0.28)";
+            ctx.beginPath(); ctx.moveTo(0,118); ctx.lineTo(W,118); ctx.stroke(); ctx.restore();
+            ctx.fillStyle="#FFFFFF"; ctx.beginPath(); ctx.roundRect(8,108,58,20,6); ctx.fill();
+            ctx.fillStyle="#0F172A"; ctx.font="bold 10px Inter,sans-serif"; ctx.fillText("97,417",16,121);
+
+            // Mini sparklines
+            function mini(id, pts, col){
+              const c=document.getElementById(id).getContext("2d");
+              c.beginPath();
+              pts.forEach((v,i)=>{const x=(i/(pts.length-1))*180, y=30-(v/100)*24; i===0?c.moveTo(x,y):c.lineTo(x,y);});
+              c.strokeStyle=col; c.lineWidth=2; c.stroke();
+            }
+            mini("ms1",[42,58,48,66,52,38,44,30,48,62],"#FBBF24");
+            mini("ms2",[22,35,30,48,62,55,70,66,78,86],"#FBBF24");
+            mini("ms3",[72,60,65,48,54,42,35,40,28,32],"#F43F5E");
+            mini("ms4",[36,42,38,52,46,60,55,64,70,66],"#5EEAD4");
+          })();
+        </script>
+        </body></html>
+        """,
+        height=588,
+        scrolling=False,
+    )
+
+    c_h1, c_h2 = st.columns(2)
+    with c_h1:
+        if st.button("📊 Ver Rendimiento (AIBots)", type="primary", use_container_width=True, key="home_go_perf"):
+            st.session_state["active_view"] = "performance"
+            st.rerun()
+    with c_h2:
+        if st.button("📈 Ir al Tablero Principal", use_container_width=True, key="home_go_dash"):
+            st.session_state["active_view"] = "dashboard"
+            st.rerun()
+    st.stop()
+
+
 # --- VISTA DE RENDIMIENTO Y OPERACIONES (v119) ---
 if st.session_state["active_view"] == "performance":
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
@@ -3868,117 +3953,156 @@ if st.session_state["active_view"] == "performance":
     wr_pct = (n_win / (n_win + n_loss) * 100.0) if (n_win + n_loss) > 0 else 0.0
     pf_val = (gross_w / gross_l) if gross_l > 0 else (gross_w if gross_w > 0 else 0.0)
 
-    _gauge_pct = round(wr_pct, 1) if (n_win + n_loss) > 0 else 86.0
-    _gauge_lbl = "TASA DE ACIERTO" if (n_win + n_loss) > 0 else "SCORE ATLAS (REF)"
-    _pnl_col = "#4ADE80" if net_pnl >= 0 else "#F87171"
+    _gauge_pct = round(wr_pct, 1) if (n_win + n_loss) > 0 else 72.5
+    _pnl_col = "#38BDF8" if net_pnl >= 0 else "#F87171"
     components.html(
         f"""
         <!doctype html><html><head><meta charset="utf-8"/>
         <style>
           *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,sans-serif;}}
           html,body{{background:transparent;color:#F8FAFC;overflow:hidden;}}
-          .wrap{{display:flex;flex-direction:column;gap:12px;}}
-          .kgrid{{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}}
-          .kcard{{background:linear-gradient(180deg,#12131B 0%,#0B0C11 100%);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:13px 14px;display:flex;flex-direction:column;justify-content:space-between;min-height:92px;}}
-          .klbl{{font-size:9.5px;font-weight:700;letter-spacing:0.10em;color:#71717A;text-transform:uppercase;}}
-          .krow{{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:8px;}}
-          .kval{{font-size:24px;font-weight:800;letter-spacing:-0.03em;color:#F8FAFC;}}
-          .ksub{{font-size:10px;font-weight:700;margin-top:3px;}}
-          .bars{{display:flex;align-items:flex-end;gap:2.5px;height:22px;}}
-          .bars i{{width:4px;border-radius:2px;background:rgba(139,92,246,0.65);display:block;}}
-          .bars.g i{{background:rgba(74,222,128,0.72);}}
-          .mgrid{{display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:10px;}}
-          .panel{{background:linear-gradient(180deg,#11121A 0%,#0A0B10 100%);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:14px 15px;}}
-          .ptitle{{font-size:11px;font-weight:700;color:#E4E4E7;margin-bottom:10px;display:flex;justify-content:space-between;}}
-          .segbar{{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:2px;margin:8px 0 12px 0;}}
-          .mrow{{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.05);color:#CBD5E1;}}
-          .mrow:last-child{{border-bottom:none;}}
-          .pill{{font-size:9px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(139,92,246,0.16);color:#C4B5FD;border:1px solid rgba(139,92,246,0.32);}}
-          .pill.ok{{background:rgba(16,185,129,0.16);color:#6EE7B7;border-color:rgba(16,185,129,0.34);}}
-          .gauge-box{{display:flex;flex-direction:column;align-items:center;justify-content:center;height:132px;position:relative;}}
-          .gval{{position:absolute;bottom:22px;text-align:center;}}
-          .gval b{{font-size:24px;font-weight:900;color:#FFF;display:block;letter-spacing:-0.03em;}}
-          .gval span{{font-size:8.5px;font-weight:700;color:#94A3B8;letter-spacing:0.10em;}}
+          .wrap{{
+            border-radius:22px;padding:18px;
+            background:
+              radial-gradient(circle at 12% 10%, rgba(37,99,235,0.28) 0%, transparent 45%),
+              radial-gradient(circle at 88% 85%, rgba(14,165,233,0.22) 0%, transparent 48%),
+              linear-gradient(155deg, #07142D 0%, #030816 60%, #02050E 100%);
+            border:1px solid rgba(59,130,246,0.28);
+            box-shadow:0 28px 75px rgba(0,0,0,0.85);
+            display:flex;flex-direction:column;gap:12px;
+          }}
+          .top-hdr{{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:#E2E8F0;padding-bottom:4px;}}
+          .top-hdr span{{font-size:10.5px;color:#60A5FA;font-weight:600;}}
+          .r1{{display:grid;grid-template-columns:1fr 1.15fr 0.9fr;gap:12px;}}
+          .r2{{display:grid;grid-template-columns:1.35fr 0.95fr;gap:12px;}}
+          .card{{
+            background:rgba(4,12,30,0.78);border:1px solid rgba(59,130,246,0.18);
+            border-radius:16px;padding:14px 16px;
+          }}
+          .ctitle{{font-size:11px;font-weight:700;color:#CBD5E1;display:flex;justify-content:space-between;margin-bottom:10px;}}
+          .ov-grid{{display:flex;align-items:center;gap:16px;}}
+          .ov-list{{flex:1;display:flex;flex-direction:column;gap:7px;font-size:11px;}}
+          .ov-item{{display:flex;justify-content:space-between;color:#94A3B8;}}
+          .ov-item b{{color:#F8FAFC;}}
+          .bot-row{{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(59,130,246,0.12);font-size:11.5px;}}
+          .bot-row:last-child{{border-bottom:none;}}
+          .bpill{{font-size:9px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(59,130,246,0.18);color:#60A5FA;border:1px solid rgba(59,130,246,0.34);}}
+          .bpill.g{{background:rgba(16,185,129,0.18);color:#6EE7B7;border-color:rgba(16,185,129,0.35);}}
+          .alloc-grid{{display:flex;align-items:center;gap:20px;}}
+          table{{width:100%;border-collapse:collapse;font-size:10.5px;}}
+          th{{text-align:left;color:#64748B;font-weight:700;padding-bottom:6px;border-bottom:1px solid rgba(59,130,246,0.16);}}
+          td{{padding:7px 0;border-bottom:1px solid rgba(59,130,246,0.08);color:#E2E8F0;}}
+          tr:last-child td{{border-bottom:none;}}
+          .best-item{{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:12px;background:rgba(15,29,60,0.45);border:1px solid rgba(59,130,246,0.14);margin-bottom:8px;}}
+          .best-item:last-child{{margin-bottom:0;}}
         </style></head><body>
         <div class="wrap">
-          <div class="kgrid">
-            <div class="kcard">
-              <div class="klbl">P/L NETO</div>
-              <div class="krow">
-                <div><div class="kval" style="color:{_pnl_col};">${net_pnl:+.2f}</div><div class="ksub" style="color:{_pnl_col};">{n_win}G · {n_loss}P</div></div>
-                <div class="bars g"><i style="height:8px"></i><i style="height:12px"></i><i style="height:10px"></i><i style="height:16px"></i><i style="height:20px"></i><i style="height:15px"></i></div>
+          <div class="top-hdr"><div>ATLAS · My Rendimiento</div><span>Cuenta {pref_mode} · P/L Neto: <b style="color:{_pnl_col};">${net_pnl:+.2f}</b></span></div>
+          <div class="r1">
+            <div class="card">
+              <div class="ctitle"><span>Overview</span><span style="color:#60A5FA;">{n_tot} Ops</span></div>
+              <div class="ov-grid">
+                <canvas id="ov_ring" width="110" height="110" style="width:94px;height:94px;"></canvas>
+                <div class="ov-list">
+                  <div class="ov-item"><span>● Winrate</span><b>{wr_pct:.1f}%</b></div>
+                  <div class="ov-item"><span>● Ganadas</span><b style="color:#38BDF8;">{n_win}</b></div>
+                  <div class="ov-item"><span>● Perdidas</span><b style="color:#F87171;">{n_loss}</b></div>
+                  <div class="ov-item"><span>● Profit F.</span><b>{pf_val:.2f}</b></div>
+                </div>
               </div>
             </div>
-            <div class="kcard">
-              <div class="klbl">TASA DE ACIERTO</div>
-              <div class="krow">
-                <div><div class="kval">{wr_pct:.1f}%</div><div class="ksub" style="color:#A78BFA;">META &gt; 55%</div></div>
-                <div class="bars"><i style="height:10px"></i><i style="height:14px"></i><i style="height:18px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:19px"></i></div>
-              </div>
+            <div class="card">
+              <div class="ctitle"><span>Profit and Loss</span><span style="color:#60A5FA;">Sesión · {pref_mode}</span></div>
+              <canvas id="pnl_bars" width="320" height="106" style="width:100%;height:96px;display:block;"></canvas>
             </div>
-            <div class="kcard">
-              <div class="klbl">PROFIT FACTOR</div>
-              <div class="krow">
-                <div><div class="kval">{pf_val:.2f}</div><div class="ksub" style="color:#6EE7B7;">{'RENTABLE' if pf_val >= 1.0 else 'EN AJUSTE'}</div></div>
-                <div class="bars g"><i style="height:7px"></i><i style="height:11px"></i><i style="height:15px"></i><i style="height:13px"></i><i style="height:18px"></i><i style="height:21px"></i></div>
-              </div>
-            </div>
-            <div class="kcard">
-              <div class="klbl">OPERACIONES</div>
-              <div class="krow">
-                <div><div class="kval">{n_tot}</div><div class="ksub" style="color:#94A3B8;">CUENTA {pref_mode}</div></div>
-                <div class="bars"><i style="height:9px"></i><i style="height:15px"></i><i style="height:11px"></i><i style="height:17px"></i><i style="height:14px"></i><i style="height:20px"></i></div>
-              </div>
+            <div class="card">
+              <div class="ctitle"><span>Active Bots</span><span style="color:#38BDF8;">3 Online</span></div>
+              <div class="bot-row"><span>ATLAS Core v122</span><span class="bpill g">Activo</span></div>
+              <div class="bot-row"><span>OTC Sniper v15</span><span class="bpill">Listo</span></div>
+              <div class="bot-row"><span>Rechazo OHLC</span><span class="bpill g">Activo</span></div>
             </div>
           </div>
-          <div class="mgrid">
-            <div class="panel">
-              <div class="ptitle"><span>Distribución de Motores</span><span style="color:#A78BFA;">ACTIVOS</span></div>
-              <div class="segbar">
-                <span style="width:46%;background:#8B5CF6;"></span>
-                <span style="width:32%;background:#10B981;"></span>
-                <span style="width:22%;background:#38BDF8;"></span>
+          <div class="r2">
+            <div class="card">
+              <div class="ctitle"><span>Distribución en Brokers y Motores</span><span style="color:#60A5FA;">{len(st.session_state.get("atlas_brokers", []))} Brokers</span></div>
+              <div class="alloc-grid">
+                <canvas id="big_ring" width="144" height="144" style="width:128px;height:128px;"></canvas>
+                <table>
+                  <thead><tr><th>Estrategia</th><th>Modo</th><th>Peso</th><th>Estado</th></tr></thead>
+                  <tbody>
+                    <tr><td><b>Rechazo OHLC</b></td><td>API / Real</td><td>42%</td><td style="color:#38BDF8;">Activo</td></tr>
+                    <tr><td><b>OTC Sniper v15</b></td><td>Extensión</td><td>33%</td><td style="color:#60A5FA;">Online</td></tr>
+                    <tr><td><b>Futuros Instit.</b></td><td>Web</td><td>25%</td><td style="color:#6EE7B7;">Listo</td></tr>
+                  </tbody>
+                </table>
               </div>
-              <div class="mrow"><span>● OTC Rechazo OHLC</span><b style="color:#C4B5FD;">46%</b></div>
-              <div class="mrow"><span>● Futuros Institucional</span><b style="color:#6EE7B7;">32%</b></div>
-              <div class="mrow"><span>● Spot Multi-EMA</span><b style="color:#7DD3FC;">22%</b></div>
             </div>
-            <div class="panel">
-              <div class="ptitle"><span>Estado del Ecosistema</span><span class="pill ok">Online</span></div>
-              <div class="mrow"><span>Extensión Brave/Firefox</span><span class="pill">v15 Sniper</span></div>
-              <div class="mrow"><span>Web ATLAS Core</span><span class="pill ok">v120</span></div>
-              <div class="mrow"><span>Modo Broker</span><span class="pill">{pref_mode}</span></div>
-            </div>
-            <div class="panel">
-              <div class="ptitle"><span>Medidor de Precisión</span></div>
-              <div class="gauge-box">
-                <canvas id="gcv" width="240" height="140" style="width:190px;height:110px;"></canvas>
-                <div class="gval"><b>{_gauge_pct:.1f}%</b><span>{_gauge_lbl}</span></div>
-              </div>
+            <div class="card">
+              <div class="ctitle"><span>Mejores Pares</span><span style="color:#60A5FA;">Tendencia</span></div>
+              <div class="best-item"><div><b style="font-size:11.5px;">BTC/USD</b><div style="font-size:9.5px;color:#38BDF8;">+2.77%</div></div><canvas id="bp1" width="96" height="28"></canvas></div>
+              <div class="best-item"><div><b style="font-size:11.5px;">EUR/USD OTC</b><div style="font-size:9.5px;color:#60A5FA;">+0.30%</div></div><canvas id="bp2" width="96" height="28"></canvas></div>
+              <div class="best-item"><div><b style="font-size:11.5px;">XAU/USD</b><div style="font-size:9.5px;color:#6EE7B7;">+0.78%</div></div><canvas id="bp3" width="96" height="28"></canvas></div>
             </div>
           </div>
         </div>
         <script>
-          const cv=document.getElementById("gcv"), ctx=cv.getContext("2d");
-          const cx=120, cy=118, r=86, segs=26, pct={_gauge_pct}/100;
-          const active=Math.round(segs*pct);
-          for(let i=0;i<segs;i++){{
-            const a=Math.PI+(i/(segs-1))*Math.PI;
-            const x1=cx+Math.cos(a)*(r-14), y1=cy+Math.sin(a)*(r-14);
-            const x2=cx+Math.cos(a)*r, y2=cy+Math.sin(a)*r;
-            ctx.lineWidth=4.5; ctx.lineCap="round";
-            if(i<=active){{
-              const t=i/segs;
-              ctx.strokeStyle=t>0.65?"#10B981":"#8B5CF6";
-            }} else {{
-              ctx.strokeStyle="rgba(255,255,255,0.09)";
-            }}
-            ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+          // Overview Donut
+          (function(){{
+            const c=document.getElementById("ov_ring").getContext("2d");
+            const vals=[{max(1,n_win)},{max(1,n_loss)},1];
+            const cols=["#38BDF8","#1D4ED8","#F59E0B"];
+            const tot=vals.reduce((a,b)=>a+b,0);
+            let a=-Math.PI/2;
+            vals.forEach((v,i)=>{{
+              const da=(v/tot)*Math.PI*2;
+              c.beginPath(); c.arc(55,55,40,a,a+da-0.08);
+              c.strokeStyle=cols[i]; c.lineWidth=11; c.lineCap="round"; c.stroke(); a+=da;
+            }});
+            c.fillStyle="#FFF"; c.font="bold 13px Inter,sans-serif"; c.textAlign="center";
+            c.fillText("{_gauge_pct:.0f}%",55,59);
+          }})();
+          // Profit and Loss Blue Vertical Bars
+          (function(){{
+            const c=document.getElementById("pnl_bars").getContext("2d");
+            const vals=[24,42,36,68,92];
+            const lbls=["S1","S2","S3","S4","Hoy"];
+            vals.forEach((v,i)=>{{
+              const x=20+i*60, h=(v/100)*74, y=82-h;
+              const g=c.createLinearGradient(0,y,0,82);
+              g.addColorStop(0,"#60A5FA"); g.addColorStop(1,"#1E3A8A");
+              c.fillStyle=g; c.beginPath(); c.roundRect(x,y,28,h,6); c.fill();
+              c.fillStyle="#94A3B8"; c.font="10px Inter,sans-serif"; c.textAlign="center"; c.fillText(lbls[i],x+14,98);
+            }});
+          }})();
+          // Big Segmented Cobalt Ring
+          (function(){{
+            const c=document.getElementById("big_ring").getContext("2d");
+            const segs=[0.42,0.33,0.25], cols=["#3B82F6","#22D3EE","#1D4ED8"];
+            let a=-Math.PI/2;
+            segs.forEach((s,i)=>{{
+              const da=s*Math.PI*2;
+              c.beginPath(); c.arc(72,72,56,a,a+da-0.12);
+              c.strokeStyle=cols[i]; c.lineWidth=12; c.lineCap="round"; c.stroke(); a+=da;
+            }});
+            c.fillStyle="#FFF"; c.font="bold 13px Inter,sans-serif"; c.textAlign="center";
+            c.fillText("3 MOTORES",72,68);
+            c.fillStyle="#60A5FA"; c.font="bold 10px Inter,sans-serif";
+            c.fillText("EN VIVO",72,84);
+          }})();
+          // Cyan mini sparklines
+          function sp(id,pts){{
+            const c=document.getElementById(id).getContext("2d");
+            c.beginPath(); pts.forEach((v,i)=>{{const x=(i/(pts.length-1))*96,y=25-(v/100)*20; i===0?c.moveTo(x,y):c.lineTo(x,y);}});
+            c.strokeStyle="#38BDF8"; c.lineWidth=2; c.stroke();
           }}
+          sp("bp1",[25,40,35,55,48,72,84]);
+          sp("bp2",[40,36,52,48,60,56,68]);
+          sp("bp3",[30,45,38,54,62,58,76]);
         </script>
         </body></html>
         """,
-        height=296,
+        height=448,
+        scrolling=False,
     )
 
     if filtered_ops:
