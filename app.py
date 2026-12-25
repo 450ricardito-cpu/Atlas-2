@@ -3679,50 +3679,103 @@ header[data-testid="stHeader"] {{
     backdrop-filter: blur(12px) !important;
     border-bottom: 1px solid rgba(255,255,255,0.05) !important;
 }}
-/* Sidebar / Dock in Obsidian + Lime */
-section[data-testid="stSidebar"] {{
-    background: #070907 !important;
-    border-right: 1px solid rgba(255,255,255,0.07) !important;
-    box-shadow: none !important;
-}}
-section[data-testid="stSidebar"] > div:first-child {{
+/* === Floating Black Expandable Pill Dock (v129 · inspired by reference animation) === */
+html body section[data-testid="stSidebar"] {{
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
+    width: 236px !important;
+    min-width: 72px !important;
+    max-width: 236px !important;
+    padding: 12px 10px !important;
+    overflow: visible !important;
 }}
-section[data-testid="stSidebar"] ::-webkit-scrollbar {{
-    width: 4px !important;
+@media (min-width: 900px) {{
+    html body section[data-testid="stSidebar"] {{
+        width: 76px !important;
+        min-width: 76px !important;
+        transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.34s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }}
+    html body section[data-testid="stSidebar"]:hover {{
+        width: 232px !important;
+        min-width: 232px !important;
+    }}
+    html body section[data-testid="stSidebar"]:not(:hover) .stButton > button p {{
+        font-size: 16px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: clip !important;
+        letter-spacing: 0 !important;
+        max-width: 26px !important;
+        margin: 0 auto !important;
+    }}
+    html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stMarkdownContainer"] p,
+    html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stCaptionContainer"] {{
+        opacity: 0 !important;
+        max-height: 0 !important;
+        overflow: hidden !important;
+        transition: opacity 0.16s ease !important;
+    }}
+    html body section[data-testid="stSidebar"]:hover [data-testid="stMarkdownContainer"] p,
+    html body section[data-testid="stSidebar"]:hover [data-testid="stCaptionContainer"] {{
+        opacity: 1 !important;
+        max-height: 120px !important;
+        transition: opacity 0.28s ease 0.08s !important;
+    }}
 }}
-section[data-testid="stSidebar"] ::-webkit-scrollbar-thumb {{
-    background: rgba(184,255,60,0.22) !important;
-    border-radius: 999px !important;
+html body section[data-testid="stSidebar"] > div:first-child {{
+    background: linear-gradient(180deg, #0B0D0A 0%, #050605 100%) !important;
+    border: 1px solid rgba(255,255,255,0.09) !important;
+    border-radius: 26px !important;
+    box-shadow: 0 22px 54px rgba(0,0,0,0.88), inset 0 1px 0 rgba(255,255,255,0.06) !important;
+    padding: 12px 8px !important;
+    height: calc(100vh - 24px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
 }}
-section[data-testid="stSidebar"] * {{
+html body section[data-testid="stSidebar"] > div:first-child::-webkit-scrollbar {{
+    width: 0px !important;
+    height: 0px !important;
+    display: none !important;
+}}
+html body section[data-testid="stSidebar"] ::-webkit-scrollbar {{
+    width: 0px !important;
+    display: none !important;
+}}
+html body section[data-testid="stSidebar"] * {{
     color: #D7E2CE !important;
 }}
-section[data-testid="stSidebar"] .stButton > button {{
+html body section[data-testid="stSidebar"] .stButton > button {{
     background: rgba(255,255,255,0.025) !important;
-    border: 1px solid rgba(255,255,255,0.065) !important;
+    border: 1px solid rgba(255,255,255,0.055) !important;
     color: #C7D4BD !important;
-    border-radius: 12px !important;
+    border-radius: 14px !important;
     font-weight: 600 !important;
+    min-height: 38px !important;
+    padding: 0.35rem 0.55rem !important;
     box-shadow: none !important;
-    transition: all 0.16s ease !important;
+    justify-content: flex-start !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }}
-section[data-testid="stSidebar"] .stButton > button:hover {{
-    background: rgba(184,255,60,0.09) !important;
-    border-color: rgba(184,255,60,0.36) !important;
+html body section[data-testid="stSidebar"] .stButton > button:hover {{
+    background: rgba(184,255,60,0.10) !important;
+    border-color: rgba(184,255,60,0.38) !important;
     color: #F3F6EF !important;
+    transform: translateX(2px);
 }}
-section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
     background: var(--atlas-lime) !important;
     border-color: var(--atlas-lime) !important;
-    color: #060805 !important;
+    color: #050605 !important;
     font-weight: 800 !important;
-    box-shadow: 0 6px 20px rgba(184,255,60,0.22) !important;
+    box-shadow: 0 8px 22px rgba(184,255,60,0.24) !important;
 }}
-section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
-    color: #060805 !important;
+html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
+    color: #050605 !important;
 }}
 /* All Cards across Rendimiento, Spot, Futuros, Bot, Config, Wallet, Perfil */
 .bento-white-card, .bento-kpi-white, .bento-black-card, .bento-user-pill {{
@@ -3828,7 +3881,7 @@ div[data-testid="stExpander"] {{
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v128 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v129 / Ext v15
   </div>
 </div>
 """,
@@ -4125,9 +4178,26 @@ if st.session_state["active_view"] == "home_ui":
               return null;
             }}
 
+            function fit4K(el) {{
+              const rect = el.getBoundingClientRect();
+              const dpr = Math.max(window.devicePixelRatio || 1, 3);
+              const w = Math.max(60, Math.round(rect.width));
+              const h = Math.max(24, Math.round(rect.height));
+              if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {{
+                el.width = Math.round(w * dpr);
+                el.height = Math.round(h * dpr);
+              }}
+              const ctx = el.getContext("2d");
+              ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = "high";
+              return {{ ctx, W: w, H: h }};
+            }}
+
             function drawCandles(hi) {{
-              const cv = document.getElementById("jc"), ctx = cv.getContext("2d");
-              const W = cv.width, H = cv.height, pL = 8, pR = 76, pT = 14, pB = 22;
+              const cv = document.getElementById("jc");
+              const {{ ctx, W, H }} = fit4K(cv);
+              const pL = 8, pR = 76, pT = 14, pB = 22;
               const pW = W - pL - pR, pH = H - pT - pB;
               ctx.clearRect(0, 0, W, H);
               if (!candles.length) return;
@@ -4171,7 +4241,7 @@ if st.session_state["active_view"] == "home_ui":
 
             function drawSpark(id, arr, bull) {{
               const el = document.getElementById(id); if (!el || !arr || arr.length < 2) return;
-              const c = el.getContext("2d"), w = el.width, h = el.height; c.clearRect(0, 0, w, h);
+              const {{ ctx: c, W: w, H: h }} = fit4K(el); c.clearRect(0, 0, w, h);
               const mn = Math.min(...arr), mx = Math.max(...arr), r = Math.max(1e-6, mx - mn);
               c.beginPath();
               arr.forEach((v, i) => {{ const x = (i / (arr.length - 1)) * w, y = h - 3 - ((v - mn) / r) * (h - 6); i === 0 ? c.moveTo(x, y) : c.lineTo(x, y); }});
@@ -4185,7 +4255,7 @@ if st.session_state["active_view"] == "home_ui":
 
             function drawBars() {{
               const vb = document.getElementById("vbars"); if (!vb || !vols.length) return;
-              const c = vb.getContext("2d"), w = vb.width, h = vb.height; c.clearRect(0, 0, w, h);
+              const {{ ctx: c, W: w, H: h }} = fit4K(vb); c.clearRect(0, 0, w, h);
               const mx = Math.max(...vols, 1e-6), bw = w / vols.length;
               vols.forEach((v, i) => {{
                 const bh = Math.max(4, (v / mx) * (h - 8));
@@ -4196,13 +4266,14 @@ if st.session_state["active_view"] == "home_ui":
 
             function drawGauge(pct) {{
               const gv = document.getElementById("gauge"); if (!gv) return;
-              const c = gv.getContext("2d"), w = gv.width, h = gv.height; c.clearRect(0, 0, w, h);
-              const cx = w / 2, cy = h - 10, endA = Math.PI + (Math.max(0, Math.min(100, pct)) / 100) * Math.PI;
+              const {{ ctx: c, W: w, H: h }} = fit4K(gv); c.clearRect(0, 0, w, h);
+              const cx = w / 2, cy = h - 10, rOut = Math.min(cx - 10, h - 18), rIn = rOut - 13;
+              const endA = Math.PI + (Math.max(0, Math.min(100, pct)) / 100) * Math.PI;
               c.lineCap = "round";
-              c.beginPath(); c.arc(cx, cy, 78, Math.PI, 2 * Math.PI); c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 3; c.stroke();
-              c.beginPath(); c.arc(cx, cy, 78, Math.PI, endA); c.strokeStyle = "#F3F5EF"; c.lineWidth = 3; c.stroke();
-              c.beginPath(); c.arc(cx, cy, 62, Math.PI, 2 * Math.PI); c.strokeStyle = "rgba(255,255,255,0.07)"; c.lineWidth = 9; c.stroke();
-              c.beginPath(); c.arc(cx, cy, 62, Math.PI, endA); c.strokeStyle = "#B8FF3C"; c.lineWidth = 9; c.stroke();
+              c.beginPath(); c.arc(cx, cy, rOut, Math.PI, 2 * Math.PI); c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 2.8; c.stroke();
+              c.beginPath(); c.arc(cx, cy, rOut, Math.PI, endA); c.strokeStyle = "#F3F5EF"; c.lineWidth = 2.8; c.stroke();
+              c.beginPath(); c.arc(cx, cy, rIn, Math.PI, 2 * Math.PI); c.strokeStyle = "rgba(255,255,255,0.07)"; c.lineWidth = 8.5; c.stroke();
+              c.beginPath(); c.arc(cx, cy, rIn, Math.PI, endA); c.strokeStyle = "#B8FF3C"; c.lineWidth = 8.5; c.stroke();
             }}
 
             function renderUI() {{
@@ -4291,8 +4362,8 @@ if st.session_state["active_view"] == "home_ui":
             const jc = document.getElementById("jc"), tip = document.getElementById("tip");
             jc.addEventListener("mousemove", e => {{
               if (!candles.length) return;
-              const r = jc.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * jc.width;
-              const idx = Math.floor((x - 8) / ((jc.width - 84) / candles.length));
+              const r = jc.getBoundingClientRect(), x = e.clientX - r.left;
+              const idx = Math.floor((x - 8) / ((r.width - 84) / candles.length));
               if (idx >= 0 && idx < candles.length) {{
                 drawCandles(idx);
                 const [o, c, l, h, dt] = candles[idx];
@@ -4304,6 +4375,7 @@ if st.session_state["active_view"] == "home_ui":
 
             renderUI();
             refreshAll();
+            window.addEventListener("resize", () => renderUI());
             setInterval(refreshAll, 12000);
           }})();
         </script>
