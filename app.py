@@ -3932,7 +3932,7 @@ html body section[data-testid="stSidebar"] .gsb-user-card {{
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v133 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v134 / Ext v15
   </div>
 </div>
 """,
@@ -4727,7 +4727,7 @@ if st.session_state["active_view"] == "wallet":
         return _rows
 
     with _tab_res:
-        _wm1, _wm2 = st.columns([0.15, 0.15, 0.70])
+        _wm1, _wm2, _ = st.columns([0.15, 0.15, 0.70])
         with _wm1:
             if st.button("DEMO", key="wal_mode_demo", use_container_width=True, type="primary" if _mode_w == "DEMO" else "secondary"):
                 st.session_state["broker_acct_mode"] = "DEMO"
@@ -4773,9 +4773,9 @@ if st.session_state["active_view"] == "wallet":
             )
             _ops_demo = sum(1 for o in _ops_w if o.get("cuenta") == "DEMO")
             _ops_real = sum(1 for o in _ops_w if o.get("cuenta") == "REAL")
-            _tot_ops_w = max(1, _ops_demo + _ops_real)
-            _pd = round(_ops_demo / _tot_ops_w * 100)
-            _pr = 100 - _pd
+            _tot_ops_w = _ops_demo + _ops_real
+            _pd = round(_ops_demo / _tot_ops_w * 100) if _tot_ops_w > 0 else 0
+            _pr = (100 - _pd) if _tot_ops_w > 0 else 0
             st.markdown(
                 f"""<div style="background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;padding:16px 18px;">
                   <div style="font-size:0.86rem;font-weight:700;color:#FFFFFF;margin-bottom:10px;">Reparto de operaciones</div>
