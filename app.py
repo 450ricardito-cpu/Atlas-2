@@ -3656,30 +3656,170 @@ _sess_pills = "".join(
 st.markdown(
     f"""
 <style>
-.bento-white-card, .bento-kpi-white, .bento-black-card {{
-    font-variant-numeric: tabular-nums;
-    border-color: rgba(255,255,255,0.08) !important;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+/* === ATLAS v126 — GLOBAL OBSIDIAN + ACID LIME INNER THEME === */
+:root {{
+    --atlas-bg: #050605;
+    --atlas-surface: #0B0D0A;
+    --atlas-surface-2: #10130E;
+    --atlas-border: rgba(255,255,255,0.075);
+    --atlas-lime: #B8FF3C;
+    --atlas-lime-soft: rgba(184,255,60,0.14);
+    --atlas-text: #F3F6EF;
+    --atlas-muted: #829078;
 }}
-.bento-kpi-white:hover, .bento-white-card:hover {{
-    border-color: rgba(163,230,53,0.38) !important;
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stAppViewContainer"] > .main {{
+    background:
+        radial-gradient(ellipse at 52% -8%, rgba(184,255,60,0.075) 0%, transparent 45%),
+        radial-gradient(ellipse at 95% 88%, rgba(124,196,42,0.045) 0%, transparent 40%),
+        #050605 !important;
+    color: var(--atlas-text) !important;
+}}
+header[data-testid="stHeader"] {{
+    background: rgba(5,6,5,0.82) !important;
+    backdrop-filter: blur(12px) !important;
+    border-bottom: 1px solid rgba(255,255,255,0.05) !important;
+}}
+/* Sidebar / Dock in Obsidian + Lime */
+section[data-testid="stSidebar"] {{
+    background: #070907 !important;
+    border-right: 1px solid rgba(255,255,255,0.07) !important;
+    box-shadow: none !important;
+}}
+section[data-testid="stSidebar"] > div:first-child {{
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}}
+section[data-testid="stSidebar"] ::-webkit-scrollbar {{
+    width: 4px !important;
+}}
+section[data-testid="stSidebar"] ::-webkit-scrollbar-thumb {{
+    background: rgba(184,255,60,0.22) !important;
+    border-radius: 999px !important;
+}}
+section[data-testid="stSidebar"] * {{
+    color: #D7E2CE !important;
+}}
+section[data-testid="stSidebar"] .stButton > button {{
+    background: rgba(255,255,255,0.025) !important;
+    border: 1px solid rgba(255,255,255,0.065) !important;
+    color: #C7D4BD !important;
+    border-radius: 12px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+    transition: all 0.16s ease !important;
+}}
+section[data-testid="stSidebar"] .stButton > button:hover {{
+    background: rgba(184,255,60,0.09) !important;
+    border-color: rgba(184,255,60,0.36) !important;
+    color: #F3F6EF !important;
+}}
+section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+    background: var(--atlas-lime) !important;
+    border-color: var(--atlas-lime) !important;
+    color: #060805 !important;
+    font-weight: 800 !important;
+    box-shadow: 0 6px 20px rgba(184,255,60,0.22) !important;
+}}
+section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
+    color: #060805 !important;
+}}
+/* All Cards across Rendimiento, Spot, Futuros, Bot, Config, Wallet, Perfil */
+.bento-white-card, .bento-kpi-white, .bento-black-card, .bento-user-pill {{
+    background: var(--atlas-surface) !important;
+    color: var(--atlas-text) !important;
+    border: 1px solid var(--atlas-border) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04) !important;
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+}}
+.bento-kpi-white:hover, .bento-white-card:hover, .bento-black-card:hover {{
+    transform: translateY(-2px);
+    border-color: rgba(184,255,60,0.32) !important;
+    box-shadow: 0 16px 36px rgba(0,0,0,0.6), 0 0 0 1px rgba(184,255,60,0.12) !important;
 }}
 .bento-kpi-num, .metric-val {{
+    color: var(--atlas-text) !important;
     font-variant-numeric: tabular-nums !important;
     letter-spacing: -0.025em !important;
 }}
-/* base card rule kept below */
-.atlas-noop {{
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
-}}
-.bento-white-card:hover, .bento-kpi-white:hover {{
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(0,0,0,0.12) !important;
-}}
+/* Session Strip */
 .session-strip {{
     display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
-    background:{T['card_bg']};border:1px solid {T['card_border']};border-radius:14px;
-    padding:0.48rem 0.9rem;margin:-0.25rem 0 0.9rem 0;
+    background: var(--atlas-surface) !important;
+    border: 1px solid var(--atlas-border) !important;
+    border-radius: 14px !important;
+    padding: 0.48rem 0.9rem;
+    margin: -0.25rem 0 0.85rem 0;
+}}
+/* Main Content Typography */
+.main h1, .main h2, .main h3, .main h4, [data-testid="stAppViewContainer"] h1, [data-testid="stAppViewContainer"] h2, [data-testid="stAppViewContainer"] h3 {{
+    color: var(--atlas-text) !important;
+    letter-spacing: -0.02em !important;
+}}
+[data-testid="stMetric"] {{
+    background: var(--atlas-surface-2) !important;
+    border: 1px solid var(--atlas-border) !important;
+    border-radius: 13px !important;
+    padding: 10px 14px !important;
+}}
+[data-testid="stMetricLabel"] * {{
+    color: var(--atlas-muted) !important;
+    font-weight: 600 !important;
+}}
+[data-testid="stMetricValue"] {{
+    color: var(--atlas-text) !important;
+    font-variant-numeric: tabular-nums !important;
+}}
+/* Global Buttons inside Workspace */
+.main .stButton > button[kind="primary"], [data-testid="stAppViewContainer"] .stDownloadButton > button {{
+    background: var(--atlas-lime) !important;
+    border: 1px solid var(--atlas-lime) !important;
+    color: #060805 !important;
+    font-weight: 800 !important;
+    border-radius: 11px !important;
+}}
+.main .stButton > button[kind="primary"] *, [data-testid="stAppViewContainer"] .stDownloadButton > button * {{
+    color: #060805 !important;
+}}
+.main .stButton > button[kind="secondary"], .main .stButton > button:not([kind="primary"]) {{
+    background: rgba(255,255,255,0.03) !important;
+    border: 1px solid rgba(255,255,255,0.09) !important;
+    color: var(--atlas-text) !important;
+    border-radius: 11px !important;
+}}
+.main .stButton > button:hover {{
+    border-color: rgba(184,255,60,0.45) !important;
+}}
+/* Inputs, Selects, Tabs & Expanders */
+.stTextInput input, .stNumberInput input, .stTextArea textarea, [data-baseweb="select"] > div {{
+    background: #0D100C !important;
+    border: 1px solid rgba(255,255,255,0.10) !important;
+    color: var(--atlas-text) !important;
+    border-radius: 10px !important;
+}}
+.stTabs [data-baseweb="tab-list"] {{
+    gap: 6px;
+    background: transparent !important;
+    border-bottom: 1px solid rgba(255,255,255,0.07) !important;
+}}
+.stTabs [data-baseweb="tab"] {{
+    background: rgba(255,255,255,0.025) !important;
+    border: 1px solid rgba(255,255,255,0.06) !important;
+    border-radius: 10px 10px 0 0 !important;
+    color: #9AA690 !important;
+    font-weight: 600 !important;
+}}
+.stTabs [aria-selected="true"] {{
+    background: var(--atlas-lime-soft) !important;
+    border-color: rgba(184,255,60,0.42) !important;
+    color: var(--atlas-lime) !important;
+}}
+div[data-testid="stExpander"] {{
+    background: var(--atlas-surface) !important;
+    border: 1px solid var(--atlas-border) !important;
+    border-radius: 13px !important;
 }}
 </style>
 <div class="session-strip">
@@ -3688,7 +3828,7 @@ st.markdown(
     {_sess_pills}
   </div>
   <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v125 / Ext v15
+    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v126 / Ext v15
   </div>
 </div>
 """,
