@@ -7682,23 +7682,65 @@ else:
         else selected_code
     )
 
-    sf_f_cols = st.columns(4)
-    _sf_opts = [
-        ("Automático", "Enfoque: Automático"),
-        ("Impulso", "Enfoque: Impulso"),
-        ("Reversión", "Enfoque: Reversión"),
-        ("Ruptura", "Enfoque: Ruptura"),
-    ]
-    for _sfi, (_sfv, _sfl) in enumerate(_sf_opts):
-        with sf_f_cols[_sfi]:
-            if st.button(
-                _sfl,
-                key=f"sf_focus_{active_tab}_{_sfv}",
-                use_container_width=True,
-                type="primary" if st.session_state["sf_focus"] == _sfv else "secondary",
-            ):
-                st.session_state["sf_focus"] = _sfv
-                st.rerun()
+    st.markdown(
+        """<style>
+        .st-key-sf_pill_bar {
+            background: rgba(11, 17, 29, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 999px;
+            padding: 5px 7px;
+            margin: 6px 0 12px 0;
+            backdrop-filter: blur(14px);
+        }
+        .st-key-sf_pill_bar button {
+            border-radius: 999px !important;
+            height: 36px !important;
+            font-size: 0.81rem !important;
+            font-weight: 600 !important;
+            letter-spacing: -0.01em !important;
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        .st-key-sf_pill_bar button[kind="secondary"] {
+            background: transparent !important;
+            border: 1px solid transparent !important;
+            color: #94A3B8 !important;
+            box-shadow: none !important;
+        }
+        .st-key-sf_pill_bar button[kind="secondary"]:hover {
+            background: rgba(255, 255, 255, 0.05) !important;
+            color: #E2E8F0 !important;
+            border-color: rgba(148, 163, 184, 0.18) !important;
+        }
+        .st-key-sf_pill_bar button[kind="primary"] {
+            background: linear-gradient(135deg, rgba(56,189,248,0.24), rgba(14,165,233,0.14)) !important;
+            border: 1px solid rgba(56,189,248,0.52) !important;
+            color: #F8FAFC !important;
+            box-shadow: 0 4px 16px rgba(56,189,248,0.22), inset 0 1px 0 rgba(255,255,255,0.18) !important;
+        }
+        .st-key-sf_pill_bar button[kind="primary"] * {
+            color: #F8FAFC !important;
+        }
+        </style>""",
+        unsafe_allow_html=True,
+    )
+    with st.container(key="sf_pill_bar"):
+        sf_f_cols = st.columns(4, gap="small")
+        _sf_opts = [
+            ("Automático", "Automático"),
+            ("Impulso", "Impulso"),
+            ("Reversión", "Reversión"),
+            ("Ruptura", "Ruptura"),
+        ]
+        for _sfi, (_sfv, _sfl) in enumerate(_sf_opts):
+            with sf_f_cols[_sfi]:
+                if st.button(
+                    _sfl,
+                    key=f"sf_focus_{active_tab}_{_sfv}",
+                    use_container_width=True,
+                    type="primary" if st.session_state["sf_focus"] == _sfv else "secondary",
+                ):
+                    st.session_state["sf_focus"] = _sfv
+                    st.rerun()
     sf_focus = st.session_state["sf_focus"]
 
     if ticker:
@@ -7992,18 +8034,10 @@ else:
                         f"- **Tamaño sugerido de posición:** `${_pos_size:,.2f}`"
                     )
 
-            v_btn1, v_btn2 = st.columns([2, 1])
-            with v_btn1:
-                manual_listen = st.button("Escuchar diagnóstico de Atlas", use_container_width=True)
-                if manual_listen or st.session_state.get("voice_auto"):
-                    speak_atlas(spoken_summary, autoplay=True, force=manual_listen)
-            with v_btn2:
-                if st.button("Guardar en Nube", use_container_width=True):
-                    add_memory(user["email"], active_tab, f"{ticker} ({interval})", sig_txt, outcome="pendiente")
-                    st.success("Guardado en Nube.")
+            # La voz vive exclusivamente en el orbe superior del banner (sin orbe duplicado abajo)
+            st.session_state["top_orb_spoken_text"] = spoken_summary
 
-            c_bot1, c_bot2 = st.columns([1.4, 1.0], gap="medium")
-            with c_bot1:
+            with st.container():
                 with st.expander("Torneo de Estrategias (Out-of-Sample)", expanded=True):
                     cols = ["strategy", "score", "return_pct", "sharpe", "max_dd_pct", "win_rate_pct", "trades"]
                     display_df = ranking[cols].copy()
@@ -8021,36 +8055,6 @@ else:
                         use_container_width=True,
                         hide_index=True,
                     )
-
-            with c_bot2:
-                with st.expander("Pregúntale a ATLAS (con Memoria Nube)", expanded=True):
-                    gemini_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
-                    user_q = st.text_input("Pregunta", placeholder="¿Por qué ganó esta estrategia?", key=f"q_{active_tab}")
-                    if st.button("Enviar a ATLAS", key=f"ask_{active_tab}", use_container_width=True) and user_q:
-                        active_mkt_ctx = (
-                            f"Escáner Activo ({active_tab}) -> Activo: {ticker} | Precio: {last_price:.4f} | "
-                            f"Régimen: {regime['regime_label']} (confianza {regime['confidence']:.0%}) | "
-                            f"Volatilidad anualizada: {regime['recent_volatility_annualized']:.1%} | "
-                            f"RSI(14): {rsi_now:.1f} | EMA20: {ema20_now:.4f} | EMA50: {ema50_now:.4f} | "
-                            f"Estrategia líder: {winner['strategy']} (Retorno OOS: {winner['return_pct']:.2f}%, "
-                            f"Sharpe: {winner['sharpe']:.2f}, WinRate: {winner['win_rate_pct']:.1f}%) | "
-                            f"Señal actual: {sig_txt}."
-                        )
-                        with st.spinner("ATLAS está analizando el mercado y pensando..."):
-                            ans_m, srcs_m = ask_atlas_mind(
-                                question=user_q,
-                                user_name=first_name,
-                                use_web_knowledge=st.session_state.get("web_knowledge", True),
-                                gemini_key=gemini_key or "",
-                                user_email=user["email"],
-                                market_context=active_mkt_ctx,
-                            )
-                        if srcs_m:
-                            ans_m += "\n\n**Fuentes:** " + " · ".join(srcs_m)
-                        add_memory(user["email"], f"Chat {active_tab}", user_q[:100], ans_m[:350], outcome="Aprendido", is_global=True)
-                        st.markdown(ans_m)
-                        if st.session_state.get("voice_auto"):
-                            speak_atlas(ans_m[:600], autoplay=True, force=True)
 
         except Exception as exc:
             st.error(f"No se pudo escanear {ticker}: {exc}")
