@@ -3666,43 +3666,246 @@ else:
 _pending_welcome = bool(st.session_state.get("voice_auto", True) and not st.session_state.get("welcome_spoken", False))
 if _pending_welcome and active_tab == "Nube":
     st.session_state["welcome_spoken"] = True
-    from datetime import timezone as _tz_v, timedelta as _td_v
-    _vh = datetime.now(_tz_v(_td_v(hours=-4))).hour
-    _vg = "buenos días" if _vh < 12 else ("buenas tardes" if _vh < 19 else "buenas noches")
-    speak_atlas(f"Épale {first_name} {_vg} soy ATLAS todo listo por aquí para operar", autoplay=True, force=True, show_orb=False)
+    st.session_state["_play_banner_greet"] = True
 
-st.markdown(
-    f"""
-<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:18px 22px;margin-bottom:12px;border-radius:18px;background:linear-gradient(115deg,#07101E 0%,#0D1B2A 48%,#0B2823 100%);background-size:180% 180%;border:1px solid rgba(148,163,184,0.18);box-shadow:0 14px 34px rgba(0,0,0,0.28);">
-  <div style="display:flex;align-items:center;gap:14px;">
-    {a_logo_64}
-    <div>
-      <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;color:#7DD3FC;text-transform:uppercase;">Mesa de Análisis · {active_tab}</div>
-      <div style="font-size:1.55rem;font-weight:800;color:#F8FAFC;line-height:1.15;letter-spacing:-0.02em;">Bienvenido, {first_name}</div>
-      <div style="font-size:0.82rem;color:#94A3B8;margin-top:2px;">Rojas Corporation · Operativa disciplinada basada en datos reales</div>
+from datetime import timezone as _tz_v, timedelta as _td_v
+_vh = datetime.now(_tz_v(_td_v(hours=-4))).hour
+_vg = "buenos días" if _vh < 12 else ("buenas tardes" if _vh < 19 else "buenas noches")
+_banner_greet_txt = f"Épale {first_name} {_vg} soy ATLAS todo listo por aquí para operar"
+_el_key_b = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
+_banner_audio_bytes, _ = _cached_tts_audio(_banner_greet_txt, "Hombre", _el_key_b, ELEVENLABS_VOICE_MALE)
+_banner_b64 = base64.b64encode(_banner_audio_bytes).decode("ascii") if _banner_audio_bytes else ""
+_banner_autoplay = "true" if (st.session_state.pop("_play_banner_greet", False) and st.session_state.get("voice_auto", True) and _banner_b64) else "false"
+
+_banner_html = f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"/>
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }}
+  html, body {{ background: transparent; overflow: hidden; }}
+  .bar {{
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 22px;
+    height: 108px;
+    border-radius: 18px;
+    background: linear-gradient(115deg, #07101E 0%, #0D1B2A 48%, #0B2823 100%);
+    border: 1px solid rgba(148,163,184,0.18);
+    box-shadow: 0 14px 34px rgba(0,0,0,0.28);
+  }}
+  .left {{ display: flex; align-items: center; gap: 14px; min-width: 0; }}
+  .eyebrow {{ font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #7DD3FC; text-transform: uppercase; }}
+  .title {{ font-size: 24px; font-weight: 800; color: #F8FAFC; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .sub {{ font-size: 12.5px; color: #94A3B8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .center {{ position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; }}
+  .orb-btn {{
+    background: transparent; border: none; padding: 0; margin: 0; cursor: pointer;
+    width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; outline: none;
+  }}
+  .orb-status {{
+    position: absolute; bottom: -2px; display: flex; align-items: center; gap: 4px;
+    font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8;
+    white-space: nowrap; pointer-events: none;
+  }}
+  .orb-dot {{ width: 5px; height: 5px; border-radius: 50%; background: #10E88A; box-shadow: 0 0 6px #10E88A; }}
+  .right {{ display: flex; flex-direction: column; align-items: flex-end; gap: 7px; min-width: 0; }}
+  .pills {{ display: flex; align-items: center; gap: 8px; }}
+  .live-pill {{
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.14); color: #34D399;
+    border: 1px solid rgba(16,185,129,0.38); white-space: nowrap;
+  }}
+  .user-pill {{
+    display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px 3px 5px; border-radius: 999px;
+    background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.22);
+    color: #F8FAFC; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  }}
+  .quote {{ font-size: 11.5px; font-style: italic; color: #CBD5E1; text-align: right; line-height: 1.25; max-width: 310px; }}
+  @media (max-width: 820px) {{
+    .bar {{ grid-template-columns: 1fr auto; height: auto; }}
+    .right {{ display: none; }}
+  }}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="left">
+      <div style="flex-shrink:0;">{a_logo_64}</div>
+      <div style="min-width:0;">
+        <div class="eyebrow">Mesa de Análisis · {active_tab}</div>
+        <div class="title">Bienvenido, {first_name}</div>
+        <div class="sub">Rojas Corporation · Operativa disciplinada basada en datos reales</div>
+      </div>
+    </div>
+
+    <div class="center">
+      <button class="orb-btn" id="bOrbBtn" title="Toca para oír o repetir a ATLAS">
+        <canvas id="bOrbCv" width="220" height="220" style="width:84px;height:84px;display:block;"></canvas>
+      </button>
+      <div class="orb-status"><span class="orb-dot" id="bOrbDot"></span><span id="bOrbSt">ATLAS</span></div>
+      <audio id="bOrbAu" playsinline style="display:none;">
+        {"<source src='data:audio/mp3;base64," + _banner_b64 + "' type='audio/mpeg'>" if _banner_b64 else ""}
+      </audio>
+    </div>
+
+    <div class="right">
+      <div class="pills">
+        <span class="live-pill">● Web + Extensión en vivo · v12</span>
+        <div class="user-pill">{top_av}<span>{user['name']}</span></div>
+      </div>
+      <div class="quote">"El éxito en el trading no se trata de predecir, sino de estar preparado."</div>
     </div>
   </div>
-  <div style="position:relative;width:62px;height:62px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin:0 auto;">
-    <style>
-      @keyframes atlasBannerSpin {{ from {{ transform: rotate(0deg); }} to {{ transform: rotate(360deg); }} }}
-      @keyframes atlasBannerSpinRev {{ from {{ transform: rotate(360deg); }} to {{ transform: rotate(0deg); }} }}
-      @keyframes atlasBannerPulse {{ 0%,100% {{ transform: scale(0.94); filter: brightness(0.96); }} 50% {{ transform: scale(1.06); filter: brightness(1.14); }} }}
-    </style>
-    <div style="position:absolute;inset:0;border-radius:50%;border:1.6px solid rgba(56,189,248,0.55);border-top-color:transparent;border-bottom-color:rgba(244,114,182,0.72);animation:atlasBannerSpin 3.4s linear infinite;"></div>
-    <div style="position:absolute;inset:6px;border-radius:50%;border:1.2px solid rgba(186,230,253,0.42);border-left-color:transparent;animation:atlasBannerSpinRev 4.8s linear infinite;"></div>
-    <div style="width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#F0F9FF 0%,#38BDF8 38%,#0284C7 70%,#0B1F3A 100%);box-shadow:0 0 22px rgba(56,189,248,0.72),0 0 38px rgba(244,114,182,0.28),inset 0 -4px 8px rgba(2,6,23,0.6);animation:atlasBannerPulse 2.6s ease-in-out infinite;"></div>
-  </div>
-  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:340px;">
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:0.72rem;font-weight:700;background:rgba(16,185,129,0.14);color:#34D399;border:1px solid rgba(16,185,129,0.38);">● Web + Extensión en vivo · v12</span>
-      <div class="bento-user-pill" style="margin:0;">{top_av}<span style="font-weight:600;font-size:0.82rem;color:#F8FAFC;">{user['name']}</span></div>
-    </div>
-    <div style="font-size:0.76rem;font-style:italic;color:#CBD5E1;text-align:right;line-height:1.3;">"El éxito en el trading no se trata de predecir, sino de estar preparado."</div>
-  </div>
-</div>
-""",
-    unsafe_allow_html=True,
-)
+
+  <script>
+  (function(){{
+    const audio = document.getElementById("bOrbAu");
+    const cv = document.getElementById("bOrbCv");
+    const ctx = cv.getContext("2d");
+    const btn = document.getElementById("bOrbBtn");
+    const stEl = document.getElementById("bOrbSt");
+    const dotEl = document.getElementById("bOrbDot");
+
+    // EXACT 3D Fibonacci Particle Sphere Orb (same as original Futuros orb!)
+    const N = 160;
+    const pts = [];
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < N; i++) {{
+      const y = 1 - (i / (N - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      pts.push({{ x: Math.cos(th) * r, y, z: Math.sin(th) * r }});
+    }}
+
+    let actx = null, analyser = null, data = null, wired = false;
+    function wire(){{
+      if (wired || !audio) return;
+      try {{
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        actx = new AC();
+        const src = actx.createMediaElementSource(audio);
+        analyser = actx.createAnalyser();
+        analyser.fftSize = 64;
+        src.connect(analyser);
+        analyser.connect(actx.destination);
+        data = new Uint8Array(analyser.frequencyBinCount);
+        wired = true;
+      }} catch(e) {{}}
+    }}
+
+    function tryPlay(){{
+      if (!audio || !audio.querySelector("source")) return;
+      wire();
+      if (actx && actx.state === "suspended") actx.resume().catch(()=>{{}});
+      audio.play().then(() => {{
+        stEl.textContent = "HABLANDO";
+        dotEl.style.background = "#10E88A";
+        dotEl.style.boxShadow = "0 0 8px #10E88A";
+      }}).catch(() => {{
+        stEl.textContent = "TOCA";
+        dotEl.style.background = "#FBBF24";
+        dotEl.style.boxShadow = "0 0 8px #FBBF24";
+      }});
+    }}
+
+    btn.addEventListener("click", () => {{
+      if (!audio) return;
+      if (!audio.paused && !audio.ended) {{
+        audio.pause();
+        stEl.textContent = "ATLAS";
+      }} else {{
+        try {{ audio.currentTime = 0; }} catch(e) {{}}
+        tryPlay();
+      }}
+    }});
+
+    if (audio) {{
+      audio.addEventListener("ended", () => {{
+        stEl.textContent = "ATLAS";
+        dotEl.style.background = "#10E88A";
+      }});
+      audio.addEventListener("playing", () => {{
+        stEl.textContent = "HABLANDO";
+        dotEl.style.background = "#10E88A";
+      }});
+    }}
+
+    let t = 0;
+    function draw(){{
+      requestAnimationFrame(draw);
+      t += 0.018;
+      const w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
+      ctx.clearRect(0, 0, w, h);
+
+      let amp = 0;
+      const playing = audio && !audio.paused && !audio.ended;
+      if (playing && analyser && data) {{
+        analyser.getByteFrequencyData(data);
+        let s = 0;
+        for (let i = 0; i < data.length; i++) s += data[i];
+        amp = (s / (data.length * 255));
+      }} else if (playing) {{
+        amp = 0.25 + 0.2 * Math.sin(t * 7);
+      }}
+
+      // Subtle inner halo
+      const rad = 64 + amp * 16;
+      const halo = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad + 26);
+      halo.addColorStop(0, playing ? "rgba(56,189,248,0.28)" : "rgba(56,189,248,0.16)");
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(cx, cy, rad + 26, 0, Math.PI * 2); ctx.fill();
+
+      // Orbiting rings with luminous satellites
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.55);
+      ctx.strokeStyle = "rgba(186,230,253,0.28)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 0, rad + 18, (rad + 18) * 0.36, 0.35, 0, Math.PI * 2); ctx.stroke();
+      const sx1 = Math.cos(t * 1.9) * (rad + 18);
+      const sy1 = Math.sin(t * 1.9) * (rad + 18) * 0.36;
+      ctx.fillStyle = "#E0F2FE";
+      ctx.beginPath(); ctx.arc(sx1, sy1, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // 3D Fibonacci Particle Sphere
+      const cosY = Math.cos(t * 0.7), sinY = Math.sin(t * 0.7);
+      const cosX = Math.cos(0.32), sinX = Math.sin(0.32);
+      for (const p of pts) {{
+        const x1 = p.x * cosY - p.z * sinY;
+        const z1 = p.x * sinY + p.z * cosY;
+        const y2 = p.y * cosX - z1 * sinX;
+        const z2 = p.y * sinX + z1 * cosX;
+        const depth = (z2 + 1.2) / 2.2;
+        const px = cx + x1 * rad;
+        const py = cy + y2 * rad;
+        const sz = 1.2 + depth * 1.9;
+        const op = (0.16 + depth * 0.80) * (playing ? 1.0 : 0.88);
+        ctx.fillStyle = `rgba(248,250,252,${{op.toFixed(2)}})`;
+        ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
+      }}
+    }}
+    draw();
+
+    if ({_banner_autoplay}) {{
+      tryPlay();
+      // Fallback on first user click anywhere on page if browser blocked autoplay
+      try {{
+        window.parent.document.addEventListener("pointerdown", () => {{
+          if (audio && audio.paused) tryPlay();
+        }}, {{ once: true }});
+      }} catch(e) {{}}
+    }}
+  }})();
+  </script>
+</body>
+</html>
+"""
+components.html(_banner_html, height=116, scrolling=False)
 
 # --- BARRA DE SESIONES INSTITUCIONALES EN VIVO + ESTILO GLASS PRO ---
 _utc_now = datetime.utcnow()
