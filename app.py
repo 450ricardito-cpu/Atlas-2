@@ -8141,15 +8141,17 @@ else:
                     return f"{v:,.4f}"
                 return f"{v:,.6f}"
             _sl_up = str(sig_txt or "").upper()
+            _tp_safe = float(tp_val if ("tp_val" in locals() and tp_val is not None) else (brain.get("tp1_p") or brain.get("tp") or 0) or 0)
+            _sl_safe = float(sl_val if ("sl_val" in locals() and sl_val is not None) else (brain.get("sl_p") or brain.get("sl") or 0) or 0)
             _is_short = any(k in _sl_up for k in ("SHORT", "VENTA", "SELL")) or str(sig_cls) == "sig-badge-sell"
             _is_long = any(k in _sl_up for k in ("LONG", "COMPRA", "BUY")) or str(sig_cls) == "sig-badge-buy"
             if _is_short and not _is_long:
-                _new_say = f"Te veo una venta en {_tk_say} a las {_ve_now}. Estos son los TP y SL: TP en {_fmt_say(tp_price)} y SL en {_fmt_say(sl_price)}."
+                _new_say = f"Te veo una venta en {_tk_say} a las {_ve_now}. Estos son los TP y SL: TP en {_fmt_say(_tp_safe)} dólares y SL en {_fmt_say(_sl_safe)} dólares."
             elif _is_long and not _is_short:
-                _new_say = f"Te veo una compra en {_tk_say} a las {_ve_now}. Estos son los TP y SL: TP en {_fmt_say(tp_price)} y SL en {_fmt_say(sl_price)}."
+                _new_say = f"Te veo una compra en {_tk_say} a las {_ve_now}. Estos son los TP y SL: TP en {_fmt_say(_tp_safe)} dólares y SL en {_fmt_say(_sl_safe)} dólares."
             else:
                 _new_say = f"No te veo una operación clara en {_tk_say} ahorita."
-            _sig_key = f"{active_tab}|{ticker}|{interval}|{sf_focus}|{sig_cls}|{round(float(tp_price or 0), 6)}|{round(float(sl_price or 0), 6)}"
+            _sig_key = f"{active_tab}|{ticker}|{interval}|{sf_focus}|{sig_cls}|{round(float(_tp_safe or 0), 6)}|{round(float(_sl_safe or 0), 6)}"
             st.session_state["top_orb_spoken_text"] = _new_say
             if st.session_state.get("top_orb_sig_key") != _sig_key:
                 st.session_state["top_orb_sig_key"] = _sig_key
