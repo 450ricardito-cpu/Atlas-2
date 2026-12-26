@@ -2203,20 +2203,18 @@ if st.session_state["user"] is None:
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #040614;
-      --bg-2: #070B1E;
-      --card: rgba(11, 16, 36, 0.72);
-      --border: rgba(148, 163, 255, 0.14);
-      --border-hi: rgba(129, 140, 248, 0.42);
-      --orange: #FF8A3D;
-      --violet: #6D5CFF;
-      --indigo: #4F46E5;
-      --cyan: #38BDF8;
-      --text: #F5F7FF;
-      --muted: #8E97B8;
+      --bg: #030306;
+      --surface: rgba(14, 14, 22, 0.72);
+      --border: rgba(255, 255, 255, 0.10);
+      --border-hi: rgba(167, 139, 250, 0.45);
+      --violet: #A855F7;
+      --lavender: #C4B5FD;
+      --magenta: #D946EF;
+      --text: #F8F8FC;
+      --muted: #9898AC;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -2228,559 +2226,351 @@ if st.session_state["user"] is None:
     }
     a { color: inherit; text-decoration: none; }
 
-    /* Loading Curtain (fast 0.85s, never blocks interaction) */
-    #loader {
-      position: fixed; inset: 0; z-index: 9999;
-      background: radial-gradient(circle at 50% 45%, #0D1233 0%, #040614 68%);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-      transition: opacity 0.55s var(--ease), visibility 0.55s var(--ease);
-    }
-    #loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
-    .ld-row { display: flex; align-items: center; gap: 12px; }
-    .ld-mark {
-      width: 34px; height: 34px; border-radius: 10px;
-      background: linear-gradient(135deg, var(--violet), var(--cyan));
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 0 28px rgba(109,92,255,0.55);
-    }
-    .ld-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
-    .ld-pct { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, #fff, #93C5FD); -webkit-background-clip: text; color: transparent; }
-    .ld-bar { width: 220px; height: 3px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-    .ld-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--orange), var(--violet), var(--cyan)); border-radius: 999px; transition: width 0.08s linear; }
-
-    /* Top Nav — leaves right space clear for parent Streamlit auth buttons */
+    /* Minimal Top Bar — leaves space top-right for parent Streamlit auth buttons */
     .topbar {
-      position: fixed; top: 0; left: 0; right: 0; height: 70px; z-index: 100;
+      position: fixed; top: 0; left: 0; right: 0; height: 68px; z-index: 100;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0 320px 0 36px;
-      background: rgba(4, 6, 20, 0.56);
+      padding: 0 320px 0 40px;
+      background: rgba(3, 3, 6, 0.52);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border-bottom: 1px solid rgba(148,163,255,0.09);
-      transition: background 0.3s var(--ease);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.02rem; letter-spacing: -0.02em; }
-    .brand-dot {
-      width: 28px; height: 28px; border-radius: 8px;
-      background: linear-gradient(135deg, #0E132B, #1D2554);
-      border: 1px solid rgba(148,163,255,0.28);
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 0.96rem; letter-spacing: -0.015em; }
+    .brand-mark {
+      width: 26px; height: 26px; border-radius: 7px;
+      background: linear-gradient(135deg, #1A1628, #0D0D14);
+      border: 1px solid rgba(196, 181, 253, 0.34);
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 0 18px rgba(109,92,255,0.32);
+      box-shadow: 0 0 18px rgba(168, 85, 247, 0.28);
     }
-    .nav-links { display: flex; align-items: center; gap: 26px; font-size: 0.84rem; color: var(--muted); font-weight: 500; }
-    .nav-links a { position: relative; transition: color 0.2s var(--ease); padding: 4px 0; }
+    .nav-links { display: flex; align-items: center; gap: 28px; font-size: 0.80rem; color: var(--muted); font-weight: 400; letter-spacing: 0.01em; }
+    .nav-links a { transition: color 0.2s var(--ease); }
     .nav-links a:hover { color: #fff; }
-    .nav-links a::after {
-      content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 1.5px;
-      background: linear-gradient(90deg, var(--orange), var(--violet));
-      transform: scaleX(0); transform-origin: left; transition: transform 0.25s var(--ease);
-    }
-    .nav-links a:hover::after { transform: scaleX(1); }
 
-    /* Hero Section */
+    /* Hero — Pure Jet-Black + 3D Sinusoidal Particle Wave */
     .hero {
       position: relative; min-height: 100vh; width: 100%;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 108px 56px 56px 56px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 96px 28px 180px 28px; text-align: center;
       overflow: hidden;
       background:
-        radial-gradient(640px 640px at 66% 42%, rgba(255,138,61,0.32) 0%, rgba(109,92,255,0.26) 40%, rgba(4,6,20,0) 72%),
-        radial-gradient(880px 520px at 18% 82%, rgba(79,70,229,0.22) 0%, rgba(4,6,20,0) 70%),
-        linear-gradient(180deg, #040614 0%, #06091C 100%);
+        radial-gradient(680px 380px at 50% 62%, rgba(168, 85, 247, 0.20) 0%, rgba(3, 3, 6, 0) 70%),
+        #030306;
     }
-    #fxCanvas {
-      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
+    #waveCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;
     }
-    .hero-left {
-      position: relative; z-index: 3; max-width: 520px; display: flex; flex-direction: column; gap: 22px;
+    .hero-inner {
+      position: relative; z-index: 3; max-width: 720px; display: flex; flex-direction: column; align-items: center; gap: 18px;
+      animation: fadeUp 0.9s var(--ease) both;
     }
-    .pill-badge {
-      display: inline-flex; align-items: center; gap: 8px; width: fit-content;
-      padding: 6px 14px; border-radius: 999px;
-      background: rgba(109,92,255,0.14); border: 1px solid rgba(148,163,255,0.28);
-      font-size: 0.74rem; font-weight: 600; color: #C7D2FE; letter-spacing: 0.03em;
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    .pill-badge .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--orange); box-shadow: 0 0 10px var(--orange); animation: pulseDot 1.8s infinite; }
-    @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.55; } }
+    .hero-kicker {
+      font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--lavender);
+      padding: 5px 14px; border-radius: 999px;
+      border: 1px solid rgba(196, 181, 253, 0.24);
+      background: rgba(168, 85, 247, 0.08);
+    }
     .hero-title {
-      font-size: clamp(2.55rem, 5.1vw, 4.15rem);
-      font-weight: 800; line-height: 1.04; letter-spacing: -0.04em;
-      background: linear-gradient(180deg, #FFFFFF 22%, #C9D2F5 100%);
+      font-size: clamp(2.8rem, 6vw, 4.9rem);
+      font-weight: 500; line-height: 1.03; letter-spacing: -0.04em;
+      background: linear-gradient(180deg, #FFFFFF 35%, #A5A5C2 100%);
       -webkit-background-clip: text; color: transparent;
     }
     .hero-sub {
-      font-size: 0.98rem; line-height: 1.6; color: var(--muted); max-width: 440px;
+      font-size: 0.96rem; line-height: 1.62; color: var(--muted); max-width: 470px; font-weight: 400;
     }
-    .hero-ctas { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
-    .btn-primary {
+    .hero-actions { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
+    .btn-ghost-pill {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 12px 24px; border-radius: 10px; border: none; cursor: pointer;
-      background: linear-gradient(135deg, #6D5CFF 0%, #3B82F6 100%);
-      color: #fff; font-size: 0.88rem; font-weight: 600;
-      box-shadow: 0 10px 30px rgba(79,70,229,0.42), inset 0 1px 0 rgba(255,255,255,0.28);
-      transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), filter 0.2s var(--ease);
+      padding: 10px 22px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff; font-size: 0.82rem; font-weight: 500;
+      transition: all 0.22s var(--ease);
     }
-    .btn-primary:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 14px 36px rgba(79,70,229,0.58); }
-    .btn-primary:active { transform: scale(0.96); }
-    .btn-ghost {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 12px 22px; border-radius: 10px; cursor: pointer;
-      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
-      color: #E2E8F0; font-size: 0.88rem; font-weight: 500;
-      transition: all 0.2s var(--ease);
-    }
-    .btn-ghost:hover { background: rgba(255,255,255,0.09); border-color: var(--border-hi); transform: translateY(-1px); }
-
-    .hero-kpis {
-      display: flex; align-items: center; gap: 32px; margin-top: 18px;
-      padding-top: 22px; border-top: 1px solid rgba(148,163,255,0.12);
-    }
-    .kpi-v { font-size: 1.55rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: #fff; }
-    .kpi-l { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-
-    /* Hero Right — Glowing Orbital Sphere + Floating Phone Terminal */
-    .hero-right {
-      position: relative; z-index: 3; width: 460px; height: 460px;
-      display: flex; align-items: center; justify-content: center;
-      perspective: 900px; flex-shrink: 0;
-    }
-    .orb-sphere {
-      position: absolute; width: 340px; height: 340px; border-radius: 50%;
-      background: radial-gradient(circle at 36% 32%, #FFD2A6 0%, #FF8A3D 26%, #7C3AED 62%, #1E1B4B 90%);
-      box-shadow: 0 0 90px rgba(255,138,61,0.42), 0 0 140px rgba(109,92,255,0.44);
-      animation: orbBreath 6.5s ease-in-out infinite;
-    }
-    @keyframes orbBreath {
-      0%, 100% { transform: scale(1) translateY(0px); }
-      50% { transform: scale(1.04) translateY(-8px); }
-    }
-    .orb-ring {
-      position: absolute; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16);
-      transform-style: preserve-3d;
-    }
-    .orb-ring.r1 { width: 430px; height: 150px; border-color: rgba(255,179,112,0.34); transform: rotate(-22deg); animation: spinR1 14s linear infinite; }
-    .orb-ring.r2 { width: 400px; height: 190px; border-color: rgba(125,211,252,0.28); transform: rotate(28deg); animation: spinR2 19s linear infinite reverse; }
-    @keyframes spinR1 { from { transform: rotate(-22deg) rotateZ(0deg); } to { transform: rotate(-22deg) rotateZ(360deg); } }
-    @keyframes spinR2 { from { transform: rotate(28deg) rotateZ(0deg); } to { transform: rotate(28deg) rotateZ(360deg); } }
-
-    .phone-card {
-      position: relative; width: 224px; padding: 18px 16px; border-radius: 26px;
-      background: linear-gradient(160deg, rgba(10,14,34,0.88), rgba(7,10,26,0.92));
-      border: 1px solid rgba(255,255,255,0.22);
-      backdrop-filter: blur(22px);
-      box-shadow: 0 28px 70px rgba(0,0,0,0.68), 0 0 42px rgba(109,92,255,0.28), inset 0 1px 0 rgba(255,255,255,0.24);
-      transform: rotateY(-10deg) rotateX(6deg);
-      transition: transform 0.35s var(--ease);
-    }
-    .phone-card:hover { transform: rotateY(0deg) rotateX(0deg) translateY(-4px); }
-    .pc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .pc-pair { font-size: 0.78rem; font-weight: 700; color: #fff; }
-    .pc-live { font-size: 0.62rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(16,185,129,0.18); color: #34D399; border: 1px solid rgba(16,185,129,0.38); }
-    .pc-val { font-size: 1.32rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
-    .pc-sub { font-size: 0.66rem; color: var(--muted); margin-bottom: 14px; }
-    .pc-bars { display: flex; align-items: flex-end; gap: 5px; height: 74px; margin-bottom: 12px; }
-    .pc-bars span {
-      flex: 1; border-radius: 3px;
-      background: linear-gradient(180deg, #7DD3FC 0%, #6D5CFF 100%);
-      animation: barWave 2.4s ease-in-out infinite;
-    }
-    .pc-bars span.down { background: linear-gradient(180deg, #FB7185 0%, #9333EA 100%); }
-    @keyframes barWave { 0%,100% { opacity: 0.78; transform: scaleY(0.92); transform-origin: bottom; } 50% { opacity: 1; transform: scaleY(1.06); transform-origin: bottom; } }
-    .pc-foot {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 8px 10px; border-radius: 10px;
-      background: rgba(109,92,255,0.14); border: 1px solid rgba(129,140,248,0.28);
-      font-size: 0.68rem; font-weight: 600; color: #E0E7FF;
+    .btn-ghost-pill:hover {
+      background: rgba(168, 85, 247, 0.18); border-color: var(--border-hi);
+      transform: translateY(-2px); box-shadow: 0 0 28px rgba(168, 85, 247, 0.28);
     }
 
-    /* Sections */
-    .sec {
-      position: relative; max-width: 1120px; margin: 0 auto; padding: 86px 28px;
+    /* Section 2 — Visión / Misión with Center Vertical Particle Ribbon */
+    .vm-sec {
+      position: relative; min-height: 82vh; max-width: 1180px; margin: 0 auto;
+      padding: 110px 44px;
+      display: grid; grid-template-columns: 1fr 220px 1fr; align-items: center; gap: 28px;
+      overflow: hidden;
     }
-    .sec-tag {
-      display: inline-block; padding: 5px 12px; border-radius: 999px;
-      background: rgba(109,92,255,0.12); border: 1px solid rgba(148,163,255,0.22);
-      font-size: 0.70rem; font-weight: 600; color: #A5B4FC; letter-spacing: 0.04em; text-transform: uppercase;
-      margin-bottom: 14px;
+    .vm-col h2 {
+      font-size: clamp(2.1rem, 3.8vw, 3.1rem); font-weight: 500; letter-spacing: -0.035em; margin-bottom: 14px;
     }
-    .sec-title {
-      font-size: clamp(1.85rem, 3.2vw, 2.65rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; margin-bottom: 12px;
+    .vm-col p {
+      font-size: 0.90rem; line-height: 1.65; color: var(--muted); max-width: 340px;
     }
-    .sec-sub { font-size: 0.94rem; color: var(--muted); max-width: 540px; line-height: 1.6; }
+    .vm-left { align-self: start; padding-top: 16px; }
+    .vm-right { align-self: end; justify-self: end; text-align: right; padding-bottom: 16px; }
+    .vm-right p { margin-left: auto; }
+    .vm-ribbon {
+      position: relative; height: 420px; width: 100%;
+    }
+    #ribbonCanvas { width: 100%; height: 100%; display: block; }
 
-    /* Reveal animation */
-    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.65s var(--ease), transform 0.65s var(--ease); }
-    .reveal.in { opacity: 1; transform: translateY(0); }
+    /* Section 3 — 3D Neon Violet Concentric Ring Portal */
+    .portal-sec {
+      position: relative; min-height: 88vh; max-width: 1180px; margin: 0 auto;
+      padding: 96px 44px 104px 44px;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      overflow: hidden;
+    }
+    .portal-stage {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    }
+    .p-glow {
+      position: absolute; width: 380px; height: 380px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(217, 70, 239, 0.34) 0%, rgba(124, 58, 237, 0.24) 38%, rgba(3, 3, 6, 0) 70%);
+      filter: blur(18px);
+      animation: pPulse 5.2s ease-in-out infinite;
+    }
+    @keyframes pPulse { 0%,100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.09); opacity: 1; } }
+    .p-ring-outer {
+      position: absolute; width: 280px; height: 280px; border-radius: 50%;
+      border: 22px solid transparent;
+      background: linear-gradient(#030306, #030306) padding-box,
+                  conic-gradient(from 0deg, #D946EF, #7C3AED, #F5F3FF, #A855F7, #D946EF) border-box;
+      box-shadow: 0 0 60px rgba(168, 85, 247, 0.55), inset 0 0 38px rgba(217, 70, 239, 0.35);
+      transform: rotateX(48deg) rotateY(-18deg);
+      animation: ringSpin 11s linear infinite;
+    }
+    .p-ring-inner {
+      position: absolute; width: 170px; height: 170px; border-radius: 50%;
+      border: 10px solid transparent;
+      background: linear-gradient(#030306, #030306) padding-box,
+                  conic-gradient(from 180deg, #FFFFFF, #A855F7, #EC4899, #FFFFFF) border-box;
+      box-shadow: 0 0 34px rgba(196, 181, 253, 0.5);
+      transform: rotateX(52deg) rotateY(14deg);
+      animation: ringSpinRev 7.5s linear infinite;
+    }
+    @keyframes ringSpin { from { transform: rotateX(48deg) rotateY(-18deg) rotateZ(0deg); } to { transform: rotateX(48deg) rotateY(-18deg) rotateZ(360deg); } }
+    @keyframes ringSpinRev { from { transform: rotateX(52deg) rotateY(14deg) rotateZ(0deg); } to { transform: rotateX(52deg) rotateY(14deg) rotateZ(-360deg); } }
 
-    /* Curved Journey Path */
-    .curve-wrap { position: relative; margin-top: 38px; }
-    .curve-svg { width: 100%; height: 150px; overflow: visible; }
-    .curve-dot { filter: drop-shadow(0 0 10px #7DD3FC); }
-    .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 8px; }
-    .step-card {
-      padding: 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--border);
+    .portal-bottom {
+      position: relative; z-index: 4; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+    }
+    .portal-title {
+      font-size: clamp(1.9rem, 3.8vw, 3rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.08;
+      text-transform: uppercase;
+    }
+    .portal-sub { font-size: 0.88rem; color: var(--muted); max-width: 420px; margin-top: 10px; line-height: 1.55; }
+
+    /* Compact Cards Row (Spot / Futuros / OTC / Bots) */
+    .grid-sec { max-width: 1120px; margin: 0 auto; padding: 64px 44px 86px 44px; }
+    .cards-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+    .glass-c {
+      padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border);
       transition: transform 0.25s var(--ease), border-color 0.25s var(--ease);
     }
-    .step-card:hover { transform: translateY(-4px); border-color: var(--border-hi); }
-    .step-num { font-size: 0.72rem; font-weight: 700; color: var(--orange); letter-spacing: 0.06em; margin-bottom: 6px; }
-    .step-h { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; }
-    .step-p { font-size: 0.82rem; color: var(--muted); line-height: 1.55; }
+    .glass-c:hover { transform: translateY(-3px); border-color: var(--border-hi); }
+    .glass-c h3 { font-size: 1rem; font-weight: 600; margin-bottom: 8px; }
+    .glass-c p { font-size: 0.84rem; color: var(--muted); line-height: 1.58; }
 
-    /* Benefits Bento Grid */
-    .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 34px; }
-    .bcard {
-      position: relative; padding: 24px; border-radius: 18px;
-      background: linear-gradient(180deg, rgba(14,20,44,0.82), rgba(8,12,28,0.88));
-      border: 1px solid var(--border); overflow: hidden;
-      transition: transform 0.26s var(--ease), border-color 0.26s var(--ease), box-shadow 0.26s var(--ease);
-    }
-    .bcard:hover { transform: translateY(-4px); border-color: var(--border-hi); box-shadow: 0 20px 44px rgba(0,0,0,0.45); }
-    .bcard.wide { grid-column: span 2; }
-    .bico {
-      width: 40px; height: 40px; border-radius: 11px; margin-bottom: 16px;
-      background: linear-gradient(135deg, rgba(109,92,255,0.22), rgba(56,189,248,0.14));
-      border: 1px solid rgba(129,140,248,0.34);
-      display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
-    }
-    .bh { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em; }
-    .bp { font-size: 0.84rem; color: var(--muted); line-height: 1.58; }
-
-    /* Spotlight Comparison Table */
-    .cmp-box {
-      position: relative; margin-top: 34px; border-radius: 22px; overflow: hidden;
-      background: rgba(9, 13, 30, 0.88); border: 1px solid var(--border);
-      padding: 26px;
-    }
-    .cmp-spot {
-      position: absolute; inset: 0; pointer-events: none;
-      background: radial-gradient(360px circle at var(--mx, 30%) var(--my, 40%), rgba(109,92,255,0.22), transparent 65%);
-      transition: opacity 0.25s ease;
-    }
-    .cmp-table { position: relative; z-index: 2; width: 100%; border-collapse: collapse; }
-    .cmp-table th { text-align: left; padding: 14px 16px; font-size: 0.90rem; font-weight: 700; border-bottom: 1px solid var(--border); }
-    .cmp-table th.hi { color: #C7D2FE; background: rgba(109,92,255,0.12); border-radius: 12px 12px 0 0; }
-    .cmp-table td { padding: 13px 16px; font-size: 0.84rem; border-bottom: 1px solid rgba(148,163,255,0.08); color: var(--muted); }
-    .cmp-table td.hi { color: #fff; font-weight: 600; background: rgba(109,92,255,0.08); }
-    .cmp-table tr:last-child td { border-bottom: none; }
-
-    /* Bottom CTA */
-    .cta-box {
-      text-align: center; padding: 62px 32px; border-radius: 24px;
-      background:
-        radial-gradient(520px 260px at 50% 0%, rgba(109,92,255,0.34), transparent 72%),
-        linear-gradient(180deg, rgba(11,16,38,0.92), rgba(6,9,22,0.96));
-      border: 1px solid rgba(129,140,248,0.28);
-      box-shadow: 0 30px 70px rgba(0,0,0,0.52);
-    }
-    .cta-box h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); font-weight: 800; letter-spacing: -0.035em; margin-bottom: 12px; }
-    .cta-box p { color: var(--muted); font-size: 0.95rem; max-width: 480px; margin: 0 auto 24px auto; line-height: 1.55; }
-
-    /* FAQ */
-    .faq-item {
-      border-bottom: 1px solid rgba(148,163,255,0.12); padding: 16px 0; cursor: pointer;
-    }
-    .faq-q { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.95rem; }
-    .faq-a { max-height: 0; overflow: hidden; transition: max-height 0.35s var(--ease), margin-top 0.25s var(--ease); color: var(--muted); font-size: 0.86rem; line-height: 1.6; }
-    .faq-item.open .faq-a { max-height: 180px; margin-top: 10px; }
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
+    .reveal.in { opacity: 1; transform: translateY(0); }
 
     footer {
-      max-width: 1120px; margin: 0 auto; padding: 34px 28px 56px 28px;
-      border-top: 1px solid rgba(148,163,255,0.10);
+      max-width: 1120px; margin: 0 auto; padding: 30px 44px 54px 44px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
-      font-size: 0.80rem; color: var(--muted);
+      font-size: 0.78rem; color: var(--muted);
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 900px) {
       .topbar { padding: 0 20px; }
       .nav-links { display: none; }
-      .hero { flex-direction: column; padding: 104px 24px 48px 24px; gap: 40px; text-align: left; }
-      .hero-right { width: 100%; height: 340px; }
-      .orb-sphere { width: 250px; height: 250px; }
-      .orb-ring.r1 { width: 310px; height: 110px; }
-      .orb-ring.r2 { width: 290px; height: 140px; }
-      .steps-grid, .bento { grid-template-columns: 1fr; }
-      .bcard.wide { grid-column: span 1; }
+      .vm-sec { grid-template-columns: 1fr; text-align: left; padding: 72px 24px; }
+      .vm-right { text-align: left; justify-self: start; }
+      .vm-right p { margin-left: 0; }
+      .vm-ribbon { height: 180px; }
+      .cards-3 { grid-template-columns: 1fr; }
+      .portal-sec { padding: 80px 24px; }
+      .grid-sec { padding: 48px 24px 64px 24px; }
     }
   </style>
 </head>
 <body>
-  <div id="loader">
-    <div class="ld-row">
-      <div class="ld-mark">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 20H16.2L12 10.6L7.8 20H4L12 3Z" fill="#fff"/></svg>
-      </div>
-      <div class="ld-title">Atlas Cloud</div>
-    </div>
-    <div class="ld-pct" id="ldPct">0%</div>
-    <div class="ld-bar"><div class="ld-fill" id="ldFill"></div></div>
-  </div>
-
   <header class="topbar">
     <a class="brand" href="#inicio">
-      <span class="brand-dot">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 20H16.2L12 10.6L7.8 20H4L12 3Z" fill="#E0E7FF"/></svg>
+      <span class="brand-mark">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 20H16.2L12 10.6L7.8 20H4L12 3Z" fill="#F5F3FF"/></svg>
       </span>
       <span>Atlas Cloud</span>
     </a>
     <nav class="nav-links">
-      <a href="#como-funciona">Cómo funciona</a>
-      <a href="#ventajas">Ventajas</a>
-      <a href="#comparativa">Comparativa</a>
-      <a href="#faq">FAQ</a>
+      <a href="#vision">Visión</a>
+      <a href="#portal">Mercados</a>
+      <a href="#detalles">Detalles</a>
     </nav>
   </header>
 
   <section class="hero" id="inicio">
-    <canvas id="fxCanvas"></canvas>
-    <div class="hero-left">
-      <div class="pill-badge"><span class="dot"></span> Atlas Cloud · Mercados en vivo</div>
+    <canvas id="waveCanvas"></canvas>
+    <div class="hero-inner">
+      <div class="hero-kicker">Atlas Cloud · Mercados en vivo</div>
       <h1 class="hero-title">Opera claro,<br/>sin ruido.</h1>
-      <p class="hero-sub">Spot, Futuros y OTC en un solo lugar. Precios reales, lectura al cierre de vela y tus bots activos 24/7.</p>
-      <div class="hero-ctas">
-        <a class="btn-primary" href="#como-funciona">Cómo funciona →</a>
-        <a class="btn-ghost" href="#comparativa">Ver comparativa</a>
-      </div>
-      <div class="hero-kpis">
-        <div><div class="kpi-v">En vivo</div><div class="kpi-l">Precios reales</div></div>
-        <div><div class="kpi-v">3</div><div class="kpi-l">Spot · Futuros · OTC</div></div>
-        <div><div class="kpi-v">24/7</div><div class="kpi-l">Bots activos</div></div>
-      </div>
-    </div>
-
-    <div class="hero-right" id="heroOrb">
-      <div class="orb-sphere"></div>
-      <div class="orb-ring r1"></div>
-      <div class="orb-ring r2"></div>
-      <div class="phone-card">
-        <div class="pc-top">
-          <span class="pc-pair">BTC / USDT</span>
-          <span class="pc-live">● EN VIVO</span>
-        </div>
-        <div class="pc-val" id="pcPrice">En vivo</div>
-        <div class="pc-sub">Vela cerrada · sin repaint</div>
-        <div class="pc-bars">
-          <span style="height:34%;animation-delay:.0s"></span>
-          <span style="height:48%;animation-delay:.15s"></span>
-          <span class="down" style="height:30%;animation-delay:.3s"></span>
-          <span style="height:62%;animation-delay:.45s"></span>
-          <span style="height:56%;animation-delay:.6s"></span>
-          <span class="down" style="height:40%;animation-delay:.75s"></span>
-          <span style="height:78%;animation-delay:.9s"></span>
-          <span style="height:92%;animation-delay:1.05s"></span>
-        </div>
-        <div class="pc-foot">
-          <span>Spot · Futuros · OTC</span>
-          <span style="color:#7DD3FC;">v157</span>
-        </div>
+      <p class="hero-sub">Spot, Futuros y OTC en un solo lugar. Precios reales, lectura al cierre de vela y tus bots andando 24/7.</p>
+      <div class="hero-actions">
+        <a class="btn-ghost-pill" href="#vision">Explorar →</a>
+        <a class="btn-ghost-pill" href="#detalles">Qué incluye</a>
       </div>
     </div>
   </section>
 
-  <section class="sec reveal" id="como-funciona">
-    <div class="sec-tag">Cómo funciona</div>
-    <h2 class="sec-title">Tres pasos<br/>y a operar</h2>
-    <p class="sec-sub">Sin promesas raras ni señales mágicas: solo ves una entrada cuando el gráfico de verdad acompaña.</p>
-    <div class="curve-wrap">
-      <svg class="curve-svg" viewBox="0 0 1000 130" fill="none" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="cg" x1="0" y1="0" x2="1000" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.35"/>
-            <stop offset="50%" stop-color="#6D5CFF" stop-opacity="0.95"/>
-            <stop offset="100%" stop-color="#38BDF8" stop-opacity="1"/>
-          </linearGradient>
-        </defs>
-        <path id="cPath" d="M 10 118 Q 520 96 990 14" stroke="url(#cg)" stroke-width="2.5" stroke-linecap="round"/>
-        <circle r="7" fill="#7DD3FC" class="curve-dot">
-          <animateMotion dur="4.2s" repeatCount="indefinite" path="M 10 118 Q 520 96 990 14"/>
-        </circle>
-      </svg>
-      <div class="steps-grid">
-        <div class="step-card">
-          <div class="step-num">01</div>
-          <div class="step-h">Elige el par</div>
-          <div class="step-p">Entra a Spot, Futuros u OTC y escoge el activo que quieres seguir en tiempo real.</div>
-        </div>
-        <div class="step-card">
-          <div class="step-num">02</div>
-          <div class="step-h">Mira la señal</div>
-          <div class="step-p">Cada lectura se confirma al cierre de vela. Si el mercado está trabado, te dice esperar.</div>
-        </div>
-        <div class="step-card">
-          <div class="step-num">03</div>
-          <div class="step-h">Lleva tu registro</div>
-          <div class="step-p">Tus resultados reales quedan guardados en Wallet, Rendimiento y Perfil para que veas qué te funciona.</div>
-        </div>
-      </div>
+  <section class="vm-sec reveal" id="vision">
+    <div class="vm-col vm-left">
+      <h2>Visión</h2>
+      <p>Que tengas un panel limpio y directo donde solo ves datos reales, sin pantallas recargadas ni números inventados.</p>
+    </div>
+    <div class="vm-ribbon">
+      <canvas id="ribbonCanvas"></canvas>
+    </div>
+    <div class="vm-col vm-right">
+      <h2>Misión</h2>
+      <p>Reunir Spot, Futuros, OTC, Wallet, Bots y Perfil en una sola web rápida para que revises cada entrada al cierre de vela.</p>
     </div>
   </section>
 
-  <section class="sec reveal" id="ventajas">
-    <div class="sec-tag">Ventajas</div>
-    <h2 class="sec-title">Por qué usar<br/>Atlas Cloud</h2>
-    <div class="bento">
-      <div class="bcard wide">
-        <div class="bico">⚡</div>
-        <div class="bh">Tus números, sin maquillaje</div>
-        <div class="bp">Precios directos de Binance y otros feeds públicos. Tu Wallet y tu Perfil solo muestran lo que de verdad has operado.</div>
+  <section class="portal-sec reveal" id="portal">
+    <div class="portal-stage">
+      <div class="p-glow"></div>
+      <div class="p-ring-outer"></div>
+      <div class="p-ring-inner"></div>
+    </div>
+    <div class="portal-bottom">
+      <div>
+        <div class="portal-title">Más allá de<br/>un gráfico</div>
+        <p class="portal-sub">Tus resultados reales en Wallet y Perfil, voz natural integrada al entrar y bots en DEMO o solo alerta revisando cada cierre de vela.</p>
       </div>
-      <div class="bcard">
-        <div class="bico">🛡️</div>
-        <div class="bh">Cuando no da, te lo dice</div>
-        <div class="bp">Si el gráfico está lateral o sin fuerza, no fuerza entradas para no quemar operaciones por gusto.</div>
-      </div>
-      <div class="bcard">
-        <div class="bico">🎙️</div>
-        <div class="bh">Te saluda al entrar</div>
-        <div class="bp">Voz natural integrada con el orbe en Inicio, Spot y Futuros sin tener que darle clic.</div>
-      </div>
-      <div class="bcard">
-        <div class="bico">🤖</div>
-        <div class="bh">Sigue andando sin ti</div>
-        <div class="bp">Tus bots en DEMO o en modo alerta revisan cada cierre de vela aunque cierres la pestaña.</div>
-      </div>
-      <div class="bcard">
-        <div class="bico">📊</div>
-        <div class="bh">Todo en una pantalla</div>
-        <div class="bp">Spot, Futuros, Wallet, Bots, Rendimiento y Perfil juntos sin andar saltando entre cinco apps.</div>
-      </div>
+      <a class="btn-ghost-pill" href="#inicio">Volver arriba ↑</a>
     </div>
   </section>
 
-  <section class="sec reveal" id="comparativa">
-    <div class="sec-tag">Comparativa</div>
-    <h2 class="sec-title">Atlas Cloud<br/>frente al resto</h2>
-    <div class="cmp-box" id="cmpBox">
-      <div class="cmp-spot"></div>
-      <table class="cmp-table">
-        <thead>
-          <tr>
-            <th>Característica</th>
-            <th class="hi">Atlas Cloud</th>
-            <th>Otras plataformas</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td>Cuándo sale la señal</td><td class="hi">Al cierre de vela</td><td>Antes de cerrar (cambia)</td></tr>
-          <tr><td>Resultados que ves</td><td class="hi">Solo tus operaciones reales</td><td>Promedios inflados</td></tr>
-          <tr><td>Mercados</td><td class="hi">Spot, Futuros y OTC juntos</td><td>Todo por separado</td></tr>
-          <tr><td>Seguimiento</td><td class="hi">Bots 24/7 + Extensión</td><td>Alertas sueltas</td></tr>
-          <tr><td>Voz integrada</td><td class="hi">Sí, con orbe animado</td><td>No tiene</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="sec reveal" id="faq">
-    <div class="sec-tag">Dudas</div>
-    <h2 class="sec-title">Preguntas rápidas</h2>
-    <div class="faq-item"><div class="faq-q"><span>¿Cómo entro a mi cuenta?</span><span>+</span></div><div class="faq-a">Usa los botones <strong>INICIAR SESIÓN</strong> o <strong>REGISTRARSE</strong> fijos en la esquina superior derecha.</div></div>
-    <div class="faq-item"><div class="faq-q"><span>¿Los datos y resultados son reales?</span><span>+</span></div><div class="faq-a">Sí. Los precios vienen en vivo y tu Wallet, Rendimiento y Perfil arrancan en cero hasta que registras tus propias operaciones.</div></div>
-    <div class="faq-item"><div class="faq-q"><span>¿Qué brokers puedo conectar?</span><span>+</span></div><div class="faq-a">IQ Option, ExNova y Quotex. Los conectas desde Configuración → Brokers.</div></div>
-  </section>
-
-  <section class="sec reveal">
-    <div class="cta-box">
-      <h2>Pruébalo hoy</h2>
-      <p>Crea tu cuenta gratis o entra arriba a la derecha para abrir tu panel.</p>
-      <a class="btn-primary" href="#inicio">Volver arriba ↑</a>
+  <section class="grid-sec reveal" id="detalles">
+    <div class="cards-3">
+      <div class="glass-c">
+        <h3>Tus números, sin maquillaje</h3>
+        <p>Precios directos de Binance y otros feeds públicos. Tu Wallet y Perfil arrancan en cero hasta que registras tus operaciones.</p>
+      </div>
+      <div class="glass-c">
+        <h3>Al cierre de vela</h3>
+        <p>Cada lectura se confirma cuando la vela cierra. Si el mercado está lateral o sin fuerza, te dice esperar.</p>
+      </div>
+      <div class="glass-c">
+        <h3>Todo en una pantalla</h3>
+        <p>Spot, Futuros, OTC, Wallet, Bots, Rendimiento y Perfil conectados sin andar saltando entre cinco apps.</p>
+      </div>
     </div>
   </section>
 
   <footer>
-    <span>© Atlas Cloud · Rojas Corporation</span>
+    <span>© Atlas Cloud · Rojas Corporation · v158</span>
     <span id="waFoot">Datos reales en vivo. No es asesoría financiera.</span>
   </footer>
 
   <script>
-    // Fast loading curtain (0 -> 100%)
+    // 3D Flowing Dot-Matrix Particle Wave (Hero)
     (function(){
-      let p = 0;
-      const pct = document.getElementById('ldPct');
-      const fill = document.getElementById('ldFill');
-      const ld = document.getElementById('loader');
-      const t = setInterval(() => {
-        p = Math.min(100, p + Math.floor(Math.random()*14 + 10));
-        if (pct) pct.textContent = p + '%';
-        if (fill) fill.style.width = p + '%';
-        if (p >= 100) {
-          clearInterval(t);
-          setTimeout(() => ld && ld.classList.add('done'), 180);
-        }
-      }, 45);
-    })();
-
-    // Ambient starfield + floating sparks canvas (capped DPR <= 1.5)
-    (function(){
-      const c = document.getElementById('fxCanvas');
+      const c = document.getElementById('waveCanvas');
       if (!c) return;
       const ctx = c.getContext('2d');
       let w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const pts = Array.from({length: 54}, () => ({
-        x: Math.random(), y: Math.random(), r: Math.random()*1.6 + 0.4,
-        vx: (Math.random()-0.5)*0.00018, vy: -Math.random()*0.00028 - 0.00008,
-        a: Math.random()*0.6 + 0.2, warm: Math.random() > 0.65
-      }));
+      let mx = 0, my = 0;
+      window.addEventListener('mousemove', e => {
+        mx = (e.clientX / window.innerWidth - 0.5) * 0.6;
+        my = (e.clientY / window.innerHeight - 0.5) * 0.4;
+      }, {passive: true});
       function resize(){
         w = c.clientWidth; h = c.clientHeight;
-        c.width = Math.floor(w*dpr); c.height = Math.floor(h*dpr);
-        ctx.setTransform(dpr,0,0,dpr,0,0);
+        c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       resize(); window.addEventListener('resize', resize);
-      function tick(){
-        ctx.clearRect(0,0,w,h);
-        for (const p of pts){
-          p.x += p.vx; p.y += p.vy;
-          if (p.y < -0.02){ p.y = 1.02; p.x = Math.random(); }
-          if (p.x < -0.02) p.x = 1.02;
-          if (p.x > 1.02) p.x = -0.02;
-          ctx.beginPath();
-          ctx.arc(p.x*w, p.y*h, p.r, 0, Math.PI*2);
-          ctx.fillStyle = p.warm ? `rgba(255,178,107,${p.a})` : `rgba(147,197,253,${p.a})`;
-          ctx.fill();
+
+      let t = 0;
+      const cols = 64, rows = 20;
+      function draw(){
+        t += 0.018;
+        ctx.clearRect(0, 0, w, h);
+        const baseY = h * 0.66;
+        for (let r = 0; r < rows; r++){
+          const rz = r / (rows - 1);
+          const persp = 0.55 + rz * 0.95;
+          for (let i = 0; i < cols; i++){
+            const nx = (i / (cols - 1)) * 2 - 1;
+            const wave =
+              Math.sin(nx * 3.1 + t + rz * 2.2) * 34 +
+              Math.cos(nx * 5.2 - t * 0.8 + rz * 3.0) * 16 +
+              my * 28;
+            const x = w * 0.5 + (nx + mx * 0.25) * w * 0.58 * persp;
+            const y = baseY + (rz - 0.4) * 145 * persp + wave * persp;
+            const glow = Math.max(0.08, Math.min(0.95, 0.22 + (1 - Math.abs(nx)) * 0.55 * persp + Math.sin(nx*4 + t)*0.18));
+            const rad = 0.85 + persp * 1.15;
+            ctx.beginPath();
+            ctx.arc(x, y, rad, 0, Math.PI * 2);
+            const isViolet = (i + r) % 3 === 0;
+            ctx.fillStyle = isViolet ? `rgba(192,132,252,${glow})` : `rgba(248,248,255,${glow * 0.88})`;
+            ctx.fill();
+          }
         }
-        requestAnimationFrame(tick);
+        requestAnimationFrame(draw);
       }
-      tick();
+      draw();
     })();
 
-    // Subtle mouse parallax on orbital hero
+    // Vertical flowing particle ribbon (Visión / Misión center)
     (function(){
-      const orb = document.getElementById('heroOrb');
-      if (!orb) return;
-      window.addEventListener('mousemove', (e) => {
-        const dx = (e.clientX / window.innerWidth - 0.5) * 14;
-        const dy = (e.clientY / window.innerHeight - 0.5) * 14;
-        orb.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-      }, {passive: true});
+      const c = document.getElementById('ribbonCanvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      let w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      function resize(){
+        w = c.clientWidth; h = c.clientHeight;
+        c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize(); window.addEventListener('resize', resize);
+      let t = 0;
+      function draw(){
+        t += 0.02;
+        ctx.clearRect(0, 0, w, h);
+        const rows = 28, cols = 9;
+        for (let r = 0; r < rows; r++){
+          const ry = r / (rows - 1);
+          const y = ry * h;
+          const sway = Math.sin(ry * 4.5 + t) * 28;
+          for (let i = 0; i < cols; i++){
+            const nx = i / (cols - 1) - 0.5;
+            const x = w * 0.5 + sway + nx * (w * 0.55) + Math.cos(ry * 6 - t)*8;
+            const a = 0.25 + (1 - Math.abs(nx)*2) * 0.65;
+            ctx.beginPath();
+            ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+            ctx.fillStyle = i % 2 === 0 ? `rgba(196,181,253,${a})` : `rgba(255,255,255,${a*0.85})`;
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
     })();
 
-    // Comparison spotlight follows cursor
-    (function(){
-      const box = document.getElementById('cmpBox');
-      if (!box) return;
-      box.addEventListener('mousemove', (e) => {
-        const r = box.getBoundingClientRect();
-        box.style.setProperty('--mx', ((e.clientX - r.left)/r.width*100) + '%');
-        box.style.setProperty('--my', ((e.clientY - r.top)/r.height*100) + '%');
-      });
-    })();
-
-    // Scroll reveal
+    // Scroll Reveal
     (function(){
       const io = new IntersectionObserver((ents) => {
         for (const en of ents) if (en.isIntersecting) en.target.classList.add('in');
-      }, {threshold: 0.12});
+      }, {threshold: 0.14});
       document.querySelectorAll('.reveal').forEach(el => io.observe(el));
     })();
-
-    // FAQ accordion
-    document.querySelectorAll('.faq-item').forEach(it => {
-      it.addEventListener('click', () => {
-        it.classList.toggle('open');
-        const sp = it.querySelector('.faq-q span:last-child');
-        if (sp) sp.textContent = it.classList.contains('open') ? '−' : '+';
-      });
-    });
 
     // Optional WhatsApp link injection
     (function(){
@@ -2791,7 +2581,7 @@ if st.session_state["user"] is None:
           const a = document.createElement('a');
           a.href = waHref; a.target = '_blank';
           a.textContent = 'Soporte WhatsApp →';
-          a.style.cssText = 'color:#7DD3FC;font-weight:600;margin-left:12px;';
+          a.style.cssText = 'color:#C4B5FD;font-weight:500;margin-left:12px;';
           f.appendChild(a);
         }
       }
