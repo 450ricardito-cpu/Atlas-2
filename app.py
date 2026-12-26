@@ -2316,199 +2316,321 @@ if st.session_state["user"] is None:
                   <meta charset="utf-8" />
                   <style>
                     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-                    html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
+                    html, body { background: #010408; overflow: hidden; width: 100%; height: 100%; }
                     .stage {
-                      position: relative; width: 100%; height: 700px; border-radius: 0px;
+                      position: relative; width: 100%; height: 740px;
                       background:
-                        radial-gradient(ellipse 68% 60% at 72% 58%, rgba(14,165,233,0.16) 0%, rgba(4,20,42,0.45) 45%, #02050A 100%),
-                        radial-gradient(circle at 12% 18%, rgba(56,189,248,0.10) 0%, transparent 42%),
-                        linear-gradient(145deg, #020408 0%, #05101F 55%, #020408 100%);
-                      border: none;
+                        radial-gradient(ellipse 58% 62% at 62% 52%, rgba(14,165,233,0.16) 0%, rgba(3,20,40,0.45) 42%, #010408 100%),
+                        radial-gradient(ellipse 40% 50% at 18% 58%, rgba(34,211,238,0.08) 0%, transparent 60%),
+                        #010408;
                       overflow: hidden;
-                      box-shadow: none;
                     }
                     canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
                     .nav {
-                      position: relative; z-index: 5;
+                      position: relative; z-index: 6;
                       display: flex; align-items: center; justify-content: space-between;
-                      padding: 20px 34px;
-                      border-bottom: 1px solid rgba(255,255,255,0.06);
+                      padding: 20px 42px;
                     }
                     .brand {
                       display: flex; align-items: center; gap: 10px;
-                      font-size: 16px; font-weight: 800; letter-spacing: 0.04em; color: #F8FAFC;
+                      font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: #FFFFFF;
                     }
+                    .brand .ac { color: #38BDF8; }
                     .orb-mini {
-                      position: relative; width: 22px; height: 22px; border-radius: 50%;
-                      background: radial-gradient(circle at 32% 30%, #E0F2FE 0%, #38BDF8 40%, #0284C7 72%, #082F49 100%);
-                      box-shadow: 0 0 14px rgba(56,189,248,0.65);
-                      animation: orbPulse 2.6s ease-in-out infinite;
+                      position: relative; width: 20px; height: 20px; border-radius: 50%;
+                      background: radial-gradient(circle at 32% 30%, #E0F2FE 0%, #38BDF8 42%, #0284C7 75%, #082F49 100%);
+                      box-shadow: 0 0 14px rgba(56,189,248,0.75);
+                      animation: op 2.4s ease-in-out infinite;
                     }
                     .orb-mini::after {
                       content: ''; position: absolute; inset: -3px; border-radius: 50%;
-                      border: 1px solid rgba(56,189,248,0.48); border-top-color: transparent;
-                      animation: orbSpin 4.2s linear infinite;
+                      border: 1px solid rgba(56,189,248,0.52); border-top-color: transparent;
+                      animation: os 3.8s linear infinite;
                     }
-                    @keyframes orbPulse { 0%,100%{transform:scale(0.96);} 50%{transform:scale(1.06);} }
-                    @keyframes orbSpin { from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
-                    .nav-links {
-                      display: flex; gap: 22px; font-size: 11px; font-weight: 600;
-                      letter-spacing: 0.09em; text-transform: uppercase; color: rgba(203,213,225,0.72);
+                    @keyframes op { 0%,100%{transform:scale(0.95);} 50%{transform:scale(1.07);} }
+                    @keyframes os { from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
+                    .nav-pill {
+                      display: flex; align-items: center; gap: 22px;
+                      padding: 9px 22px; border-radius: 999px;
+                      background: rgba(6, 14, 26, 0.72);
+                      border: 1px solid rgba(148, 163, 184, 0.16);
+                      backdrop-filter: blur(16px);
+                      font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
+                      text-transform: uppercase; color: rgba(226, 232, 240, 0.78);
                     }
-                    .status-pill {
-                      font-size: 10.5px; font-weight: 700; padding: 6px 13px; border-radius: 999px;
-                      color: #7DD3FC; background: rgba(14,165,233,0.10);
-                      border: 1px solid rgba(56,189,248,0.34); letter-spacing: 0.06em;
+                    .nav-pill span.on { color: #FFFFFF; }
+                    .auth-pill {
+                      display: flex; align-items: center; gap: 10px;
+                      padding: 6px 14px; border-radius: 999px;
+                      background: rgba(6, 14, 26, 0.76);
+                      border: 1px solid rgba(56, 189, 248, 0.28);
+                      font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
+                      text-transform: uppercase; color: #E2E8F0;
                     }
+                    .auth-sep { color: rgba(148,163,184,0.4); }
+                    .auth-hi { color: #38BDF8; }
                     .content {
-                      position: relative; z-index: 4;
-                      max-width: 560px; padding: 78px 0 0 42px;
-                    }
-                    .eyebrow {
-                      font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
-                      color: #38BDF8; text-transform: uppercase; margin-bottom: 16px;
+                      position: relative; z-index: 5;
+                      max-width: 560px; padding: 112px 0 0 54px;
                     }
                     .headline {
-                      font-size: clamp(36px, 4.6vw, 58px); font-weight: 700; line-height: 1.04;
-                      letter-spacing: -0.03em; color: #FFFFFF;
-                      text-shadow: 0 10px 40px rgba(0,0,0,0.85);
+                      font-size: clamp(38px, 4.7vw, 58px); font-weight: 600; line-height: 1.07;
+                      letter-spacing: -0.03em; color: #F8FAFC;
+                      text-shadow: 0 12px 44px rgba(0,0,0,0.88);
                     }
-                    .headline span {
-                      background: linear-gradient(90deg, #E0F2FE 0%, #38BDF8 55%, #2DD4BF 100%);
+                    .headline .g {
+                      background: linear-gradient(90deg, #FFFFFF 0%, #BAE6FD 48%, #38BDF8 100%);
                       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
                     }
                     .sub {
-                      margin-top: 18px; max-width: 440px;
-                      font-size: 14.5px; line-height: 1.6; color: rgba(203,213,225,0.76);
+                      margin-top: 20px; max-width: 400px;
+                      font-size: 14.5px; line-height: 1.62; font-weight: 400;
+                      color: rgba(203, 213, 225, 0.76);
                     }
-                    .metrics {
-                      margin-top: 32px; display: flex; gap: 26px;
-                      padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.08);
-                    }
-                    .mval { font-size: 20px; font-weight: 700; color: #F8FAFC; }
-                    .mlbl { font-size: 10px; color: #64748B; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
                   </style>
                 </head>
                 <body>
                   <div class="stage">
-                    <canvas id="dex_bg"></canvas>
+                    <canvas id="scene"></canvas>
                     <div class="nav">
-                      <div class="brand"><span class="orb-mini"></span> ATLAS</div>
-                      <div class="nav-links">
-                        <span>Inicio</span><span>Motores</span><span>Estrategias</span><span>Mercados</span><span>Soporte</span>
+                      <div class="brand"><span class="orb-mini"></span> ATLAS<span class="ac">Core</span></div>
+                      <div class="nav-pill">
+                        <span class="on">Inicio</span>
+                        <span>Motores</span>
+                        <span>Estrategias</span>
+                        <span>Compañía</span>
+                        <span>FAQ</span>
+                        <span>Soporte</span>
                       </div>
-                      <div class="status-pill">● SISTEMA ACTIVO</div>
+                      <div class="auth-pill">
+                        <span>Iniciar sesión</span>
+                        <span class="auth-sep">|</span>
+                        <span class="auth-hi">Registrarse</span>
+                      </div>
                     </div>
                     <div class="content">
-                      <div class="eyebrow">Rojas Corporation · Trading Quant</div>
-                      <h1 class="headline">Trading Inteligente<br/>Potenciado por <span>IA</span></h1>
+                      <h1 class="headline">Trading Inteligente<br/>Potenciado por <span class="g">IA</span></h1>
                       <p class="sub">
-                        Análisis multi-factor en tiempo real, gestión disciplinada y control centralizado para Spot, Futuros y OTC desde una sola plataforma.
+                        Ejecución segura, análisis cuantitativo en tiempo real y control total para Spot, Futuros y OTC con ATLAS.
                       </p>
-                      <div class="metrics">
-                        <div><div class="mval">4K</div><div class="mlbl">Gráficos en vivo</div></div>
-                        <div><div class="mval">24/7</div><div class="mlbl">Worker externo</div></div>
-                        <div><div class="mval">3</div><div class="mlbl">Brokers integrados</div></div>
-                      </div>
                     </div>
                   </div>
+
                   <script>
                     (function(){
-                      const cv = document.getElementById("dex_bg");
+                      const cv = document.getElementById("scene");
                       const ctx = cv.getContext("2d");
                       let W = 0, H = 0, dpr = 1;
+
                       function resize(){
-                        dpr = Math.max(window.devicePixelRatio || 1, 2);
+                        dpr = Math.max(window.devicePixelRatio || 1, 3);
                         const r = cv.getBoundingClientRect();
-                        W = Math.max(300, r.width); H = Math.max(200, r.height);
-                        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+                        W = Math.max(300, r.width);
+                        H = Math.max(200, r.height);
+                        cv.width = Math.round(W * dpr);
+                        cv.height = Math.round(H * dpr);
                         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = "high";
                       }
                       resize();
                       window.addEventListener("resize", resize);
 
-                      // Subtle starfield / depth grid + animated sweeping neon data ribbon (DexCoders vibe)
-                      const nodes = Array.from({length: 42}, (_, i) => ({
-                        u: (i / 42),
-                        speed: 0.045 + (i % 5) * 0.008,
-                        size: 2.2 + (i % 3) * 1.1,
-                      }));
-                      const t0 = performance.now();
+                      // Smooth cubic Bezier S-curve representing the 3D glass conveyor track
+                      function trackPt(u){
+                        const p0 = {x: W * 0.14, y: H * 1.06};
+                        const p1 = {x: W * 0.34, y: H * 0.64};
+                        const p2 = {x: W * 0.66, y: H * 0.80};
+                        const p3 = {x: W * 0.99, y: H * 0.34};
+                        const m = 1 - u;
+                        const x = m*m*m*p0.x + 3*m*m*u*p1.x + 3*m*u*u*p2.x + u*u*u*p3.x;
+                        const y = m*m*m*p0.y + 3*m*m*u*p1.y + 3*m*u*u*p2.y + u*u*u*p3.y;
+                        const tx = 3*m*m*(p1.x-p0.x) + 6*m*u*(p2.x-p1.x) + 3*u*u*(p3.x-p2.x);
+                        const ty = 3*m*m*(p1.y-p0.y) + 6*m*u*(p2.y-p1.y) + 3*u*u*(p3.y-p2.y);
+                        const tl = Math.hypot(tx, ty) || 1;
+                        return { x, y, nx: -ty/tl, ny: tx/tl, tx: tx/tl, ty: ty/tl };
+                      }
 
-                      function draw(now){
+                      // Draw translucent glowing 3D isometric cube riding along the track
+                      function drawIsoCube(x, y, s, alpha){
+                        ctx.save();
+                        ctx.translate(x, y);
+                        ctx.globalAlpha = alpha;
+                        // Floor bloom shadow
+                        const sg = ctx.createRadialGradient(0, s*0.65, 2, 0, s*0.65, s*1.5);
+                        sg.addColorStop(0, "rgba(56,189,248,0.42)");
+                        sg.addColorStop(1, "rgba(0,0,0,0)");
+                        ctx.fillStyle = sg;
+                        ctx.beginPath(); ctx.ellipse(0, s*0.65, s*1.35, s*0.42, 0, 0, Math.PI*2); ctx.fill();
+
+                        const h = s * 0.52;
+                        const dx = s * 0.88;
+                        // Top face
+                        ctx.beginPath();
+                        ctx.moveTo(0, -s*1.05); ctx.lineTo(dx, -s*1.05 + h);
+                        ctx.lineTo(0, -s*1.05 + h*2); ctx.lineTo(-dx, -s*1.05 + h);
+                        ctx.closePath();
+                        ctx.fillStyle = "rgba(186,230,253,0.16)"; ctx.fill();
+                        ctx.strokeStyle = "rgba(186,230,253,0.75)"; ctx.lineWidth = 1.2; ctx.stroke();
+
+                        // Left face
+                        ctx.beginPath();
+                        ctx.moveTo(-dx, -s*1.05 + h); ctx.lineTo(0, -s*1.05 + h*2);
+                        ctx.lineTo(0, s*0.58); ctx.lineTo(-dx, s*0.58 - h);
+                        ctx.closePath();
+                        ctx.fillStyle = "rgba(8,24,44,0.82)"; ctx.fill();
+                        ctx.strokeStyle = "rgba(56,189,248,0.45)"; ctx.lineWidth = 1.1; ctx.stroke();
+
+                        // Right face
+                        ctx.beginPath();
+                        ctx.moveTo(dx, -s*1.05 + h); ctx.lineTo(0, -s*1.05 + h*2);
+                        ctx.lineTo(0, s*0.58); ctx.lineTo(dx, s*0.58 - h);
+                        ctx.closePath();
+                        ctx.fillStyle = "rgba(14,42,72,0.72)"; ctx.fill();
+                        ctx.strokeStyle = "rgba(125,211,252,0.62)"; ctx.lineWidth = 1.1; ctx.stroke();
+
+                        // Inner core pulse
+                        ctx.fillStyle = "rgba(224,242,254,0.82)";
+                        ctx.font = `700 ${Math.max(9, Math.round(s*0.36))}px Inter,sans-serif`;
+                        ctx.textAlign = "center";
+                        ctx.fillText("AI", 0, -s*0.04);
+                        ctx.restore();
+                      }
+
+                      // Draw tall translucent holographic chart monolith
+                      function drawMonolith(t){
+                        const cx = W * 0.615, cy = H * 0.56 + Math.sin(t * 0.9) * 3;
+                        const mw = Math.min(220, W * 0.165), mh = mw * 0.72;
+                        ctx.save();
+                        ctx.translate(cx, cy);
+                        // Ambient backlight halo
+                        const bg = ctx.createRadialGradient(0, 0, 12, 0, 0, mw * 1.15);
+                        bg.addColorStop(0, "rgba(56,189,248,0.34)");
+                        bg.addColorStop(0.55, "rgba(14,165,233,0.10)");
+                        bg.addColorStop(1, "rgba(0,0,0,0)");
+                        ctx.fillStyle = bg;
+                        ctx.beginPath(); ctx.arc(0, 0, mw * 1.15, 0, Math.PI * 2); ctx.fill();
+
+                        // Perspective slanted glass frame
+                        ctx.transform(1, -0.14, 0, 1, 0, 0);
+                        ctx.fillStyle = "rgba(5, 16, 30, 0.74)";
+                        ctx.strokeStyle = "rgba(186, 230, 253, 0.58)";
+                        ctx.lineWidth = 1.4;
+                        ctx.beginPath(); ctx.roundRect(-mw/2, -mh/2, mw, mh, 10); ctx.fill(); ctx.stroke();
+
+                        // Crisp vertical + horizontal micro-grid
+                        ctx.strokeStyle = "rgba(148,163,184,0.11)"; ctx.lineWidth = 0.8;
+                        for (let i = 1; i < 6; i++) {
+                          const gx = -mw/2 + (mw * i) / 6;
+                          ctx.beginPath(); ctx.moveTo(gx, -mh/2 + 12); ctx.lineTo(gx, mh/2 - 12); ctx.stroke();
+                        }
+                        for (let j = 1; j < 4; j++) {
+                          const gy = -mh/2 + (mh * j) / 4;
+                          ctx.beginPath(); ctx.moveTo(-mw/2 + 12, gy); ctx.lineTo(mw/2 - 12, gy); ctx.stroke();
+                        }
+
+                        // Glowing vertical bars & live animated spline line
+                        const nBars = 18;
+                        const pts = [];
+                        for (let i = 0; i < nBars; i++) {
+                          const px = -mw/2 + 18 + (i / (nBars - 1)) * (mw - 36);
+                          const val = 0.25 + 0.58 * (0.5 + 0.5 * Math.sin(i * 0.55 - t * 1.45)) * (0.65 + 0.35 * (i / nBars));
+                          const py = mh/2 - 18 - val * (mh - 42);
+                          pts.push([px, py]);
+                          const bGrad = ctx.createLinearGradient(0, py, 0, mh/2 - 18);
+                          bGrad.addColorStop(0, "rgba(186,230,253,0.65)");
+                          bGrad.addColorStop(1, "rgba(14,165,233,0.06)");
+                          ctx.fillStyle = bGrad;
+                          ctx.fillRect(px - 1.5, py, 3, (mh/2 - 18) - py);
+                        }
+                        ctx.beginPath();
+                        pts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+                        ctx.strokeStyle = "#E0F2FE"; ctx.lineWidth = 2.0; ctx.stroke();
+
+                        ctx.restore();
+                      }
+
+                      const t0 = performance.now();
+                      function frame(now){
                         const t = (now - t0) * 0.001;
                         ctx.clearRect(0, 0, W, H);
 
-                        // Perspective floor grid lines
-                        ctx.save();
-                        ctx.strokeStyle = "rgba(56,189,248,0.06)";
-                        ctx.lineWidth = 1;
-                        for (let i = 0; i < 14; i++) {
-                          const y = H * 0.45 + Math.pow(i / 13, 1.8) * (H * 0.56);
-                          ctx.beginPath(); ctx.moveTo(W * 0.25, y); ctx.lineTo(W, y); ctx.stroke();
-                        }
-                        ctx.restore();
+                        // Subtle horizon glow behind the track
+                        const hg = ctx.createRadialGradient(W * 0.62, H * 0.72, 10, W * 0.62, H * 0.72, W * 0.48);
+                        hg.addColorStop(0, "rgba(14,165,233,0.18)");
+                        hg.addColorStop(1, "rgba(0,0,0,0)");
+                        ctx.fillStyle = hg;
+                        ctx.fillRect(0, 0, W, H);
 
-                        // Flowing multi-lane neon cyan/emerald ribbon sweeping right-to-bottom
-                        for (let lane = 0; lane < 5; lane++) {
-                          const offset = (lane - 2) * 14;
+                        // Wide translucent glass metallic track ribbon
+                        ctx.beginPath();
+                        for (let s = 0; s <= 110; s++) {
+                          const p = trackPt(s / 110);
+                          const hw = 48 * (1 - (s / 110) * 0.55);
+                          const x = p.x + p.nx * hw, y = p.y + p.ny * hw;
+                          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                        }
+                        for (let s = 110; s >= 0; s--) {
+                          const p = trackPt(s / 110);
+                          const hw = 48 * (1 - (s / 110) * 0.55);
+                          ctx.lineTo(p.x - p.nx * hw, p.y - p.ny * hw);
+                        }
+                        ctx.closePath();
+                        const rg = ctx.createLinearGradient(W * 0.14, H, W, H * 0.34);
+                        rg.addColorStop(0, "rgba(5,16,28,0.88)");
+                        rg.addColorStop(0.5, "rgba(14,38,62,0.52)");
+                        rg.addColorStop(1, "rgba(56,189,248,0.18)");
+                        ctx.fillStyle = rg; ctx.fill();
+
+                        // Crisp glowing double rails (animated shimmer running along edge)
+                        [-1, -0.35, 0.35, 1].forEach((lane, li) => {
                           ctx.beginPath();
-                          for (let s = 0; s <= 90; s++) {
-                            const p = s / 90;
-                            const x = W * (0.18 + p * 0.90);
-                            const wave = Math.sin(p * 4.4 - t * 0.8 + lane * 0.12) * 44;
-                            const y = H * 0.88 - Math.pow(p, 1.15) * (H * 0.52) + wave + offset * (0.5 + p * 0.7);
+                          for (let s = 0; s <= 110; s++) {
+                            const p = trackPt(s / 110);
+                            const hw = 48 * (1 - (s / 110) * 0.55) * lane;
+                            const x = p.x + p.nx * hw, y = p.y + p.ny * hw;
                             if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
                           }
-                          const g = ctx.createLinearGradient(W * 0.2, H, W, H * 0.25);
-                          g.addColorStop(0, "rgba(14,165,233,0.02)");
-                          g.addColorStop(0.5, lane === 2 ? "rgba(56,189,248,0.82)" : "rgba(45,212,191,0.28)");
-                          g.addColorStop(1, "rgba(186,230,253,0.68)");
-                          ctx.strokeStyle = g;
-                          ctx.lineWidth = lane === 2 ? 2.6 : 1.1;
+                          const isEdge = Math.abs(lane) === 1;
+                          ctx.strokeStyle = isEdge ? "rgba(186,230,253,0.68)" : "rgba(56,189,248,0.18)";
+                          ctx.lineWidth = isEdge ? 1.55 : 0.9;
                           ctx.stroke();
-                        }
-
-                        // Travelling glowing order nodes along the track
-                        nodes.forEach((n, i) => {
-                          const p = (n.u + t * n.speed) % 1;
-                          const lane = (i % 3) - 1;
-                          const x = W * (0.18 + p * 0.90);
-                          const wave = Math.sin(p * 4.4 - t * 0.8 + lane * 0.12) * 44;
-                          const y = H * 0.88 - Math.pow(p, 1.15) * (H * 0.52) + wave + lane * 14 * (0.5 + p * 0.7);
-                          ctx.fillStyle = i % 2 === 0 ? "rgba(125,211,252,0.92)" : "rgba(45,212,191,0.85)";
-                          ctx.beginPath(); ctx.arc(x, y, n.size, 0, Math.PI * 2); ctx.fill();
                         });
 
-                        // Floating holographic cube / terminal card on the right
-                        const bx = W * 0.72, by = H * 0.44 + Math.sin(t * 1.1) * 7;
-                        ctx.save();
-                        ctx.translate(bx, by);
-                        ctx.fillStyle = "rgba(7,18,36,0.78)";
-                        ctx.strokeStyle = "rgba(56,189,248,0.45)";
-                        ctx.lineWidth = 1.4;
-                        ctx.beginPath(); ctx.roundRect(-102, -64, 204, 128, 16); ctx.fill(); ctx.stroke();
-                        ctx.fillStyle = "#38BDF8"; ctx.font = "700 10px Inter,sans-serif";
-                        ctx.fillText("ATLAS ENGINE · LIVE", -84, -40);
-                        // Mini live bars inside floating glass terminal
-                        for (let b = 0; b < 8; b++) {
-                          const bh = 22 + Math.abs(Math.sin(t * 1.5 + b * 0.7)) * 42;
-                          const gx = ctx.createLinearGradient(0, 40 - bh, 0, 40);
-                          gx.addColorStop(0, "#7DD3FC"); gx.addColorStop(1, "rgba(14,165,233,0.18)");
-                          ctx.fillStyle = gx;
-                          ctx.beginPath(); ctx.roundRect(-80 + b * 21, 40 - bh, 12, bh, 3); ctx.fill();
+                        // Travelling bright light pulse streaking along outer rail
+                        const pulseU = (t * 0.22) % 1;
+                        ctx.beginPath();
+                        for (let s = 0; s <= 22; s++) {
+                          const u = Math.max(0, Math.min(1, pulseU - 0.12 + (s / 22) * 0.12));
+                          const p = trackPt(u);
+                          const hw = 48 * (1 - u * 0.55);
+                          const x = p.x - p.nx * hw, y = p.y - p.ny * hw;
+                          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
                         }
-                        ctx.restore();
+                        ctx.strokeStyle = "rgba(224,242,254,0.95)";
+                        ctx.lineWidth = 2.6; ctx.stroke();
 
-                        requestAnimationFrame(draw);
+                        // Monolith floating behind foreground cube
+                        drawMonolith(t);
+
+                        // 3 smooth gliding isometric glass data cubes riding the track
+                        [0.0, 0.33, 0.66].forEach(off => {
+                          const u = (t * 0.075 + off) % 1;
+                          const p = trackPt(u);
+                          const scale = 34 * (1 - u * 0.42);
+                          const alpha = Math.sin(u * Math.PI);
+                          drawIsoCube(p.x, p.y - 6, scale, Math.min(1, alpha * 1.4));
+                        });
+
+                        requestAnimationFrame(frame);
                       }
-                      requestAnimationFrame(draw);
+                      requestAnimationFrame(frame);
                     })();
                   </script>
                 </body>
                 </html>
                 """,
-                height=702,
+                height=742,
                 scrolling=False,
             )
 
