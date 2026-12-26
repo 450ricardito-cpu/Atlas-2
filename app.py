@@ -2709,9 +2709,50 @@ if st.session_state["user"] is None:
                     flex-direction: column !important;
                     justify-content: center !important;
                 }}
-                @keyframes glv3MorphIn {{
-                    0% {{ opacity: 0; transform: perspective(1100px) rotateY(-10deg) scale(0.96) translateY(16px); filter: blur(4px); }}
-                    100% {{ opacity: 1; transform: perspective(1100px) rotateY(0deg) scale(1) translateY(0); filter: blur(0px); }}
+                @keyframes glv3MorphLogin {{
+                    0% {{ opacity: 0; transform: perspective(1100px) rotateY(-24deg) scale(0.86); filter: blur(7px) brightness(1.45); }}
+                    45% {{ opacity: 0.72; transform: perspective(1100px) rotateY(6deg) scale(1.015); filter: blur(1px) brightness(1.18); }}
+                    100% {{ opacity: 1; transform: perspective(1100px) rotateY(0deg) scale(1); filter: blur(0px) brightness(1); }}
+                }}
+                @keyframes glv3MorphReg {{
+                    0% {{ opacity: 0; transform: perspective(1100px) rotateY(24deg) scale(0.86); filter: blur(7px) brightness(1.45); }}
+                    45% {{ opacity: 0.72; transform: perspective(1100px) rotateY(-6deg) scale(1.015); filter: blur(1px) brightness(1.18); }}
+                    100% {{ opacity: 1; transform: perspective(1100px) rotateY(0deg) scale(1); filter: blur(0px) brightness(1); }}
+                }}
+                @keyframes glv3EmblemPulse {{
+                    0%, 100% {{ box-shadow: 0 0 18px rgba(56,189,248,0.45), inset 0 0 12px rgba(56,189,248,0.28); transform: scale(1); }}
+                    50% {{ box-shadow: 0 0 32px rgba(56,189,248,0.82), inset 0 0 18px rgba(186,230,253,0.45); transform: scale(1.05); }}
+                }}
+                .glv3-emblem {{
+                    width: 48px; height: 48px; margin: 0 auto 14px auto;
+                    border-radius: 13px;
+                    display: flex; align-items: center; justify-content: center;
+                    background: linear-gradient(145deg, rgba(14,165,233,0.34), rgba(2,132,199,0.18));
+                    border: 1px solid rgba(125,211,252,0.62);
+                    animation: glv3EmblemPulse 2.8s ease-in-out infinite;
+                }}
+                .glv3-divider {{
+                    display: flex; align-items: center; gap: 10px;
+                    margin: 14px 0 8px 0; color: #64748B; font-size: 0.70rem; letter-spacing: 0.08em; text-transform: uppercase;
+                }}
+                .glv3-divider::before, .glv3-divider::after {{
+                    content: ""; flex: 1; height: 1px;
+                    background: linear-gradient(90deg, transparent, rgba(56,189,248,0.28), transparent);
+                }}
+                /* Corner brackets inside card */
+                .glv3-corners {{
+                    position: absolute; inset: 10px; pointer-events: none; z-index: 2;
+                    background:
+                      linear-gradient(#38BDF8, #38BDF8) top left / 18px 2px no-repeat,
+                      linear-gradient(#38BDF8, #38BDF8) top left / 2px 18px no-repeat,
+                      linear-gradient(#38BDF8, #38BDF8) top right / 18px 2px no-repeat,
+                      linear-gradient(#38BDF8, #38BDF8) top right / 2px 18px no-repeat,
+                      linear-gradient(#38BDF8, #38BDF8) bottom left / 18px 2px no-repeat,
+                      linear-gradient(#38BDF8, #38BDF8) bottom left / 2px 18px no-repeat,
+                      linear-gradient(#38BDF8, #38BDF8) bottom right / 18px 2px no-repeat,
+                      linear-gradient(#38BDF8, #38BDF8) bottom right / 2px 18px no-repeat;
+                    opacity: 0.55;
+                    border-radius: 12px;
                 }}
                 @keyframes glv3Shine {{
                     0% {{ transform: translateX(-140%) skewX(-22deg); opacity: 0; }}
@@ -2747,7 +2788,7 @@ if st.session_state["user"] is None:
                         0 30px 76px rgba(0, 0, 0, 0.78),
                         inset 0 1px 0 rgba(224, 242, 254, 0.42),
                         inset 0 -1px 0 rgba(56, 189, 248, 0.26) !important;
-                    animation: glv3MorphIn 0.58s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+                    animation: {'glv3MorphReg' if cur_lt == 'register' else 'glv3MorphLogin'} 0.68s cubic-bezier(0.22, 1, 0.36, 1) both !important;
                     overflow: hidden !important;
                 }}
                 .st-key-gv2_card::before {{
@@ -2886,8 +2927,10 @@ if st.session_state["user"] is None:
 
             online_cnt, total_cnt = touch_and_count_online(st.session_state["_sid"])
             with st.container(key="gv2_card"):
+                st.markdown('<div class="glv3-corners"></div>', unsafe_allow_html=True)
                 if cur_lt == "register":
                     st.markdown(
+                        '<div class="glv3-emblem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E0F2FE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></div>'
                         '<div class="glv3-title">Crear <span>cuenta</span></div>'
                         '<div class="glv3-sub">Regístrate para entrar a Atlas Cloud</div>',
                         unsafe_allow_html=True,
@@ -2928,11 +2971,13 @@ if st.session_state["user"] is None:
                             else:
                                 _show_auth_alert(msg, "error")
 
+                    st.markdown('<div class="glv3-divider">o</div>', unsafe_allow_html=True)
                     if st.button("¿Ya tienes cuenta? Inicia sesión", key="gv2_btm_login", use_container_width=True):
                         st.session_state["landing_tab"] = "login"
                         st.rerun()
                 else:
                     st.markdown(
+                        '<div class="glv3-emblem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E0F2FE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>'
                         '<div class="glv3-title">Bienvenido <span>de vuelta</span></div>'
                         '<div class="glv3-sub">Ingresa tus datos para entrar</div>',
                         unsafe_allow_html=True,
@@ -2966,6 +3011,7 @@ if st.session_state["user"] is None:
                             else:
                                 _show_auth_alert("Contraseña incorrecta. Inténtalo de nuevo o usa '¿Olvidaste tu contraseña?'.", "error")
 
+                    st.markdown('<div class="glv3-divider">o</div>', unsafe_allow_html=True)
                     if st.button("¿No tienes cuenta? Crear cuenta", key="gv2_btm_reg", use_container_width=True):
                         st.session_state["landing_tab"] = "register"
                         st.rerun()
