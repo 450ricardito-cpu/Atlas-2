@@ -21,7 +21,7 @@ def main():
     print(f"\n[1/3] Descargando datos de {args.ticker} ({args.period})...")
     df = load_market_data(ticker=args.ticker, period=args.period)
 
-    print("[2/3] Detectando régimen actual del mercado (HMM)...")
+    print("[2/3] Detectando régimen actual del mercado (GMM)...")
     regime = detect_market_regime(df)
     print(f"      -> Régimen actual: {regime['regime_label']} (confianza: {regime['confidence']:.1%})")
     print(f"      -> Volatilidad anualizada (20d): {regime['recent_volatility_annualized']:.1%}")

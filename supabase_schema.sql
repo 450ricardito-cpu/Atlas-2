@@ -31,3 +31,12 @@ create table if not exists public.atlas_chat_history (
 -- Índices para consultas rápidas
 create index if not exists idx_atlas_memory_email on public.atlas_memory (user_email, id desc);
 create index if not exists idx_atlas_chat_session on public.atlas_chat_history (session_key, id desc);
+
+-- Seguridad: Row Level Security (RLS) activado.
+-- El servidor Python (core/supabase_store.py) debe usar la clave `service_role`
+-- en Streamlit Secrets (NUNCA en el navegador ni en repositorios públicos),
+-- ya que `service_role` omite RLS y mantiene las cuentas/password_hash protegidos
+-- frente a accesos con la clave `anon`.
+alter table public.atlas_memory enable row level security;
+alter table public.atlas_rag_chunks enable row level security;
+alter table public.atlas_chat_history enable row level security;

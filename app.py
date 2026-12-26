@@ -682,7 +682,7 @@ def _login_clear(ident: str) -> None:
     _LOGIN_FAILS.pop(ident, None)
 
 
-def _backup_user_cloud(name: str, surname: str, email: str, pw_hash: str, phone: str = "", currency: str = "USD") -> None:
+def _backup_user_cloud(name: str, surname: str, email: str, pw_hash: str, phone: str = "", currency: str = "USD") -> bool:
     try:
         from core.supabase_store import is_supabase_configured, sb_insert
         if is_supabase_configured():
@@ -697,19 +697,22 @@ def _backup_user_cloud(name: str, surname: str, email: str, pw_hash: str, phone:
                 "theme": "crema",
                 "voice_auto": True,
             }
-            sb_insert(
-                "atlas_memory",
-                {
-                    "user_email": email.strip().lower(),
-                    "category": "CuentaATLAS",
-                    "title": (name.strip() or email.strip().lower())[:140],
-                    "content": json.dumps(payload, ensure_ascii=False),
-                    "outcome": "Activa",
-                    "is_global": 0,
-                },
+            return bool(
+                sb_insert(
+                    "atlas_memory",
+                    {
+                        "user_email": email.strip().lower(),
+                        "category": "CuentaATLAS",
+                        "title": (name.strip() or email.strip().lower())[:140],
+                        "content": json.dumps(payload, ensure_ascii=False),
+                        "outcome": "Activa",
+                        "is_global": 0,
+                    },
+                )
             )
     except Exception:
         pass
+    return False
 
 
 def _find_user_cloud(ident: str) -> dict | None:
@@ -769,35 +772,30 @@ def register_user(name: str, email: str, password: str, surname: str = "", phone
     except sqlite3.IntegrityError:
         return False, "Ese correo ya está registrado. Inicia sesión en la otra pestaña."
     except Exception as exc:
-        _backup_user_cloud(name, surname, clean_email, pw_hash, phone, currency)
-        return True, f"Cuenta creada en la nube ({exc.__class__.__name__})."
+        if _backup_user_cloud(name, surname, clean_email, pw_hash, phone, currency):
+            return True, f"Cuenta creada en la nube ({exc.__class__.__name__})."
+        return False, "No se pudo guardar la cuenta. Revisa la configuración de base de datos e inténtalo de nuevo."
 
 
 SAVED_LOGIN_PATH = Path(__file__).parent / "data" / "saved_login.json"
 
 
 def _load_saved_login() -> dict:
+    # Seguridad: nunca leer contraseñas guardadas en disco compartido del servidor.
+    # Si quedó un archivo antiguo saved_login.json, se elimina automáticamente.
     try:
         if SAVED_LOGIN_PATH.exists():
-            data = json.loads(SAVED_LOGIN_PATH.read_text(encoding="utf-8"))
-            pw_b64 = data.get("pw_b64", "")
-            pw = base64.b64decode(pw_b64.encode("ascii")).decode("utf-8") if pw_b64 else ""
-            return {"email": data.get("email", ""), "password": pw, "remember": bool(data.get("remember", True))}
+            SAVED_LOGIN_PATH.unlink()
     except Exception:
         pass
-    return {"email": "", "password": "", "remember": True}
+    return {"email": "", "password": "", "remember": False}
 
 
 def _save_login_creds(email_or_user: str, password: str, remember: bool) -> None:
+    # Seguridad: no guardar credenciales en texto plano/base64 en el servidor;
+    # los usuarios pueden usar el gestor de contraseñas de su navegador.
     try:
-        SAVED_LOGIN_PATH.parent.mkdir(parents=True, exist_ok=True)
-        if remember and email_or_user.strip() and password:
-            pw_b64 = base64.b64encode(password.encode("utf-8")).decode("ascii")
-            SAVED_LOGIN_PATH.write_text(
-                json.dumps({"email": email_or_user.strip(), "pw_b64": pw_b64, "remember": True}),
-                encoding="utf-8",
-            )
-        elif SAVED_LOGIN_PATH.exists():
+        if SAVED_LOGIN_PATH.exists():
             SAVED_LOGIN_PATH.unlink()
     except Exception:
         pass
@@ -892,7 +890,7 @@ def upsert_oauth_user(name: str, email: str) -> dict:
             (clean_email,),
         ).fetchone()
         if not row:
-            rand_pw = _hash_pw(f"oauth_{clean_email}_{random.randint(100000, 999999)}")
+            rand_pw = _hash_pw(secrets.token_urlsafe(32))
             conn.execute(
                 "INSERT INTO users (name, email, password_hash, avatar, avatar_b64, theme, voice_auto) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (clean_name, clean_email, rand_pw, "🦊", "", "crema", 1),
@@ -934,7 +932,7 @@ def create_password_reset_code(email: str) -> tuple[bool, str]:
         exists = conn.execute("SELECT 1 FROM users WHERE email = ?", (clean_email,)).fetchone()
         if not exists:
             return False, "No existe ninguna cuenta registrada con ese correo."
-        code = f"{random.randint(100000, 999999)}"
+        code = f"{secrets.randbelow(900000) + 100000}"
         expires = (datetime.now() + timedelta(minutes=15)).isoformat()
         conn.execute(
             "INSERT OR REPLACE INTO password_resets (email, code, expires_at) VALUES (?, ?, ?)",
@@ -971,6 +969,11 @@ def send_reset_email(to_email: str, code: str) -> tuple[bool, str]:
 
 def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[bool, str]:
     clean_email = email.strip().lower()
+    rst_ident = f"rst:{clean_email}"
+    if _login_locked(rst_ident):
+        return False, "Demasiados intentos fallidos. Espera 5 minutos y solicita un código nuevo."
+    new_hash = _hash_pw(new_password)
+    user_name = ""
     with sqlite3.connect(DB_PATH) as conn:
         row = conn.execute(
             "SELECT code, expires_at FROM password_resets WHERE email = ?",
@@ -979,15 +982,24 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
         if not row:
             return False, "Primero solicita un código de recuperación."
         saved_code, expires_at = row
-        if saved_code != code.strip():
+        if not hmac.compare_digest(str(saved_code), code.strip()):
+            _login_note_fail(rst_ident)
+            if _login_locked(rst_ident):
+                conn.execute("DELETE FROM password_resets WHERE email = ?", (clean_email,))
+                return False, "Demasiados intentos fallidos. El código fue invalidado; solicita uno nuevo."
             return False, "El código ingresado es incorrecto."
         if datetime.now() > datetime.fromisoformat(expires_at):
+            conn.execute("DELETE FROM password_resets WHERE email = ?", (clean_email,))
             return False, "El código expiró. Solicita uno nuevo."
         conn.execute(
             "UPDATE users SET password_hash = ? WHERE email = ?",
-            (_hash_pw(new_password), clean_email),
+            (new_hash, clean_email),
         )
+        name_row = conn.execute("SELECT name FROM users WHERE email = ?", (clean_email,)).fetchone()
+        user_name = name_row[0] if name_row and name_row[0] else clean_email.split("@")[0]
         conn.execute("DELETE FROM password_resets WHERE email = ?", (clean_email,))
+    _login_clear(rst_ident)
+    _backup_user_cloud(user_name, "", clean_email, new_hash)
     return True, "Contraseña actualizada. Ya puedes iniciar sesión."
 
 
@@ -1004,10 +1016,25 @@ def _clean_display_text(raw: str) -> str:
 
 def _clean_speech_text(raw: str) -> str:
     t = _clean_display_text(raw)
+    # Quitar URLs para que la voz no deletree enlaces
+    t = re.sub(r"https?://\S+", " ", t)
     # Quitar emojis y símbolos decorativos para lectura fluida
-    t = re.sub(r"[🌐📊📈📉⚡🚀✅⚠️🎯🛡️📌💬🧹🎙️🔇📎✨🔥💡🎓🔧]+", " ", t)
+    t = re.sub(r"[🌐📊📈📉⚡🚀✅⚠️🎯🛡️📌💬🧹🎙️🔇📎✨🔥💡🎓🔧🤖🧠🪙💎]+", " ", t)
     # Quitar comas de miles estilo inglés (95,432.50 -> 95432.50) para que la voz lea el número completo
     t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t)
+    # Acortar decimales largos (>= 3 decimales en precios >= 1) para sonar más humano
+    def _round_spoken_num(m: re.Match) -> str:
+        s = m.group(0)
+        try:
+            v = float(s)
+            if v >= 100:
+                return f"{v:.0f}" if abs(v - round(v)) < 0.05 else f"{v:.2f}"
+            if v >= 1:
+                return f"{v:.2f}"
+            return f"{v:.4f}".rstrip("0").rstrip(".")
+        except Exception:
+            return s
+    t = re.sub(r"\b\d+\.\d{3,}\b", _round_spoken_num, t)
     # Convertir precios con $ / US$ / USD / USDT siempre a dólares (nunca pesos)
     t = re.sub(r"(?:US|USD)?\$\s*1(?![\d.])\b(?:\s*(?:USD|USDT|USDC|dólares|dolar))?", "1 dólar", t, flags=re.I)
     t = re.sub(r"(?:US|USD)?\$\s*(\d+(?:\.\d+)?)(?:\s*(?:USD|USDT|USDC|dólares|dolares))?", r"\1 dólares", t, flags=re.I)
@@ -1018,26 +1045,40 @@ def _clean_speech_text(raw: str) -> str:
     t = re.sub(r"\+(\d+(?:\.\d+)?)\s*%", r"más \1 por ciento", t)
     t = re.sub(r"-(\d+(?:\.\d+)?)\s*%", r"menos \1 por ciento", t)
     t = t.replace("%", " por ciento")
-    # Ratios y términos técnicos a lenguaje hablado natural
+    # Ratios y términos técnicos a lenguaje hablado natural (español fluido)
     t = re.sub(r"\b(\d+)\s*x\s*[–\-]\s*(\d+)\s*x\b", r"de \1 a \2 equis", t, flags=re.I)
     t = re.sub(r"\b(\d+)\s*x\b", r"\1 equis", t, flags=re.I)
     t = re.sub(r"\b1\s*:\s*(\d+(?:\.\d+)?)\b", r"uno a \1", t)
     t = re.sub(r"\bR\s*:\s*R\b", "riesgo beneficio", t, flags=re.I)
+    t = re.sub(r"\bP\s*/\s*L\b", "ganancia o pérdida", t, flags=re.I)
+    t = re.sub(r"\bSL\b", "stop loss", t)
+    t = re.sub(r"\bTP\s*1\b", "primer take profit", t, flags=re.I)
+    t = re.sub(r"\bTP\s*2\b", "segundo take profit", t, flags=re.I)
+    t = re.sub(r"\bTP\b", "take profit", t)
+    t = re.sub(r"\bMACD\b", "mac de", t, flags=re.I)
     t = re.sub(r"\bEMA\s*200\b", "media de 200", t, flags=re.I)
     t = re.sub(r"\bEMA\s*50\b", "media de 50", t, flags=re.I)
     t = re.sub(r"\bEMA\s*20\b", "media de 20", t, flags=re.I)
-    t = re.sub(r"\bRSI\s*\(14\)", "R S I", t, flags=re.I)
-    t = re.sub(r"\bADX\s*\(14\)", "A D X", t, flags=re.I)
-    t = re.sub(r"\bATR\s*\(14\)", "A T R", t, flags=re.I)
-    t = re.sub(r"\bOTC\b", "O T C", t)
-    t = re.sub(r"\bSMC\b", "Smart Money", t)
-    t = re.sub(r"\b1D\b", "en gráfico diario", t)
-    t = re.sub(r"\b4H\b", "en cuatro horas", t)
-    t = re.sub(r"\b1H\b", "en una hora", t)
-    t = t.replace("/", " contra ").replace("|", ". ").replace("•", ". ").replace("=", " en ")
-    t = re.sub(r"\s*[;]+\s*", ". ", t)
+    t = re.sub(r"\bRSI\s*(?:\(\s*\d+\s*\))?", "erre ese i", t, flags=re.I)
+    t = re.sub(r"\bADX\s*(?:\(\s*\d+\s*\))?", "a de equis", t, flags=re.I)
+    t = re.sub(r"\bATR\s*(?:\(\s*\d+\s*\))?", "a te erre", t, flags=re.I)
+    t = re.sub(r"\bOTC\b", "o te ce", t)
+    t = re.sub(r"\bSMC\b", "smart money", t)
+    t = re.sub(r"(?:\ben\s+)?\b1D\b", "en gráfico diario", t)
+    t = re.sub(r"(?:\ben\s+)?\b4H\b", "en cuatro horas", t)
+    t = re.sub(r"(?:\ben\s+)?\b1H\b", "en una hora", t)
+    t = re.sub(r"\bBTC\b", "bitcoin", t)
+    t = re.sub(r"\bETH\b", "ethereum", t)
+    t = t.replace("/", " contra ").replace("|", ". ").replace("•", ". ").replace("·", ", ").replace("=", " en ")
+    t = t.replace("—", ", ").replace("–", ", ")
+    # Pausas naturales entre frases para evitar lectura acelerada
+    t = re.sub(r"\s*[;:]+\s*", ", ", t)
     t = re.sub(r"\.{2,}", ".", t)
-    return " ".join(t.split())
+    t = re.sub(r",\s*,+", ", ", t)
+    t = re.sub(r"\.\s*,", ".", t)
+    t = re.sub(r",\s*\.", ".", t)
+    t = re.sub(r"\s+([.,])", r"\1", t)
+    return " ".join(t.split()).strip()
 
 
 def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool = True, show_orb: bool = True):
@@ -1360,13 +1401,27 @@ def _render_voice_wave(audio_bytes: bytes, spoken_text: str = "", autoplay: bool
     components.html(html_orb, height=312)
 
 
-_EL_TTS_MEM_CACHE: dict[tuple[str, str], bytes] = {}
+_EL_TTS_MEM_CACHE: dict[tuple[str, str, str], bytes] = {}
 
-def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id: str) -> tuple[bytes, str]:
-    """Sintetiza audio TTS y lo cachea 1 hora incluyendo el voice_id real en la clave."""
+_VOICE_SPEED_PROFILES = {
+    "Pausada": {"el_speed": 0.87, "edge_rate": "-18%", "edge_pitch": "-2Hz"},
+    "Natural": {"el_speed": 0.92, "edge_rate": "-12%", "edge_pitch": "-2Hz"},
+    "Ágil":    {"el_speed": 0.98, "edge_rate": "-5%",  "edge_pitch": "-1Hz"},
+}
+
+
+def _cached_tts_audio(
+    speech_text: str,
+    v_gender: str,
+    el_key: str,
+    el_voice_id: str,
+    voice_speed: str = "Natural",
+) -> tuple[bytes, str]:
+    """Sintetiza audio TTS calmado y natural (ElevenLabs -> Edge Neural -> gTTS) con caché."""
+    prof = _VOICE_SPEED_PROFILES.get(voice_speed, _VOICE_SPEED_PROFILES["Natural"])
     el_err = ""
     if el_key and el_voice_id:
-        _ck = (el_voice_id, speech_text)
+        _ck = (el_voice_id, voice_speed, speech_text)
         if _ck in _EL_TTS_MEM_CACHE:
             return _EL_TTS_MEM_CACHE[_ck], f"elevenlabs:{el_voice_id}"
         try:
@@ -1376,17 +1431,22 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
                 "Content-Type": "application/json",
                 "Accept": "audio/mpeg",
             }
+            base_settings = {
+                "stability": 0.62,
+                "similarity_boost": 0.78,
+                "style": 0.12,
+                "use_speaker_boost": True,
+            }
             payload = {
                 "text": speech_text,
                 "model_id": "eleven_multilingual_v2",
-                "voice_settings": {
-                    "stability": 0.36,
-                    "similarity_boost": 0.84,
-                    "style": 0.35,
-                    "use_speaker_boost": True,
-                },
+                "voice_settings": {**base_settings, "speed": prof["el_speed"]},
             }
-            resp = requests.post(url, json=payload, headers=headers, timeout=12)
+            resp = requests.post(url, json=payload, headers=headers, timeout=14)
+            if resp.status_code in (400, 422):
+                # Respaldo si el plan/modelo de ElevenLabs no acepta el campo speed
+                payload["voice_settings"] = base_settings
+                resp = requests.post(url, json=payload, headers=headers, timeout=14)
             if resp.status_code == 200 and resp.content:
                 _EL_TTS_MEM_CACHE[_ck] = resp.content
                 return resp.content, f"elevenlabs:{el_voice_id}"
@@ -1412,7 +1472,12 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
         from concurrent.futures import ThreadPoolExecutor
 
         async def _gen_edge_voice(voice_name: str) -> bytes:
-            communicate = edge_tts.Communicate(speech_text, voice_name, rate="-4%", pitch="-1Hz")
+            communicate = edge_tts.Communicate(
+                speech_text,
+                voice_name,
+                rate=prof["edge_rate"],
+                pitch=prof["edge_pitch"],
+            )
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -1420,8 +1485,13 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
             return bytes(audio_chunks)
 
         def _run_edge_sync() -> bytes:
-            # Solo voz masculina fluida con acento venezolano suave
-            voice_pool = ("es-VE-SebastianNeural", "es-CO-GonzaloNeural", "es-MX-JorgeNeural")
+            # Voz masculina cálida y pausada en español neutro/latino
+            voice_pool = (
+                "es-VE-SebastianNeural",
+                "es-CO-GonzaloNeural",
+                "es-MX-JorgeNeural",
+                "es-US-AlonsoNeural",
+            )
             for v_name in voice_pool:
                 try:
                     data = asyncio.run(_gen_edge_voice(v_name))
@@ -1434,7 +1504,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
         try:
             asyncio.get_running_loop()
             with ThreadPoolExecutor(max_workers=1) as pool:
-                audio_bytes = pool.submit(_run_edge_sync).result(timeout=8)
+                audio_bytes = pool.submit(_run_edge_sync).result(timeout=12)
         except RuntimeError:
             audio_bytes = _run_edge_sync()
 
@@ -1456,7 +1526,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
 
 
 def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb: bool = True):
-    """Genera audio natural y fluido en español (con caché instantáneo) y lo muestra con el orbe luminoso."""
+    """Genera audio natural y calmado en español (con caché) y lo muestra con el orbe."""
     if autoplay and not force:
         if st.session_state.get("_audio_emitted_this_run", False):
             return
@@ -1468,8 +1538,9 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
         return
     el_key = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
     v_gender = "Hombre"  # Voz masculina venezolana fija
+    v_speed = str(st.session_state.get("voice_speed", "Natural"))
     active_el_voice = ELEVENLABS_VOICE_MALE if v_gender == "Hombre" else ELEVENLABS_VOICE_FEMALE
-    audio_bytes, tts_src = _cached_tts_audio(speech_text, v_gender, el_key, active_el_voice)
+    audio_bytes, tts_src = _cached_tts_audio(speech_text, v_gender, el_key, active_el_voice, voice_speed=v_speed)
     st.session_state["_last_tts_source"] = tts_src
     if audio_bytes:
         _render_voice_wave(audio_bytes, spoken_text=display_text, autoplay=autoplay, show_orb=show_orb)
@@ -1723,21 +1794,34 @@ if st.session_state["user"] is None:
             }
             .stTabs [aria-selected="true"] { background: #3F375C !important; color: #FFFFFF !important; }
             .stButton > button {
-                background: rgba(24, 25, 36, 0.85) !important;
-                border: 1px solid rgba(255, 255, 255, 0.14) !important;
-                border-radius: 999px !important;
-                color: #F9FAFB !important;
-                font-weight: 700 !important;
+                background: #111827 !important;
+                border: 1px solid #273244 !important;
+                border-radius: 8px !important;
+                color: #E5E7EB !important;
+                font-weight: 600 !important;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+                transition: background 0.14s ease, border-color 0.14s ease !important;
+            }
+            .stButton > button:hover {
+                background: #1A2436 !important;
+                border-color: #3B4B63 !important;
             }
             .stButton > button[kind="primary"] {
-                background: #D9FF00 !important; border-color: #10E88A !important;
-                color: #062819 !important; font-weight: 800 !important;
+                background: #0284C7 !important;
+                border: 1px solid #0369A1 !important;
+                color: #FFFFFF !important;
+                font-weight: 600 !important;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
             }
-            .stButton > button[kind="primary"] * { color: #062819 !important; }
+            .stButton > button[kind="primary"]:hover {
+                background: #0369A1 !important;
+                border-color: #0284C7 !important;
+            }
+            .stButton > button[kind="primary"] * { color: #FFFFFF !important; }
             .hero-badge {
                 display:inline-flex;align-items:center;gap:8px;
-                background:rgba(16,232,138,0.12);border:1px solid rgba(16,232,138,0.35);
-                border-radius:999px;padding:0.28rem 0.9rem;font-size:0.78rem;font-weight:700;color:#10E88A !important;
+                background:rgba(14,165,233,0.10);border:1px solid rgba(56,189,248,0.28);
+                border-radius:6px;padding:0.28rem 0.85rem;font-size:0.78rem;font-weight:600;color:#BAE6FD !important;
             }
             .hero-title {
                 font-size:3.1rem;font-weight:900;text-align:center;line-height:1.08;
@@ -1784,14 +1868,13 @@ if st.session_state["user"] is None:
                 font-weight:700; font-size:0.86rem; transition:0.15s;
             }
             .social-link-btn:hover { background:#1F2233; border-color:#10E88A; }
-            @keyframes floatShot { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
             .shots-grid { display: grid; grid-template-columns: 1fr; gap: 1.8rem; margin-top: 1.4rem; }
             .shot-card {
-                background: rgba(20, 22, 32, 0.94); border: 1px solid rgba(255, 255, 255, 0.14);
-                border-radius: 22px; padding: 1.15rem; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
-                animation: floatShot 4.6s ease-in-out infinite; transition: transform 0.25s ease, border-color 0.25s ease;
+                background: rgba(15, 21, 33, 0.96); border: 1px solid rgba(148, 163, 184, 0.16);
+                border-radius: 14px; padding: 1.1rem; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.40);
+                transition: border-color 0.18s ease;
             }
-            .shot-card:hover { transform: translateY(-4px) scale(1.01); border-color: #10E88A; }
+            .shot-card:hover { border-color: rgba(148, 163, 184, 0.34); }
             .shot-card img { width: 100%; border-radius: 12px; display: block; }
             .shot-title { font-size: 1.18rem; font-weight: 800; color: #F9FAFB !important; margin-top: 0.65rem; }
             .shot-desc { font-size: 0.92rem; color: #9CA3AF !important; margin-top: 0.2rem; line-height: 1.45; }
@@ -1839,18 +1922,19 @@ if st.session_state["user"] is None:
                 font-weight: 700 !important;
             }
             .st-key-top_nav_login button {
-                background: rgba(255, 255, 255, 0.06) !important;
-                border: 1px solid rgba(255, 255, 255, 0.18) !important;
-                border-radius: 999px !important;
-                color: #FFFFFF !important;
+                background: #111827 !important;
+                border: 1px solid #2B3A52 !important;
+                border-radius: 8px !important;
+                color: #F8FAFC !important;
                 font-weight: 600 !important;
-                font-size: 0.88rem !important;
+                font-size: 0.86rem !important;
                 padding: 0.38rem 0.95rem !important;
-                transition: all 0.2s ease !important;
+                box-shadow: 0 1px 2px rgba(0,0,0,0.35) !important;
+                transition: background 0.14s ease, border-color 0.14s ease !important;
             }
             .st-key-top_nav_login button:hover {
-                background: rgba(255, 255, 255, 0.14) !important;
-                border-color: #10E88A !important;
+                background: #1E293B !important;
+                border-color: #475569 !important;
             }
             .st-key-top_nav_login button * {
                 color: #FFFFFF !important;
@@ -1896,14 +1980,16 @@ if st.session_state["user"] is None:
                 color: #FFFFFF !important;
             }
             .st-key-top_nav_login button {
-                background: rgba(255, 255, 255, 0.08) !important;
-                border: 1px solid rgba(255, 255, 255, 0.20) !important;
+                background: #0284C7 !important;
+                border: 1px solid #0369A1 !important;
                 color: #FFFFFF !important;
+                border-radius: 8px !important;
+                box-shadow: 0 1px 2px rgba(0,0,0,0.35) !important;
             }
             .st-key-top_nav_login button:hover {
-                background: #D9FF00 !important;
-                border-color: #D9FF00 !important;
-                color: #050507 !important;
+                background: #0369A1 !important;
+                border-color: #0284C7 !important;
+                color: #FFFFFF !important;
             }
             .st-key-top_nav_login button:hover * {
                 color: #050507 !important;
@@ -2264,29 +2350,29 @@ if st.session_state["user"] is None:
     .panel-wrap > *:nth-child(2) { animation-delay: 0.06s; }
     .panel-wrap > *:nth-child(3) { animation-delay: 0.12s; }
     .panel-wrap > *:nth-child(4) { animation-delay: 0.18s; }
-    /* Anticipation press + follow-through settle */
+    /* Clean tactile controls (no bouncy scale, no neon pink glow) */
     .nav-btn {
-      transition: color 0.18s var(--ease-out), transform 0.16s var(--ease-spring) !important;
+      transition: color 0.15s ease, background 0.15s ease !important;
     }
-    .nav-btn:active { transform: scale(0.94); transition-duration: 0.08s !important; }
+    .nav-btn:active { opacity: 0.82; }
     .nav-btn.on::before {
-      background: linear-gradient(90deg, var(--c-cyan), var(--c-pink)) !important;
-      box-shadow: 0 0 10px rgba(244, 114, 182, 0.85), 0 0 14px rgba(125, 211, 252, 0.65) !important;
+      background: #38BDF8 !important;
+      box-shadow: none !important;
     }
     .card {
       border-radius: var(--r-card) !important;
-      transition: border-color 0.22s var(--ease-out), transform 0.28s var(--ease-spring), box-shadow 0.22s var(--ease-out) !important;
+      transition: border-color 0.16s ease, background 0.16s ease !important;
     }
     .card:hover {
-      transform: translateY(-4px) scale(1.01) !important;
-      border-color: rgba(125, 211, 252, 0.42) !important;
-      box-shadow: 0 22px 46px rgba(0, 0, 0, 0.55), 0 0 24px rgba(244, 114, 182, 0.10) !important;
+      transform: none !important;
+      border-color: rgba(148, 163, 184, 0.34) !important;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42) !important;
     }
     .card-tag {
-      border-radius: var(--r-btn) !important;
-      color: var(--c-cyan) !important;
-      border-color: rgba(125, 211, 252, 0.24) !important;
-      background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(244, 114, 182, 0.08)) !important;
+      border-radius: 6px !important;
+      color: #BAE6FD !important;
+      border-color: rgba(56, 189, 248, 0.22) !important;
+      background: rgba(14, 165, 233, 0.10) !important;
     }
 
     /* INICIO: EXACT DEXCODERS LEFT TYPOGRAPHY */
@@ -2303,14 +2389,15 @@ if st.session_state["user"] is None:
       font-weight: 300;
       line-height: 1.16;
       letter-spacing: -0.015em;
-      color: #8E9EA4;
+      color: #94A3B8;
       text-shadow: 0 8px 34px rgba(0,0,0,0.85);
     }
     .headline .hi {
-      font-weight: 450;
-      background: linear-gradient(95deg, #FFFFFF 0%, #BAE6FD 62%, #F9A8D4 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      font-weight: 500;
+      color: #F8FAFC !important;
+      background: none !important;
+      -webkit-background-clip: initial !important;
+      -webkit-text-fill-color: #F8FAFC !important;
     }
     .sub {
       margin-top: 20px;
@@ -2856,25 +2943,26 @@ if st.session_state["user"] is None:
                     color: rgba(255, 255, 255, 0.90) !important;
                     font-size: 0.84rem !important;
                 }
-                /* Luminous WHITE pill primary buttons */
+                /* Solid, flat institutional login buttons (no glow, no bounce) */
                 .st-key-gv2_card .stButton > button {
                     background: #0284C7 !important;
-                    border: 1px solid rgba(125, 211, 252, 0.45) !important;
-                    border-radius: 999px !important;
+                    border: 1px solid #0369A1 !important;
+                    border-radius: 8px !important;
                     color: #FFFFFF !important;
-                    font-weight: 700 !important;
+                    font-weight: 600 !important;
                     min-height: 42px !important;
-                    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22) !important;
-                    transition: transform 0.18s cubic-bezier(0.34, 1.28, 0.64, 1), box-shadow 0.20s ease, background 0.18s ease !important;
+                    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+                    transition: background 0.14s ease, border-color 0.14s ease !important;
                 }
                 .st-key-gv2_card .stButton > button:hover {
                     background: #0369A1 !important;
+                    border-color: #0284C7 !important;
                     transform: none !important;
-                    box-shadow: 0 18px 36px rgba(15, 23, 42, 0.30) !important;
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;
                 }
                 .st-key-gv2_card .stButton > button:active {
-                    transform: scale(0.95) !important;
-                    transition-duration: 0.08s !important;
+                    background: #075985 !important;
+                    transform: none !important;
                 }
                 .st-key-gv2_card .stButton > button * { color: #FFFFFF !important; }
                 /* Subtle link buttons underneath */
@@ -2923,9 +3011,9 @@ if st.session_state["user"] is None:
                 .st-key-gv2_card div[data-baseweb="input"],
                 .st-key-gv2_card div[data-baseweb="input"] > div,
                 .st-key-gv2_card div[data-baseweb="base-input"] { border-radius: 12px !important; }
-                .st-key-gv2_card .stButton > button { border-radius: 10px !important; box-shadow: 0 10px 24px rgba(2,132,199,0.28) !important; }
-                .st-key-gv2_card .stButton > button:hover { transform: none !important; box-shadow: 0 12px 28px rgba(2,132,199,0.38) !important; }
-                .st-key-gv2_card .stButton > button:active { transform: none !important; filter: brightness(0.92) !important; }
+                .st-key-gv2_card .stButton > button { border-radius: 8px !important; box-shadow: 0 1px 2px rgba(0,0,0,0.40) !important; }
+                .st-key-gv2_card .stButton > button:hover { transform: none !important; box-shadow: 0 1px 3px rgba(0,0,0,0.45) !important; }
+                .st-key-gv2_card .stButton > button:active { transform: none !important; background: #075985 !important; }
                 @media (max-width: 760px) {
                     .st-key-gv2_form_L, .st-key-gv2_form_R, .st-key-gv2_panel_L, .st-key-gv2_panel_R { min-height: 0 !important; padding: 1.6rem 1.3rem !important; }
                 }
@@ -2949,59 +3037,64 @@ if st.session_state["user"] is None:
         0% {{ opacity: 0; transform: translateY(10px) scale(0.992); }}
         100% {{ opacity: 1; transform: translateY(0) scale(1); }}
     }}
-    /* Sidebar active & hover polish (replaces legacy lime) */
+    /* Sidebar active & hover (clean institutional desk nav, zero glow/bounce) */
     html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
-        background: linear-gradient(135deg, rgba(56,189,248,0.22) 0%, rgba(14,165,233,0.14) 100%) !important;
-        border: 1px solid rgba(56,189,248,0.48) !important;
+        background: #162235 !important;
+        border: 1px solid #2A3F5F !important;
+        border-left: 3px solid #38BDF8 !important;
         color: #F8FAFC !important;
-        font-weight: 700 !important;
-        border-radius: 9px !important;
-        box-shadow: 0 6px 20px rgba(56,189,248,0.18), inset 0 1px 0 rgba(255,255,255,0.14) !important;
-        transition: all 0.22s var(--v152-ease) !important;
+        font-weight: 600 !important;
+        border-radius: 7px !important;
+        box-shadow: none !important;
+        transition: background 0.14s ease, border-color 0.14s ease !important;
     }}
     html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
         color: #F8FAFC !important;
     }}
     html body section[data-testid="stSidebar"] .stButton > button:not([kind="primary"]) {{
-        border-radius: 9px !important;
-        transition: all 0.20s var(--v152-ease) !important;
+        background: transparent !important;
+        border: 1px solid transparent !important;
+        border-radius: 7px !important;
+        color: #CBD5E1 !important;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
     }}
     html body section[data-testid="stSidebar"] .stButton > button:not([kind="primary"]):hover {{
-        background: rgba(56,189,248,0.08) !important;
-        border-color: rgba(56,189,248,0.26) !important;
-        transform: translateX(2px);
+        background: rgba(148, 163, 184, 0.08) !important;
+        border-color: rgba(148, 163, 184, 0.16) !important;
+        color: #F8FAFC !important;
+        transform: none !important;
     }}
     /* Unified Cards across Spot, Futuros, Bots, Perfil */
     .bento-white-card, .bento-kpi-white, .bento-black-card, .bento-user-pill {{
         background: var(--v152-surface) !important;
-        backdrop-filter: blur(20px) saturate(140%) !important;
-        -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+        backdrop-filter: blur(18px) saturate(135%) !important;
+        -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
         color: var(--v152-text) !important;
         border: 1px solid var(--v152-border) !important;
-        border-radius: 14px !important;
-        box-shadow: 0 14px 36px rgba(0,0,0,0.46), inset 0 1px 0 rgba(255,255,255,0.06) !important;
+        border-radius: 12px !important;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.04) !important;
         font-variant-numeric: tabular-nums !important;
-        animation: v152CardIn 0.42s var(--v152-ease) both;
-        transition: transform 0.24s var(--v152-ease), box-shadow 0.24s var(--v152-ease), border-color 0.24s var(--v152-ease) !important;
+        animation: v152CardIn 0.36s var(--v152-ease) both;
+        transition: border-color 0.16s ease !important;
     }}
     .bento-kpi-white:hover, .bento-white-card:hover, .bento-black-card:hover {{
-        transform: translateY(-2px);
-        border-color: var(--v152-border-hi) !important;
-        box-shadow: 0 18px 42px rgba(0,0,0,0.58), 0 0 0 1px rgba(56,189,248,0.14), inset 0 1px 0 rgba(255,255,255,0.09) !important;
+        transform: none !important;
+        border-color: rgba(148, 163, 184, 0.28) !important;
+        box-shadow: 0 10px 28px rgba(0,0,0,0.44), inset 0 1px 0 rgba(255,255,255,0.05) !important;
     }}
     /* Metrics (Spot, Futuros, Bots) */
     [data-testid="stMetric"] {{
         background: var(--v152-surface-2) !important;
-        backdrop-filter: blur(14px) !important;
+        backdrop-filter: blur(12px) !important;
         border: 1px solid var(--v152-border) !important;
-        border-radius: 14px !important;
+        border-radius: 10px !important;
         padding: 12px 16px !important;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.05) !important;
-        transition: transform 0.22s var(--v152-ease), border-color 0.22s var(--v152-ease) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.03) !important;
+        transition: border-color 0.16s ease !important;
     }}
     [data-testid="stMetric"]:hover {{
-        transform: translateY(-1px);
-        border-color: rgba(56,189,248,0.32) !important;
+        transform: none !important;
+        border-color: rgba(148, 163, 184, 0.28) !important;
     }}
     [data-testid="stMetricLabel"] * {{
         color: var(--v152-muted) !important;
@@ -3014,51 +3107,61 @@ if st.session_state["user"] is None:
         font-variant-numeric: tabular-nums !important;
         letter-spacing: -0.025em !important;
     }}
-    /* Primary & Secondary Buttons (Obsidian + Celeste, anticipation press) */
+    /* Primary & Secondary Buttons (grounded, flat, real trading-desk feel — zero AI glow/bounce) */
     .main .stButton > button[kind="primary"],
     [data-testid="stAppViewContainer"] .stDownloadButton > button {{
-        background: linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%) !important;
-        border: 1px solid rgba(125,211,252,0.55) !important;
-        color: #040914 !important;
-        font-weight: 700 !important;
+        background: #0284C7 !important;
+        border: 1px solid #0369A1 !important;
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
         font-size: 0.84rem !important;
-        letter-spacing: -0.01em !important;
+        letter-spacing: -0.005em !important;
         border-radius: 8px !important;
-        padding: 0.46rem 0.96rem !important;
-        box-shadow: 0 8px 22px rgba(56,189,248,0.22), inset 0 1px 0 rgba(255,255,255,0.35) !important;
-        transition: transform 0.16s var(--v152-ease), box-shadow 0.20s var(--v152-ease), filter 0.20s var(--v152-ease) !important;
+        min-height: 38px !important;
+        padding: 0.44rem 0.96rem !important;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+        transition: background 0.14s ease, border-color 0.14s ease !important;
     }}
     .main .stButton > button[kind="primary"] *,
     [data-testid="stAppViewContainer"] .stDownloadButton > button * {{
-        color: #040914 !important;
+        color: #FFFFFF !important;
     }}
-    .main .stButton > button[kind="primary"]:hover {{
-        filter: brightness(1.07) !important;
-        box-shadow: 0 10px 26px rgba(56,189,248,0.32), 0 0 0 1px rgba(236,72,153,0.22), inset 0 1px 0 rgba(255,255,255,0.45) !important;
-        transform: translateY(-1px) !important;
+    .main .stButton > button[kind="primary"]:hover,
+    [data-testid="stAppViewContainer"] .stDownloadButton > button:hover {{
+        background: #0369A1 !important;
+        border-color: #0284C7 !important;
+        filter: none !important;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+        transform: none !important;
     }}
-    .main .stButton > button[kind="primary"]:active {{
-        transform: scale(0.95) !important;
+    .main .stButton > button[kind="primary"]:active,
+    [data-testid="stAppViewContainer"] .stDownloadButton > button:active {{
+        background: #075985 !important;
+        transform: none !important;
     }}
     .main .stButton > button[kind="secondary"],
     .main .stButton > button:not([kind="primary"]) {{
-        background: rgba(15, 23, 40, 0.72) !important;
-        border: 1px solid var(--v152-border) !important;
+        background: #111827 !important;
+        border: 1px solid #273244 !important;
         color: #E2E8F0 !important;
         font-weight: 500 !important;
         font-size: 0.84rem !important;
         border-radius: 8px !important;
-        padding: 0.44rem 0.88rem !important;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.04) !important;
-        transition: transform 0.16s var(--v152-ease), background 0.18s var(--v152-ease), border-color 0.18s var(--v152-ease) !important;
+        min-height: 38px !important;
+        padding: 0.42rem 0.88rem !important;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.30) !important;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
     }}
     .main .stButton > button[kind="secondary"]:hover,
     .main .stButton > button:not([kind="primary"]):hover {{
-        background: rgba(24, 36, 58, 0.88) !important;
-        border-color: rgba(56,189,248,0.32) !important;
+        background: #1A2436 !important;
+        border-color: #3B4B63 !important;
+        color: #FFFFFF !important;
+        transform: none !important;
     }}
     .main .stButton > button:active {{
-        transform: scale(0.96) !important;
+        background: #0F172A !important;
+        transform: none !important;
     }}
     /* Inputs, Selects, Tabs & Expanders */
     .stTextInput input, .stNumberInput input, .stTextArea textarea, [data-baseweb="select"] > div {{
@@ -3173,7 +3276,8 @@ if st.session_state["user"] is None:
 
                             email_in = st.text_input("Usuario o correo", key="login_email", placeholder="👤 Usuario o correo", label_visibility="collapsed")
                             pw_in = st.text_input("Contraseña", type="password", key="login_pw", placeholder="🔒 Contraseña", label_visibility="collapsed")
-                            remember_me = st.checkbox("Recordar correo y contraseña", value=bool(saved_creds.get("remember", True)), key="login_remember")
+                            remember_me = False
+                            st.caption("Usa el gestor de contraseñas de tu navegador para recordar tu acceso de forma segura.")
 
                             if st.button("Entrar", key="btn_login_submit", use_container_width=True):
                                 if not email_in.strip() or not pw_in:
@@ -3878,7 +3982,8 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
     _vg = "buenos días" if _vh < 12 else ("buenas tardes" if _vh < 19 else "buenas noches")
     _banner_greet_txt = f"Épale {first_name} {_vg} soy ATLAS todo listo por aquí para operar"
     _el_key_b = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
-    _banner_audio_bytes, _ = _cached_tts_audio(_banner_greet_txt, "Hombre", _el_key_b, ELEVENLABS_VOICE_MALE)
+    _banner_speed = str(st.session_state.get("voice_speed", "Natural"))
+    _banner_audio_bytes, _ = _cached_tts_audio(_banner_greet_txt, "Hombre", _el_key_b, ELEVENLABS_VOICE_MALE, voice_speed=_banner_speed)
     _banner_b64 = base64.b64encode(_banner_audio_bytes).decode("ascii") if _banner_audio_bytes else ""
     _banner_autoplay = "true" if (st.session_state.pop("_play_banner_greet", False) and st.session_state.get("voice_auto", True) and _banner_b64) else "false"
 
@@ -5028,11 +5133,11 @@ if st.session_state["active_view"] == "bots":
         .st-key-nb_cancel button:hover * { color: #FFFFFF !important; }
         .st-key-btn_bot_quick button, .st-key-nb_create button,
         .st-key-bot_go_cfg button {
-            background: #0E7490 !important; border: 1px solid #155E75 !important; color: #FFFFFF !important;
+            background: #0284C7 !important; border: 1px solid #0369A1 !important; color: #FFFFFF !important;
         }
         .st-key-btn_bot_quick button:hover, .st-key-nb_create button:hover,
         .st-key-bot_go_cfg button:hover {
-            background: #155E75 !important; border-color: #0E7490 !important; transform: none !important;
+            background: #0369A1 !important; border-color: #0284C7 !important; transform: none !important;
         }
         .st-key-btn_bot_quick button *, .st-key-nb_create button *,
         .st-key-bot_go_cfg button * { color: #FFFFFF !important; }
@@ -5041,14 +5146,14 @@ if st.session_state["active_view"] == "bots":
         .st-key-nb_cancel button:active { transform: none !important; filter: brightness(0.94) !important; }
         [class*="st-key-bot_flt_"] button, [class*="st-key-stake_chip_"] button {
             background: #111827 !important; border: 1px solid #263244 !important; color: #CBD5E1 !important;
-            border-radius: 999px !important; box-shadow: none !important; font-weight: 600 !important;
-            transition: background 0.15s ease, border-color 0.15s ease !important;
+            border-radius: 7px !important; box-shadow: none !important; font-weight: 600 !important;
+            transition: background 0.14s ease, border-color 0.14s ease !important;
         }
         [class*="st-key-bot_flt_"] button:hover, [class*="st-key-stake_chip_"] button:hover {
             background: #1F2937 !important; border-color: #475569 !important; transform: none !important;
         }
         [class*="st-key-bot_flt_"] button[kind="primary"] {
-            background: #0E7490 !important; border-color: #155E75 !important; color: #FFFFFF !important;
+            background: #0284C7 !important; border-color: #0369A1 !important; color: #FFFFFF !important;
         }
         [class*="st-key-bot_flt_"] button[kind="primary"] * { color: #FFFFFF !important; }
         [data-testid="stDialog"] [data-testid="stVerticalBlock"] { gap: 0.4rem !important; }
@@ -6378,8 +6483,18 @@ if st.session_state["active_view"] == "settings":
                         format_func=lambda k: ATLAS_THEMES[k]["label"],
                     )
                     new_voice_auto = st.toggle("Voz automática de ATLAS", value=st.session_state.get("voice_auto", True))
+                    _speed_opts = ["Pausada", "Natural", "Ágil"]
+                    _cur_spd = st.session_state.get("voice_speed", "Natural")
+                    new_voice_speed = st.selectbox(
+                        "Ritmo de la voz",
+                        options=_speed_opts,
+                        index=_speed_opts.index(_cur_spd) if _cur_spd in _speed_opts else 1,
+                        help="Pausada = más lenta y calmada. Natural = equilibrada y ejecutiva. Ágil = un poco más rápida.",
+                        key="cfg_voice_speed",
+                    )
+                    st.session_state["voice_speed"] = new_voice_speed
                     st.session_state["voice_gender"] = "Hombre"
-                    st.caption("Voz activa: **Masculina · Acento venezolano suave (Sebastián)**")
+                    st.caption("Voz activa: **Masculina · Acento venezolano suave** · Ritmo: **" + new_voice_speed + "**")
                     st.session_state["web_knowledge"] = st.toggle("Conocimiento universal en vivo", value=st.session_state.get("web_knowledge", True))
 
                     if st.button("Guardar ajustes y tema", type="primary", use_container_width=True):
@@ -7040,7 +7155,7 @@ elif active_tab == "OTC":
             broker_html = f"""
             <div style="background:linear-gradient(155deg,#0B0F1A,#111827);border:1px solid rgba(56,189,248,0.40);border-radius:18px;padding:14px;color:#F8FAFC;font-family:Inter,sans-serif;">
               <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
-                <button id="bk_start" onclick="startBrokerIntegration()" style="background:linear-gradient(135deg,#10E88A,#059669);color:#042F1E;border:none;border-radius:10px;padding:9px 16px;font-weight:800;cursor:pointer;">🤖 Conectar y Colocar ATLAS en Bróker</button>
+                <button id="bk_start" onclick="startBrokerIntegration()" style="background:#059669;color:#FFFFFF;border:1px solid #047857;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,0.35);">Conectar y activar ATLAS en bróker</button>
                 <button id="bk_pip" onclick="openFloatingHud()" style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;">🫧 Mostrar Burbuja Flotante de ATLAS</button>
                 <button id="bk_stop" onclick="stopBrokerIntegration()" style="background:#1E293B;color:#F87171;border:1px solid rgba(248,113,113,0.4);border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;">⏹️ Cerrar ATLAS del Bróker</button>
               </div>

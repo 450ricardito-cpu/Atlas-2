@@ -29,13 +29,39 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import tempfile
 import threading
 import time
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
-_DB_PATH = _ROOT / "data" / "atlas_bots.db"
-_HEARTBEAT = _ROOT / "data" / "bot_worker_heartbeat.txt"
+
+
+def _resolve_bots_dir() -> Path:
+    primary = _ROOT / "data"
+    try:
+        primary.mkdir(parents=True, exist_ok=True)
+        probe = primary / ".atlas_bots_write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return primary
+    except Exception:
+        fallback = Path(tempfile.gettempdir()) / "atlas_bots"
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+_DATA_DIR = _resolve_bots_dir()
+_DB_PATH = _DATA_DIR / "atlas_bots.db"
+_HEARTBEAT = _DATA_DIR / "bot_worker_heartbeat.txt"
+
+_WORKER_FIELDS = (
+    "ops", "pnl", "wr", "closes", "signals", "signals_day", "pending",
+    "last_signal", "last_detail", "last_score", "last_candle_ts",
+    "last_candle_epoch", "last_check_ts", "last_refreshed",
+    "mg_level", "next_stake", "pnl_day", "pnl_day_stamp",
+    "_wins_total", "_decided_total",
+)
 
 _lock = threading.Lock()
 _thread: threading.Thread | None = None
@@ -89,15 +115,15 @@ def sync_bots(owner: str, bots: list[dict]) -> None:
         for b in bots:
             old = existing.get(str(b.get("id")))
             if old is not None:
-                for k in ("ops", "pnl", "wr", "closes", "signals", "pending", "last_signal",
-                          "last_detail", "last_score", "last_candle_ts", "last_check_ts",
-                          "mg_level", "next_stake", "pnl_day", "pnl_day_stamp"):
-                    if old.get(k) is not None and (b.get(k) is None or _as_float(old.get(k), 0) > _as_float(b.get(k), 0) if k in ("ops", "signals") else old.get(k) != b.get(k)):
-                        # estado/config manda la sesión; actividad manda el worker
-                        if k in ("ops", "pnl", "wr", "closes", "signals", "pending", "last_signal",
-                                 "last_detail", "last_score", "last_candle_ts", "last_check_ts",
-                                 "mg_level", "next_stake", "pnl_day", "pnl_day_stamp"):
+                for k in _WORKER_FIELDS:
+                    if old.get(k) is None:
+                        continue
+                    if k in ("ops", "signals", "_wins_total", "_decided_total"):
+                        if b.get(k) is None or _as_float(old.get(k), 0) >= _as_float(b.get(k), 0):
                             b[k] = old[k]
+                    elif b.get(k) is None or old.get(k) != b.get(k):
+                        # estado/config manda la sesión; actividad/métricas manda el worker
+                        b[k] = old[k]
             merged.append(b)
         with _connect() as conn:
             conn.execute("DELETE FROM bots WHERE owner = ?", (owner,))
@@ -135,12 +161,29 @@ def _all_running_bots() -> list[tuple[str, dict]]:
     return out
 
 
-def _save_one(owner: str, bot: dict) -> None:
+def _save_worker_state(owner: str, bot: dict, force_attention: bool = False) -> None:
+    """Guarda solo los campos operativos del worker sin pisar cambios de la UI ni resucitar BOTs borrados."""
+    bot_id = str(bot.get("id", ""))
+    if not bot_id:
+        return
     try:
         with _connect() as conn:
+            row = conn.execute(
+                "SELECT payload FROM bots WHERE owner = ? AND bot_id = ?",
+                (owner, bot_id),
+            ).fetchone()
+            if row is None:
+                # El usuario borró el BOT mientras se descargaban velas: no resucitarlo.
+                return
+            current = json.loads(row[0])
+            for k in _WORKER_FIELDS:
+                if k in bot:
+                    current[k] = bot[k]
+            if force_attention and current.get("estado") == "En marcha":
+                current["estado"] = "Atención"
             conn.execute(
-                "INSERT OR REPLACE INTO bots (owner, bot_id, payload, updated) VALUES (?, ?, ?, ?)",
-                (owner, str(bot.get("id", "")), json.dumps(bot, ensure_ascii=False), time.time()),
+                "UPDATE bots SET payload = ?, updated = ? WHERE owner = ? AND bot_id = ?",
+                (json.dumps(current, ensure_ascii=False), time.time(), owner, bot_id),
             )
             conn.commit()
     except Exception:
@@ -225,8 +268,6 @@ def settle_pending(bot: dict, current_price: float, now: float) -> dict | None:
     closes = list(bot.get("closes") or [])
     closes.append(pnl)
     bot["closes"] = closes[-30:]
-    wins = sum(1 for c in closes if c > 0)
-    decided = sum(1 for c in closes if c != 0)
     # winrate histórico completo si llevamos contador
     bot["_wins_total"] = int(bot.get("_wins_total", 0) or 0) + (1 if won and not tied else 0)
     bot["_decided_total"] = int(bot.get("_decided_total", 0) or 0) + (0 if tied else 1)
@@ -307,8 +348,17 @@ def _process_bot(owner: str, bot: dict, now: float) -> None:
             closed = settle_pending(bot, price_now, now)
             if closed is not None:
                 _log_signal(owner, str(bot.get("id", "")), "CIERRE DEMO", bot.get("last_detail", ""))
-                _save_one(owner, bot)
+                _save_worker_state(owner, bot)
                 return  # un paso por ciclo: orden y calma
+
+    # Evitar saturar APIs (Binance/Yahoo) si la vela actual todavía no ha cerrado
+    last_epoch = _as_float(bot.get("last_candle_epoch"), 0.0)
+    last_check = _as_float(bot.get("last_check_ts"), 0.0)
+    if last_check > 0:
+        if last_epoch > 0 and now < (last_epoch + 2 * tf_s + 2):
+            return
+        if last_epoch <= 0 and (now - last_check) < min(30, max(15, tf_s // 2)):
+            return
 
     # 2) evaluar solo con vela cerrada nueva (o primera vez tras activar)
     try:
@@ -317,19 +367,23 @@ def _process_bot(owner: str, bot: dict, now: float) -> None:
         bot["last_signal"] = f"ESPERAR · {time.strftime('%H:%M', time.localtime(now))}"
         bot["last_detail"] = f"Motor sin datos: {type(exc).__name__}"
         bot["last_check_ts"] = now
-        _save_one(owner, bot)
+        _save_worker_state(owner, bot)
         return
     candle_ts = str(res.get("candle_ts", ""))
+    candle_epoch = _as_float(res.get("candle_epoch"), 0.0)
     bot["last_check_ts"] = now
     bot["last_score"] = res.get("score", 0)
     bot["last_refreshed"] = time.strftime("%H:%M:%S", time.localtime(now))
     src_txt = res.get("_source") or source or ""
     if candle_ts and candle_ts == str(bot.get("last_candle_ts", "")) and bot.get("last_candle_ts"):
         # misma vela cerrada: no repetir señal ni gastar cómputo
-        bot["last_detail"] = f"{bot.get('last_detail', res.get('detail',''))} · esperando vela nueva ({src_txt})"
-        _save_one(owner, bot)
+        if candle_epoch > 0:
+            bot["last_candle_epoch"] = candle_epoch
+        _save_worker_state(owner, bot)
         return
     bot["last_candle_ts"] = candle_ts
+    if candle_epoch > 0:
+        bot["last_candle_epoch"] = candle_epoch
     signal = res.get("signal", "ESPERAR")
     detail = f"{res.get('detail','')} · {src_txt} · vela {candle_ts}".strip(" ·")
 
@@ -340,7 +394,7 @@ def _process_bot(owner: str, bot: dict, now: float) -> None:
         bot["last_signal"] = f"ESPERAR · {time.strftime('%H:%M', time.localtime(now))}"
         bot["last_detail"] = f"Pérdida máxima diaria alcanzada (${abs(float(bot.get('pnl_day',0))):,.2f}). BOT en Atención: revísalo y reactívalo si quieres seguir."
         _log_signal(owner, str(bot.get("id", "")), "ESPERAR", bot["last_detail"])
-        _save_one(owner, bot)
+        _save_worker_state(owner, bot, force_attention=True)
         return
 
     bot["signals"] = int(bot.get("signals", 0) or 0)
@@ -366,7 +420,7 @@ def _process_bot(owner: str, bot: dict, now: float) -> None:
         bot["last_signal"] = f"ESPERAR · {time.strftime('%H:%M', time.localtime(now))}"
         bot["last_detail"] = detail
         _log_signal(owner, str(bot.get("id", "")), "ESPERAR", detail)
-    _save_one(owner, bot)
+    _save_worker_state(owner, bot)
 
 
 def _worker_loop() -> None:

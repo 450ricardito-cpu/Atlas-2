@@ -27,7 +27,7 @@ TF_SECONDS = {
     "15 min": 900, "15m": 900, "30 min": 1800, "30m": 1800, "1H": 3600, "1h": 3600,
 }
 BINANCE_INTERVAL = {
-    60: "1m", 120: "2m", 300: "5m", 900: "15m", 1800: "30m", 3600: "1h",
+    60: "1m", 300: "5m", 900: "15m", 1800: "30m", 3600: "1h",
 }
 HTF_SECONDS = {60: 300, 120: 900, 300: 900, 900: 3600, 1800: 3600, 3600: 14400}
 
@@ -73,10 +73,10 @@ def binance_symbol(pair: str) -> str | None:
 
 
 def fetch_candles(pair: str, tf_seconds: int, limit: int = 300):
-    """Devuelve (df OHLCV solo velas cerradas, precio_actual, fuente, err)."""
-    interval = BINANCE_INTERVAL.get(int(tf_seconds), "5m")
+    """Devuelve (df OHLCV solo velas cerradas con DatetimeIndex UTC, precio_actual, fuente, err)."""
+    interval = BINANCE_INTERVAL.get(int(tf_seconds))
     sym = binance_symbol(pair)
-    if sym:
+    if sym and interval:
         try:
             import requests
             r = requests.get(
@@ -87,10 +87,13 @@ def fetch_candles(pair: str, tf_seconds: int, limit: int = 300):
             rows = r.json() if r.status_code == 200 else []
             if isinstance(rows, list) and len(rows) >= 65:
                 df = pd.DataFrame(rows, columns=["ts", "Open", "High", "Low", "Close", "Volume", "ct", "qv", "n", "tb", "tq", "ig"])
+                ts_idx = pd.to_datetime(pd.to_numeric(df["ts"], errors="coerce"), unit="ms", utc=True)
+                df = df.set_index(ts_idx)
+                df = df[df.index.notna()]
                 df = sanitize_ohlcv(df)
                 if len(df) >= 65:
                     # la última vela de Binance aún está abierta: se descarta para decidir
-                    return df.iloc[:-1].reset_index(drop=True), float(df["Close"].iloc[-1]), "Binance", ""
+                    return df.iloc[:-1], float(df["Close"].iloc[-1]), "Binance", ""
         except Exception:
             pass
     # Respaldo Yahoo Finance
@@ -102,27 +105,37 @@ def fetch_candles(pair: str, tf_seconds: int, limit: int = 300):
         if df is not None and len(df) >= 65:
             if isinstance(df.columns, pd.MultiIndex):
                 df.columns = [c[0] for c in df.columns]
+            if isinstance(df.index, pd.DatetimeIndex):
+                df.index = df.index.tz_localize("UTC") if df.index.tz is None else df.index.tz_convert("UTC")
             df = sanitize_ohlcv(df)
             if len(df) >= 65:
-                return df.iloc[:-1].reset_index(drop=True), float(df["Close"].iloc[-1]), "Yahoo Finance", ""
+                return df.iloc[:-1], float(df["Close"].iloc[-1]), "Yahoo Finance", ""
         return None, 0.0, "", "Datos insuficientes"
     except Exception as exc:
         return None, 0.0, "", f"Sin datos ({type(exc).__name__})"
 
 
 def _clamp(x: float, lo: float = -1.0, hi: float = 1.0) -> float:
+    if not np.isfinite(x):
+        return 0.0
     return float(max(lo, min(hi, x)))
 
 
-def _choppiness(high: pd.Series, length: int = 14) -> float:
-    """Índice de choppiness (0-100): >61.8 = mercado lateral/serrucho."""
+def _choppiness(high: pd.Series, low: pd.Series, close: pd.Series, length: int = 14) -> float:
+    """Índice de choppiness (0-100): >=61.8 = mercado lateral/serrucho."""
     try:
-        hh = high.rolling(length).max()
-        ll = high.rolling(length).min()
+        h = high.astype(float)
+        l = low.astype(float)
+        c = close.astype(float)
+        prev_c = c.shift(1).fillna(c)
+        tr = pd.concat([(h - l).abs(), (h - prev_c).abs(), (l - prev_c).abs()], axis=1).max(axis=1)
+        tr_sum = tr.rolling(length).sum()
+        hh = h.rolling(length).max()
+        ll = l.rolling(length).min()
         rng = (hh - ll).replace(0.0, np.nan)
-        atr_sum = atr(high, high, high, length) * length
-        val = 100.0 * np.log10(atr_sum / rng) / np.log10(length)
-        return float(val.fillna(50.0).iloc[-1])
+        val = 100.0 * np.log10((tr_sum / rng).clip(lower=1e-9)) / np.log10(float(length))
+        val = val.replace([np.inf, -np.inf], np.nan).dropna()
+        return float(np.clip(val.iloc[-1], 0.0, 100.0)) if not val.empty else 50.0
     except Exception:
         return 50.0
 
@@ -137,7 +150,7 @@ def _last(series) -> float:
 def evaluate(df: pd.DataFrame, strategy_name: str = "Atlas Auto · Ensemble", df_htf: pd.DataFrame | None = None) -> dict:
     """Evalúa un conjunto de velas CERRADAS. Devuelve señal + desglose auditable."""
     out = {"signal": "ESPERAR", "score": 0.0, "detail": "", "factors": {}, "price": 0.0,
-           "candle_ts": "", "regime": "desconocido"}
+           "candle_ts": "", "candle_epoch": 0.0, "regime": "desconocido"}
     if df is None or len(df) < 65:
         out["detail"] = "Datos insuficientes"
         return out
@@ -147,9 +160,14 @@ def evaluate(df: pd.DataFrame, strategy_name: str = "Atlas Auto · Ensemble", df
     price = float(close.iloc[-1])
     out["price"] = price
     try:
-        out["candle_ts"] = str(df.index[-1]) if hasattr(df.index[-1], "isoformat") else str(len(df))
+        last_idx = df.index[-1]
+        if hasattr(last_idx, "isoformat"):
+            out["candle_ts"] = last_idx.isoformat()
+            out["candle_epoch"] = float(pd.Timestamp(last_idx).timestamp())
+        else:
+            out["candle_ts"] = f"len:{len(df)}:{price:.6g}"
     except Exception:
-        out["candle_ts"] = str(len(df))
+        out["candle_ts"] = f"len:{len(df)}:{price:.6g}"
 
     e20, e50 = ema(close, 20), ema(close, 50)
     rsi_s = rsi(close, 14)
@@ -160,11 +178,12 @@ def evaluate(df: pd.DataFrame, strategy_name: str = "Atlas Auto · Ensemble", df
     bb_width = ((bbu - bbl) / bbm.replace(0.0, np.nan)).fillna(0.0)
     pct_b = ((close - bbl) / (bbu - bbl).replace(0.0, np.nan)).fillna(0.5)
     st = stoch(high, low, close)
-    stk, std_ = st.iloc[:, 0], st.iloc[:, 1]
+    stk = st.iloc[:, 0]
     adx_df = adx(high, low, close)
     adx_v = _last(adx_df.iloc[:, 0]); dmp, dmn = _last(adx_df.iloc[:, 1]), _last(adx_df.iloc[:, 2])
-    chop = _choppiness(high)
+    chop = _choppiness(high, low, close)
     atr_s = atr(high, low, close, 14)
+    atr_last = _last(atr_s)
     atr_pct = _last(atr_s / close.replace(0.0, np.nan) * 100.0)
     atr_hist = (atr_s / close.replace(0.0, np.nan) * 100.0).rolling(50).rank(pct=True).iloc[-1]
     roc = (close.iloc[-1] / close.iloc[-11] - 1.0) * 100.0 if len(close) > 11 else 0.0
@@ -172,9 +191,9 @@ def evaluate(df: pd.DataFrame, strategy_name: str = "Atlas Auto · Ensemble", df
     macd_slope = macd_h - float(macd_hist.iloc[-4]) if len(macd_hist) > 4 else 0.0
 
     # --- factores direccionales (-1..+1) ---
-    trend_span = float((e50.iloc[-1] - e50.iloc[-1]) or 1.0)
-    trend_dist = (price - _last(e50)) / atr_s.iloc[-1] if atr_s.iloc[-1] > 0 else 0.0
-    f_trend = _clamp(0.55 * _clamp(trend_dist) + 0.45 * _clamp((_last(e20) - _last(e50)) / (atr_s.iloc[-1] or 1.0)))
+    atr_safe = atr_last if (np.isfinite(atr_last) and atr_last > 0) else 0.0
+    trend_dist = (price - _last(e50)) / atr_safe if atr_safe > 0 else 0.0
+    f_trend = _clamp(0.55 * _clamp(trend_dist) + 0.45 * _clamp((_last(e20) - _last(e50)) / atr_safe if atr_safe > 0 else 0.0))
     if dmp > dmn * 1.15:
         f_trend = _clamp(f_trend + 0.15)
     elif dmn > dmp * 1.15:

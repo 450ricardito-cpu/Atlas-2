@@ -22,7 +22,7 @@ core/
   memory.py               Memoria y registro de operaciones (SQLite/Supabase)
   supabase_store.py       Sincronización con Supabase
   indicators.py           Indicadores técnicos
-  regime.py               Detección de régimen (HMM)
+  regime.py               Detección de régimen (GaussianMixture / GMM)
   tournament.py           Torneo de estrategias out-of-sample
 strategies/
   catalog.py              Catálogo de estrategias
@@ -65,7 +65,7 @@ python3 main.py --ticker NVDA --period 3y --goal aggressive
 python3 main.py --ticker SPY --period 5y --goal conservative
 ```
 
-Descarga datos, detecta el régimen actual con un Modelo Oculto de Markov y
+Descarga datos, detecta el régimen actual con un modelo GaussianMixture (GMM) y
 pone a competir 5 familias de estrategias (tendencia, reversión a la media,
 ruptura, momentum y ML con XGBoost), optimizándolas con Optuna en el 70%
 inicial y evaluándolas en el 30% no visto.
@@ -101,6 +101,32 @@ inicial y evaluándolas en el 30% no visto.
   migración automática de hashes SHA-256 antiguos al iniciar sesión y bloqueo de
   5 minutos tras 5 intentos fallidos. Los SSID de brokers siguen solo en memoria.
 
+
+## v154 — Correcciones críticas, voz natural y botones profesionales
+- **Motor de BOTs (`core/bot_engine.py`):**
+  - Preservado el índice de fecha UTC real (`DatetimeIndex`) en `fetch_candles()` para Binance y Yahoo Finance (antes `reset_index(drop=True)` dejaba `candle_ts` congelado en `"300"` y el BOT se quedaba en "esperando vela nueva" para siempre). Añadido `candle_epoch`.
+  - Corregido `_choppiness()` para usar `high`, `low`, `close` reales en el cálculo de *True Range* (antes pasaba `atr(high, high, high)` y rompía el filtro de mercado serrucho).
+  - Eliminado intervalo inválido `"2m"` en `BINANCE_INTERVAL` (va directo a Yahoo Finance).
+  - Guardas contra `NaN`/`0` y eliminación de código muerto.
+- **Worker en segundo plano (`core/bot_worker.py`):**
+  - `sync_bots()` ahora conserva `_wins_total`, `_decided_total`, `signals_day`, `last_refreshed` y `last_candle_epoch`.
+  - Reemplazado `_save_one()` por `_save_worker_state()` para no resucitar BOTs borrados ni pisar cambios de pausa/configuración hechos desde la UI mientras se descargaban velas.
+  - Evita consultas HTTP innecesarias a Binance/Yahoo entre cierres de vela (reduciendo riesgo de rate-limit), manteniendo la liquidación inmediata de simulaciones DEMO vencidas.
+  - Ruta SQLite con respaldo seguro en `/tmp/atlas_bots`.
+- **Seguridad y autenticación (`app.py`, `supabase_schema.sql`, `core/memory.py`):**
+  - Eliminada la persistencia de contraseñas en base64 en `data/saved_login.json` (fuga entre usuarios en servidor compartido); borra cualquier archivo antiguo automáticamente.
+  - Códigos de recuperación de contraseña con `secrets.randbelow`, comparación en tiempo constante (`hmac.compare_digest`), bloqueo/invalidación tras 5 intentos fallidos y sincronización del hash nuevo con Supabase.
+  - `register_user()` ya no simula éxito cuando falla SQLite y Supabase no está configurado.
+  - Activado **Row Level Security (RLS)** en `supabase_schema.sql` (usar `service_role` solo en Secrets del servidor).
+  - `core/memory.py`: fallback seguro de ruta SQLite, `timeout=15` con WAL y parseo correcto de `direction` desde el respaldo de Supabase.
+- **Despliegue (`packages.txt`):** añadido `ffmpeg` para extracción de fotogramas de video en Linux/Streamlit Cloud.
+- **Voz de ATLAS (`app.py`):**
+  - Ritmo más calmado, natural y menos robótico: ElevenLabs con `stability=0.62`, `style=0.12`, `similarity_boost=0.78` y `speed` ajustable (con fallback automático si la cuenta/plan no acepta `speed`).
+  - Edge TTS neural ajustado a `rate="-12%"` y `pitch="-2Hz"` por defecto (en lugar de `-4%`), con pool de voces masculinas en español neutro/latino.
+  - Nuevo selector **Ritmo de la voz** (`Pausada`, `Natural`, `Ágil`) en **Configuración → Apariencia**.
+  - Limpieza de texto hablado mejorada: elimina URLs, redondea decimales largos, añade pausas naturales y pronuncia términos de trading (`RSI`, `MACD`, `ADX`, `ATR`, `SL`, `TP`, `P/L`, `BTC`, `ETH`).
+- **Interfaz / botones más reales (`app.py`):**
+  - Unificado el sistema de botones en todo el sitio (landing pública, navbar, login, sidebar, Spot, Futuros, Bots, Perfil y Configuración) con superficies planas sólidas (`#0284C7` primario, `#111827` secundario, `#059669` conectar bróker), bordes finos de 1px y texto nítido, eliminando neón lima `#D9FF00`, degradados cian-rosa y animaciones de rebote (`scale`/`translateY`).
 
 ## v153 — Página completa, login glass del sistema, ventana de BOT y motor especialista
 - **Página completa (ya no se corta):** el hero exterior ocupaba un iframe fijo de 900px a `100vw` y el panel interior estaba topado a 1180px. Ahora: `100%`/`100dvh`, contenedor del iframe sin hueco de 900px, escenario con scroll si la pantalla es baja, y contenedor interior al 100% con respiro lateral adaptable.

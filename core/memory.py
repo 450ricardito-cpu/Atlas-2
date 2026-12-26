@@ -1,15 +1,38 @@
 import re
 import sqlite3
+import tempfile
 from pathlib import Path
 
 from core.supabase_store import is_supabase_configured, sb_insert, sb_select, sb_update
 
-DB_PATH = Path(__file__).resolve().parent.parent / "data" / "users.db"
-DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+def _resolve_memory_db_path() -> Path:
+    primary = Path(__file__).resolve().parent.parent / "data" / "users.db"
+    try:
+        primary.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(primary, timeout=5) as c:
+            c.execute("CREATE TABLE IF NOT EXISTS _ping (x INTEGER)")
+        return primary
+    except Exception:
+        fallback = Path(tempfile.gettempdir()) / "atlas_users.db"
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+DB_PATH = _resolve_memory_db_path()
+
+
+def _connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH, timeout=15)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+    except sqlite3.OperationalError:
+        pass
+    return conn
 
 
 def init_memory_db():
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS atlas_memory (
@@ -72,7 +95,7 @@ def add_memory(
                 "is_global": 1 if is_global else 0,
             },
         )
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         cur = conn.execute(
             "INSERT INTO atlas_memory (user_email, category, title, content, outcome, is_global) VALUES (?, ?, ?, ?, ?, ?)",
             (clean_email, category, title[:140], content[:2000], outcome, 1 if is_global else 0),
@@ -84,7 +107,7 @@ def update_memory_outcome(memory_id: int, outcome: str):
     init_memory_db()
     if is_supabase_configured():
         sb_update("atlas_memory", {"outcome": outcome}, {"id": f"eq.{memory_id}"})
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         conn.execute("UPDATE atlas_memory SET outcome = ? WHERE id = ?", (outcome, memory_id))
 
 
@@ -104,7 +127,7 @@ def log_trade_operation(
     """Guarda cada operación en tabla dedicada (SQLite + Supabase/atlas_memory) para que nunca se pierda."""
     init_memory_db()
     clean_email = (user_email or "anonimo@atlas").strip().lower()
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         # Evitar duplicados idénticos en los últimos 90 segundos
         dup = conn.execute(
             """
@@ -152,7 +175,7 @@ def log_trade_operation(
 def get_trade_history(user_email: str, limit: int = 40) -> list[dict]:
     init_memory_db()
     clean_email = (user_email or "").strip().lower()
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         rows = conn.execute(
             """
             SELECT id, market_mode, asset, timeframe, direction, entry_price, stop_loss, take_profit,
@@ -193,12 +216,16 @@ def get_trade_history(user_email: str, limit: int = 40) -> list[dict]:
             },
         ) or []
         for s in sb_ops:
+            raw_title = str(s.get("title", "") or "")
+            asset_part, dir_part = raw_title, ""
+            if "·" in raw_title:
+                asset_part, dir_part = [p.strip() for p in raw_title.split("·", 1)]
             res.append({
                 "id": s.get("id", 0),
                 "market_mode": (s.get("category") or "Operación").replace("Operación ", ""),
-                "asset": s.get("title", ""),
+                "asset": asset_part,
                 "timeframe": "",
-                "direction": s.get("outcome", "pendiente"),
+                "direction": dir_part or str(s.get("outcome", "pendiente")),
                 "entry_price": 0.0,
                 "stop_loss": 0.0,
                 "take_profit": 0.0,
@@ -224,7 +251,7 @@ def get_memories(user_email: str, limit: int = 80) -> list[dict]:
             },
         ) or []
     init_memory_db()
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         rows = conn.execute(
             """
             SELECT id, category, title, content, outcome, created_at, user_email
@@ -272,7 +299,7 @@ def get_global_memories(limit: int = 80) -> list[dict]:
             },
         ) or []
     init_memory_db()
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         rows = conn.execute(
             """
             SELECT id, category, title, content, outcome, created_at, user_email
@@ -317,7 +344,7 @@ def get_global_stats() -> tuple[int, int, int]:
             wins = sum(1 for r in sb_rows if r.get("outcome") == "Acertó")
             return total, max(1, users), wins
     init_memory_db()
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         total = conn.execute("SELECT COUNT(*) FROM atlas_memory WHERE COALESCE(is_global, 1) = 1").fetchone()[0]
         users = conn.execute("SELECT COUNT(DISTINCT user_email) FROM atlas_memory WHERE COALESCE(is_global, 1) = 1").fetchone()[0]
         wins = conn.execute("SELECT COUNT(*) FROM atlas_memory WHERE COALESCE(is_global, 1) = 1 AND outcome = 'Acertó'").fetchone()[0]
@@ -416,7 +443,7 @@ def get_video_knowledge_summary(user_email: str, max_items: int = 10) -> str:
 def update_last_trade_outcome(user_email: str, market_mode: str, outcome: str) -> None:
     init_memory_db()
     clean_email = (user_email or "anonimo@atlas").strip().lower()
-    with sqlite3.connect(DB_PATH) as conn:
+    with _connect() as conn:
         row = conn.execute(
             "SELECT id FROM trade_operations WHERE user_email = ? AND market_mode = ? ORDER BY id DESC LIMIT 1",
             (clean_email, market_mode),
