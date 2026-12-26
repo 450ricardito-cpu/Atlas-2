@@ -3716,7 +3716,13 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
     from datetime import timezone as _tz_v, timedelta as _td_v
     _vh = datetime.now(_tz_v(_td_v(hours=-4))).hour
     _vg = "buenos días" if _vh < 12 else ("buenas tardes" if _vh < 19 else "buenas noches")
-    _banner_greet_txt = f"Épale {first_name} {_vg} soy ATLAS todo listo por aquí para operar"
+    if st.session_state.get("active_view") == "home_ui":
+        _banner_greet_txt = f"Épale {first_name} {_vg} soy ATLAS todo listo por aquí para operar"
+    else:
+        _banner_greet_txt = st.session_state.get(
+            "top_orb_spoken_text",
+            f"Déjame analizo el gráfico ahorita, dame un toque para revisar entrada, TP y SL.",
+        )
     _el_key_b = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
     _banner_speed = str(st.session_state.get("voice_speed", "Natural"))
     _banner_audio_bytes, _ = _cached_tts_audio(_banner_greet_txt, "Hombre", _el_key_b, ELEVENLABS_VOICE_MALE, voice_speed=_banner_speed)
@@ -7631,50 +7637,92 @@ else:
                 st.dataframe(_rdf, use_container_width=True, hide_index=True)
 
     catalog = SPOT_CATALOG if active_tab == "Spot" else FUTURES_CATALOG
-    cat_col, asset_col, per_col, int_col, goal_col = st.columns([1.3, 1.5, 0.8, 0.8, 1.1])
+    st.markdown(
+        """<style>
+        .st-key-sf_filter_bar {
+            background: rgba(11, 17, 29, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 16px;
+            padding: 12px 14px 10px 14px;
+            margin: 6px 0 8px 0;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.05);
+        }
+        .st-key-sf_filter_bar label p {
+            font-size: 0.66rem !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.06em !important;
+            text-transform: uppercase !important;
+            color: #64748B !important;
+            margin-bottom: 4px !important;
+        }
+        .st-key-sf_filter_bar [data-baseweb="select"] > div {
+            background: rgba(5, 9, 18, 0.88) !important;
+            border: 1px solid rgba(148, 163, 184, 0.18) !important;
+            border-radius: 10px !important;
+            min-height: 40px !important;
+            font-size: 0.84rem !important;
+            font-weight: 600 !important;
+            color: #F1F5F9 !important;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+        }
+        .st-key-sf_filter_bar [data-baseweb="select"] > div:hover {
+            border-color: rgba(56, 189, 248, 0.36) !important;
+        }
+        .st-key-sf_filter_bar [data-baseweb="select"] > div:focus-within {
+            border-color: #38BDF8 !important;
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18) !important;
+        }
+        </style>""",
+        unsafe_allow_html=True,
+    )
+    with st.container(key="sf_filter_bar"):
+        cat_col, asset_col, per_col, int_col, goal_col = st.columns([1.3, 1.5, 0.8, 0.8, 1.1])
 
-    with cat_col:
-        category = st.selectbox("Categoría", options=list(catalog.keys()), key=f"cat_{active_tab}")
+        with cat_col:
+            category = st.selectbox("Categoría", options=list(catalog.keys()), key=f"cat_{active_tab}")
 
-    with asset_col:
-        if "CCXT" in category:
-            with st.spinner("Cargando monedas..."):
-                global_pairs = cached_global_pairs(futures=(active_tab == "Futuros"))
-            if global_pairs:
-                selected_code = st.selectbox(
-                    f"Moneda ({len(global_pairs)})",
-                    options=global_pairs + ["CUSTOM"],
-                    format_func=lambda k: "Otro (escribir ticker)" if k == "CUSTOM" else k,
-                    key=f"sel_ccxt_{active_tab}",
-                )
+        with asset_col:
+            if "CCXT" in category:
+                with st.spinner("Cargando monedas..."):
+                    global_pairs = cached_global_pairs(futures=(active_tab == "Futuros"))
+                if global_pairs:
+                    selected_code = st.selectbox(
+                        f"Moneda ({len(global_pairs)})",
+                        options=global_pairs + ["CUSTOM"],
+                        format_func=lambda k: "Otro (escribir ticker)" if k == "CUSTOM" else k,
+                        key=f"sel_ccxt_{active_tab}",
+                    )
+                else:
+                    selected_code = "CUSTOM"
             else:
-                selected_code = "CUSTOM"
-        else:
-            assets_dict = catalog[category]
-            asset_options = list(assets_dict.keys()) + ["CUSTOM"]
-            selected_code = st.selectbox(
-                "Activo",
-                options=asset_options,
-                format_func=lambda k: "Otro (escribir ticker)" if k == "CUSTOM" else f"{k} — {assets_dict[k]}",
-                key=f"sel_{active_tab}_{category}",
+                assets_dict = catalog[category]
+                asset_options = list(assets_dict.keys()) + ["CUSTOM"]
+                selected_code = st.selectbox(
+                    "Activo",
+                    options=asset_options,
+                    format_func=lambda k: "Otro (escribir ticker)" if k == "CUSTOM" else f"{k} — {assets_dict[k]}",
+                    key=f"sel_{active_tab}_{category}",
+                )
+
+        with per_col:
+            period = st.selectbox("Historial", options=["6mo", "1y", "2y", "3y"], index=2, key=f"per_{active_tab}")
+        with int_col:
+            interval = st.selectbox(
+                "Temporalidad (Binance / Mundo)",
+                options=["15m", "1h", "4h", "1d", "1m", "3m", "5m", "30m", "2h", "6h", "8h", "12h", "3d", "1w", "1M"],
+                index=1,
+                key=f"int_{active_tab}",
+            )
+        with goal_col:
+            goal = st.selectbox(
+                "Objetivo",
+                options=["balanced", "conservative", "aggressive"],
+                format_func=lambda x: {"balanced": "Equilibrado", "conservative": "Conservador", "aggressive": "Agresivo"}[x],
+                key=f"goal_{active_tab}",
             )
 
-    with per_col:
-        period = st.selectbox("Historial", options=["6mo", "1y", "2y", "3y"], index=2, key=f"per_{active_tab}")
-    with int_col:
-        interval = st.selectbox(
-            "Temporalidad (Binance / Mundo)",
-            options=["15m", "1h", "4h", "1d", "1m", "3m", "5m", "30m", "2h", "6h", "8h", "12h", "3d", "1w", "1M"],
-            index=1,
-            key=f"int_{active_tab}",
-        )
-    with goal_col:
-        goal = st.selectbox(
-            "Objetivo",
-            options=["balanced", "conservative", "aggressive"],
-            format_func=lambda x: {"balanced": "Equilibrado", "conservative": "Conservador", "aggressive": "Agresivo"}[x],
-            key=f"goal_{active_tab}",
-        )
 
     ticker = (
         st.text_input("Escribe el ticker exacto", value="BTC-USD", key=f"custom_{active_tab}").strip().upper()
@@ -8034,8 +8082,27 @@ else:
                         f"- **Tamaño sugerido de posición:** `${_pos_size:,.2f}`"
                     )
 
-            # La voz vive exclusivamente en el orbe superior del banner (sin orbe duplicado abajo)
-            st.session_state["top_orb_spoken_text"] = spoken_summary
+            # Voz natural en Spot/Futuros (sin saludo "épale" — solo en Inicio)
+            from datetime import timezone as _tz_v, timedelta as _td_v
+            _ve_now = datetime.now(_tz_v(_td_v(hours=-4))).strftime("%I:%M %p").lstrip("0")
+            _tk_say = ticker.replace("/", " ").replace("-USD", "").replace(":USDT", "").strip()
+            _sl_up = str(sig_txt or "").upper()
+            if "COMPRA" in _sl_up or "BUY" in _sl_up or "LONG" in _sl_up:
+                _act_say = f"es compra"
+            elif "VENTA" in _sl_up or "SELL" in _sl_up or "SHORT" in _sl_up:
+                _act_say = f"es venta"
+            else:
+                _act_say = f"mejor esperar un toque hasta que confirme"
+            if "esperar" in _act_say:
+                st.session_state["top_orb_spoken_text"] = (
+                    f"Déjame analizo {_tk_say}... ehhh, ahorita a las {_ve_now} {_act_say}. "
+                    f"TP de referencia en {tp_price:,.2f} y SL en {sl_price:,.2f}."
+                )
+            else:
+                st.session_state["top_orb_spoken_text"] = (
+                    f"Déjame analizo {_tk_say}... ehhh, {_act_say} ahorita a las {_ve_now}, "
+                    f"con TP en {tp_price:,.2f} y SL en {sl_price:,.2f}."
+                )
 
             with st.container():
                 with st.expander("Torneo de Estrategias (Out-of-Sample)", expanded=True):
