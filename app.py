@@ -2052,6 +2052,10 @@ if st.session_state["user"] is None:
                     white-space: nowrap !important;
                     transition: all 0.18s ease !important;
                 }
+                .st-key-hero_btn_login button:active, .st-key-hero_btn_register button:active {
+                    transform: scale(0.95) !important;
+                    transition-duration: 0.08s !important;
+                }
                 .st-key-hero_btn_register button:hover {
                     background: rgba(255, 255, 255, 0.16) !important;
                     border-color: rgba(255, 255, 255, 0.55) !important;
@@ -2227,9 +2231,58 @@ if st.session_state["user"] is None:
       display: flex; opacity: 1;
       animation: fadeUp 0.24s ease-out both;
     }
+    :root {
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.28, 0.64, 1);
+      --c-cyan: #7DD3FC;
+      --c-pink: #F472B6;
+      --r-card: 14px;
+      --r-btn: 8px;
+    }
     @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(6px); }
+      from { opacity: 0; transform: translateY(14px); }
       to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes heroSettle {
+      0% { opacity: 0; transform: translateY(18px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    /* Staggered cascade (60ms per sibling) */
+    #view-inicio.active .headline {
+      animation: heroSettle 0.72s var(--ease-out) 0.06s both;
+    }
+    #view-inicio.active .sub {
+      animation: heroSettle 0.72s var(--ease-out) 0.14s both;
+    }
+    .panel-wrap > * {
+      animation: heroSettle 0.56s var(--ease-out) both;
+    }
+    .panel-wrap > *:nth-child(2) { animation-delay: 0.06s; }
+    .panel-wrap > *:nth-child(3) { animation-delay: 0.12s; }
+    .panel-wrap > *:nth-child(4) { animation-delay: 0.18s; }
+    /* Anticipation press + follow-through settle */
+    .nav-btn {
+      transition: color 0.18s var(--ease-out), transform 0.16s var(--ease-spring) !important;
+    }
+    .nav-btn:active { transform: scale(0.94); transition-duration: 0.08s !important; }
+    .nav-btn.on::before {
+      background: linear-gradient(90deg, var(--c-cyan), var(--c-pink)) !important;
+      box-shadow: 0 0 10px rgba(244, 114, 182, 0.85), 0 0 14px rgba(125, 211, 252, 0.65) !important;
+    }
+    .card {
+      border-radius: var(--r-card) !important;
+      transition: border-color 0.22s var(--ease-out), transform 0.28s var(--ease-spring), box-shadow 0.22s var(--ease-out) !important;
+    }
+    .card:hover {
+      transform: translateY(-4px) scale(1.01) !important;
+      border-color: rgba(125, 211, 252, 0.42) !important;
+      box-shadow: 0 22px 46px rgba(0, 0, 0, 0.55), 0 0 24px rgba(244, 114, 182, 0.10) !important;
+    }
+    .card-tag {
+      border-radius: var(--r-btn) !important;
+      color: var(--c-cyan) !important;
+      border-color: rgba(125, 211, 252, 0.24) !important;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(244, 114, 182, 0.08)) !important;
     }
 
     /* INICIO: EXACT DEXCODERS LEFT TYPOGRAPHY */
@@ -2250,8 +2303,10 @@ if st.session_state["user"] is None:
       text-shadow: 0 8px 34px rgba(0,0,0,0.85);
     }
     .headline .hi {
-      font-weight: 400;
-      color: #F2F6F8;
+      font-weight: 450;
+      background: linear-gradient(95deg, #FFFFFF 0%, #BAE6FD 62%, #F9A8D4 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
     .sub {
       margin-top: 20px;
@@ -5228,7 +5283,15 @@ if st.session_state["active_view"] == "performance":
         <style>
           *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}}
           html,body{{background:transparent;color:#F8FAFC;overflow:hidden;-webkit-font-smoothing:antialiased;}}
-          @keyframes pFade{{from{{opacity:0;transform:translateY(8px);}}to{{opacity:1;transform:translateY(0);}}}}
+          @keyframes pFade{{from{{opacity:0;transform:translateY(14px);}}to{{opacity:1;transform:translateY(0);}}}}
+          .r1 .card:nth-child(1){{animation:pFade 0.52s cubic-bezier(0.22,1,0.36,1) 0.04s both;}}
+          .r1 .card:nth-child(2){{animation:pFade 0.52s cubic-bezier(0.22,1,0.36,1) 0.10s both;}}
+          .r1 .card:nth-child(3){{animation:pFade 0.52s cubic-bezier(0.22,1,0.36,1) 0.16s both;}}
+          .r2 .card:nth-child(1){{animation:pFade 0.52s cubic-bezier(0.22,1,0.36,1) 0.22s both;}}
+          .r2 .card:nth-child(2){{animation:pFade 0.52s cubic-bezier(0.22,1,0.36,1) 0.28s both;}}
+          .card{{transition:transform 0.24s cubic-bezier(0.34,1.28,0.64,1), border-color 0.20s cubic-bezier(0.22,1,0.36,1);}}
+          .card:hover{{transform:translateY(-3px);border-color:rgba(244,114,182,0.38);}}
+          .top-hdr,.kpi-box,.ov-item b{{font-variant-numeric:tabular-nums;}}
           .wrap{{
             width:100%;min-height:650px;
             border-radius:22px;padding:24px 26px;
@@ -5369,7 +5432,7 @@ if st.session_state["active_view"] == "performance":
             const segs={_segs_json};
             const {{c,w,h}}=prep("big_ring");
             const cx=w/2, cy=h/2, rad=Math.min(w,h)*0.40;
-            const cols=["#3B82F6","#22D3EE","#1D4ED8","#60A5FA"];
+            const cols=["#38BDF8","#EC4899","#2563EB","#22D3EE"];
             const tot=segs.reduce((a,b)=>a+b,0)||1; let a=-Math.PI/2;
             segs.forEach((s,i)=>{{const da=(s/tot)*Math.PI*2;c.beginPath();c.arc(cx,cy,rad,a,a+da-0.08);c.strokeStyle=cols[i%cols.length];c.lineWidth=15;c.lineCap="round";c.stroke();a+=da;}});
             c.fillStyle="#FFFFFF"; c.font="800 20px Inter,sans-serif"; c.textAlign="center"; c.textBaseline="middle";
