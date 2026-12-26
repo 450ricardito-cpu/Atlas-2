@@ -1946,6 +1946,7 @@ if st.session_state["user"] is None:
 
         # --- VISTA 1: PORTADA EDITORIAL (ESTILO ELOQWNT DEL VIDEO) + CÁPSULA ATLAS ---
         if cur_lt == "inicio":
+            # --- 1. CSS pantalla completa + botones reales de auth flotantes sobre el navbar ---
             st.markdown(
                 """
                 <style>
@@ -1961,8 +1962,8 @@ if st.session_state["user"] is None:
                     min-height: 0 !important;
                 }
                 html, body, [data-testid="stAppViewContainer"], .stApp, section.main {
-                    background: #010408 !important;
-                    background-color: #010408 !important;
+                    background: #020608 !important;
+                    background-color: #020608 !important;
                     overflow: hidden !important;
                     height: 100vh !important;
                     width: 100vw !important;
@@ -1983,15 +1984,112 @@ if st.session_state["user"] is None:
                     height: 100vh !important;
                     border: none !important;
                     display: block !important;
-                    z-index: 9999 !important;
-                    background: #010408 !important;
+                    z-index: 100 !important;
+                    background: #020608 !important;
+                }
+                /* Real Streamlit auth buttons positioned cleanly inside top-right navbar slot */
+                .st-key-atlas_hero_auth_wrap {
+                    position: fixed !important;
+                    top: 22px !important;
+                    right: 40px !important;
+                    z-index: 2147483647 !important;
+                    width: auto !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    display: flex !important;
+                    align-items: center !important;
+                }
+                .st-key-atlas_hero_auth_wrap [data-testid="stHorizontalBlock"] {
+                    gap: 12px !important;
+                    align-items: center !important;
+                    flex-wrap: nowrap !important;
+                    width: auto !important;
+                }
+                .st-key-atlas_hero_auth_wrap [data-testid="stColumn"] {
+                    width: auto !important;
+                    flex: 0 0 auto !important;
+                    min-width: 0 !important;
+                }
+                .st-key-hero_btn_login button {
+                    background: transparent !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                    color: #CBD5DC !important;
+                    font-size: 10.5px !important;
+                    font-weight: 600 !important;
+                    letter-spacing: 0.11em !important;
+                    text-transform: uppercase !important;
+                    padding: 7px 10px !important;
+                    min-height: 32px !important;
+                    height: 32px !important;
+                    white-space: nowrap !important;
+                    transition: color 0.16s ease !important;
+                }
+                .st-key-hero_btn_login button:hover {
+                    color: #FFFFFF !important;
+                    background: transparent !important;
+                }
+                .st-key-hero_btn_login button p,
+                .st-key-hero_btn_login button span {
+                    color: inherit !important;
+                    font-size: 10.5px !important;
+                    font-weight: 600 !important;
+                    letter-spacing: 0.11em !important;
+                }
+                .st-key-hero_btn_register button {
+                    background: rgba(255, 255, 255, 0.06) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+                    border-radius: 4px !important;
+                    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12) !important;
+                    color: #F4F7F9 !important;
+                    font-size: 10.5px !important;
+                    font-weight: 600 !important;
+                    letter-spacing: 0.11em !important;
+                    text-transform: uppercase !important;
+                    padding: 7px 18px !important;
+                    min-height: 32px !important;
+                    height: 32px !important;
+                    white-space: nowrap !important;
+                    transition: all 0.18s ease !important;
+                }
+                .st-key-hero_btn_register button:hover {
+                    background: rgba(255, 255, 255, 0.16) !important;
+                    border-color: rgba(255, 255, 255, 0.55) !important;
+                    color: #FFFFFF !important;
+                }
+                .st-key-hero_btn_register button p,
+                .st-key-hero_btn_register button span {
+                    color: inherit !important;
+                    font-size: 10.5px !important;
+                    font-weight: 600 !important;
+                    letter-spacing: 0.11em !important;
+                }
+                @media (max-width: 900px) {
+                    .st-key-atlas_hero_auth_wrap {
+                        top: 14px !important;
+                        right: 14px !important;
+                    }
+                    .st-key-hero_btn_register button {
+                        padding: 6px 11px !important;
+                    }
                 }
                 </style>
                 """,
                 unsafe_allow_html=True,
             )
 
-            # Optional Google Analytics (zero height)
+            # Botones REALES de Streamlit (nunca bloqueados por sandbox de iframe)
+            with st.container(key="atlas_hero_auth_wrap"):
+                _ha1, _ha2 = st.columns([1, 1], vertical_alignment="center")
+                with _ha1:
+                    if st.button("INICIAR SESIÓN", key="hero_btn_login"):
+                        st.session_state["landing_tab"] = "login"
+                        st.rerun()
+                with _ha2:
+                    if st.button("REGISTRARSE", key="hero_btn_register"):
+                        st.session_state["landing_tab"] = "register"
+                        st.rerun()
+
             _ga_id = (_get_secret("GA_MEASUREMENT_ID") or "").strip()
             if _ga_id and _ga_id.startswith("G-"):
                 components.html(
@@ -2002,7 +2100,7 @@ if st.session_state["user"] is None:
                 )
 
             _wa_num = re.sub(r"\D", "", _get_secret("WHATSAPP_NUMBER") or "")
-            _wa_href = f"https://wa.me/{_wa_num}?text=Hola%2C%20vengo%20de%20ATLAS%20Trading" if _wa_num else ""
+            _wa_href = f"https://wa.me/{_wa_num}?text=Hola%2C%20vengo%20de%20Atlas%20Cloud" if _wa_num else ""
 
             _hero_html = """<!doctype html>
 <html lang="es">
@@ -2013,15 +2111,15 @@ if st.session_state["user"] is None:
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: #010408; color: #F8FAFC;
+      background: #020608; color: #F4F7F9;
       -webkit-font-smoothing: antialiased;
     }
     .stage {
       position: relative; width: 100vw; height: 100vh; overflow: hidden;
       background:
-        radial-gradient(ellipse 56% 58% at 62% 52%, rgba(14,165,233,0.14) 0%, rgba(3,18,36,0.38) 44%, #010408 100%),
-        radial-gradient(ellipse 36% 46% at 14% 60%, rgba(34,211,238,0.06) 0%, transparent 60%),
-        #010408;
+        radial-gradient(ellipse 46% 52% at 6% 4%, rgba(72, 118, 128, 0.28) 0%, rgba(22, 46, 54, 0.14) 44%, transparent 74%),
+        radial-gradient(ellipse 52% 46% at 64% 72%, rgba(44, 112, 130, 0.22) 0%, rgba(8, 28, 36, 0.12) 48%, transparent 78%),
+        #020608;
     }
     canvas#scene {
       position: absolute; inset: 0; width: 100%; height: 100%;
@@ -2029,211 +2127,159 @@ if st.session_state["user"] is None:
       transform: translateZ(0);
     }
 
-    /* TOP NAVBAR (replaces old dock/bar completely) */
+    /* EXACT DEXCODERS TOP NAVBAR WITH ATLAS CLOUD + OLD DOCK LOGO */
     .nav {
       position: fixed; top: 0; left: 0; right: 0; z-index: 30;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 18px 36px;
+      padding: 20px 42px;
       pointer-events: none;
     }
-    .nav > * { pointer-events: auto; }
+    .nav-left, .nav-pill { pointer-events: auto; }
     .brand {
       display: flex; align-items: center; gap: 10px;
-      font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: #FFFFFF;
-      cursor: pointer; user-select: none;
+      font-size: 19px; letter-spacing: -0.02em; color: #FFFFFF;
+      cursor: pointer; user-select: none; white-space: nowrap;
     }
-    .brand .ac { color: #38BDF8; }
-    .orb-mini {
-      position: relative; width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
-      background: radial-gradient(circle at 32% 30%, #E0F2FE 0%, #38BDF8 42%, #0284C7 75%, #082F49 100%);
-      box-shadow: 0 0 12px rgba(56,189,248,0.7);
-    }
-    .orb-mini::after {
-      content: ''; position: absolute; inset: -3px; border-radius: 50%;
-      border: 1px solid rgba(56,189,248,0.55); border-top-color: transparent;
-      animation: spin 3.6s linear infinite;
-      will-change: transform;
-    }
-    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .brand strong { font-weight: 700; color: #FFFFFF; }
+    .brand span.thin { font-weight: 300; color: #B6C5CB; }
+    .brand svg { display: block; flex-shrink: 0; border-radius: 7px; }
 
     .nav-pill {
-      display: flex; align-items: center; gap: 4px;
-      padding: 5px 8px; border-radius: 999px;
-      background: rgba(6, 14, 26, 0.88);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.45);
+      position: absolute; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(12, 19, 23, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 30px rgba(0,0,0,0.45);
     }
     .nav-btn {
+      position: relative;
       appearance: none; border: none; background: transparent;
-      color: rgba(203, 213, 225, 0.78);
-      font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
-      padding: 7px 14px; border-radius: 999px; cursor: pointer;
-      transition: background 0.18s ease, color 0.18s ease;
+      color: rgba(203, 215, 220, 0.62);
+      font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+      padding: 8px 13px; cursor: pointer;
+      transition: color 0.18s ease;
     }
-    .nav-btn:hover { color: #FFFFFF; background: rgba(255,255,255,0.06); }
-    .nav-btn.on { color: #FFFFFF; background: rgba(56,189,248,0.18); box-shadow: inset 0 0 0 1px rgba(56,189,248,0.34); }
+    .nav-btn:hover { color: #FFFFFF; }
+    .nav-btn.on { color: #FFFFFF; }
+    .nav-btn.on::before {
+      content: '';
+      position: absolute; top: 1px; left: 50%; transform: translateX(-50%);
+      width: 3px; height: 3px; border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 0 8px rgba(255,255,255,0.95);
+    }
+    /* Empty right spacer so center pill aligns cleanly alongside real Streamlit auth buttons */
+    .nav-right-spacer { width: 250px; flex-shrink: 0; }
 
-    .auth-pill {
-      display: flex; align-items: center; gap: 2px;
-      padding: 4px; border-radius: 999px;
-      background: rgba(6, 14, 26, 0.90);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-    }
-    .auth-btn {
-      appearance: none; border: none; background: transparent;
-      color: #E2E8F0; font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
-      text-transform: uppercase; padding: 7px 13px; border-radius: 999px; cursor: pointer;
-      transition: background 0.18s ease, color 0.18s ease;
-    }
-    .auth-btn:hover { background: rgba(255,255,255,0.08); color: #FFFFFF; }
-    .auth-btn.primary { background: rgba(56,189,248,0.18); color: #7DD3FC; }
-    .auth-btn.primary:hover { background: #38BDF8; color: #020617; }
-    .auth-sep { color: rgba(148,163,184,0.32); font-size: 10px; user-select: none; }
-
-    /* VIEWS CONTAINER */
-    .views {
-      position: relative; z-index: 10;
-      width: 100%; height: 100%;
-    }
+    /* VIEWS */
+    .views { position: relative; z-index: 10; width: 100%; height: 100%; }
     .view {
       position: absolute; inset: 0;
       display: none; opacity: 0;
-      padding: 104px 48px 36px 48px;
+      padding: 108px 56px 40px 56px;
       overflow-y: auto;
       scrollbar-width: thin;
-      scrollbar-color: rgba(56,189,248,0.28) transparent;
+      scrollbar-color: rgba(148,180,190,0.28) transparent;
     }
     .view.active {
       display: flex; opacity: 1;
-      animation: fadeIn 0.24s ease-out both;
+      animation: fadeUp 0.24s ease-out both;
     }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* HOME HERO */
+    /* INICIO: EXACT DEXCODERS LEFT TYPOGRAPHY */
     #view-inicio {
-      flex-direction: column; justify-content: center;
-      padding-left: 56px; padding-top: 64px;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding-top: 29vh;
+      padding-left: 56px;
       overflow: hidden;
     }
-    .hero-box { max-width: 560px; }
-    .hero-badge {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 5px 12px; border-radius: 999px; margin-bottom: 18px;
-      background: rgba(14,165,233,0.10); border: 1px solid rgba(56,189,248,0.26);
-      font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #7DD3FC;
-    }
-    .dot-live {
-      width: 6px; height: 6px; border-radius: 50%; background: #38BDF8;
-      box-shadow: 0 0 8px #38BDF8;
-    }
+    .hero-box { max-width: 620px; }
     .headline {
-      font-size: clamp(38px, 4.8vw, 60px); font-weight: 650; line-height: 1.06;
-      letter-spacing: -0.03em; color: #F8FAFC;
-      text-shadow: 0 10px 34px rgba(0,0,0,0.85);
+      font-size: clamp(32px, 3.85vw, 54px);
+      font-weight: 300;
+      line-height: 1.16;
+      letter-spacing: -0.015em;
+      color: #8E9EA4;
+      text-shadow: 0 8px 34px rgba(0,0,0,0.85);
     }
-    .headline .g {
-      background: linear-gradient(90deg, #FFFFFF 0%, #BAE6FD 48%, #38BDF8 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    .headline .hi {
+      font-weight: 400;
+      color: #F2F6F8;
     }
     .sub {
-      margin-top: 18px; max-width: 430px;
-      font-size: 15px; line-height: 1.6; color: rgba(203, 213, 225, 0.78);
+      margin-top: 20px;
+      max-width: 390px;
+      font-size: 14px;
+      line-height: 1.55;
+      font-weight: 300;
+      color: #8A9BA2;
     }
-    .cta-row {
-      margin-top: 28px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-    }
-    .cta-main {
-      appearance: none; border: none; cursor: pointer;
-      padding: 12px 22px; border-radius: 999px;
-      background: linear-gradient(135deg, #38BDF8 0%, #0284C7 100%);
-      color: #020617; font-size: 13px; font-weight: 750; letter-spacing: 0.01em;
-      box-shadow: 0 10px 28px rgba(14,165,233,0.30);
-      transition: transform 0.16s ease, filter 0.16s ease;
-    }
-    .cta-main:hover { transform: translateY(-1px); filter: brightness(1.08); }
-    .cta-ghost {
-      appearance: none; cursor: pointer;
-      padding: 11px 20px; border-radius: 999px;
-      background: rgba(6, 14, 26, 0.80);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      color: #E2E8F0; font-size: 13px; font-weight: 600;
-      transition: border-color 0.16s ease, color 0.16s ease;
-    }
-    .cta-ghost:hover { border-color: rgba(56,189,248,0.55); color: #FFFFFF; }
 
-    /* FOOTER STRIP */
-    .hero-foot {
-      position: fixed; left: 56px; right: 36px; bottom: 20px; z-index: 12;
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 11px; color: rgba(148,163,184,0.68);
-      pointer-events: none;
-    }
-    .hero-foot .specs { display: flex; gap: 18px; }
-    .hero-foot span b { color: #CBD5E1; font-weight: 600; }
-
-    /* INNER SECTION VIEWS */
+    /* INNER GLASS SECTIONS */
     .panel-wrap {
       width: 100%; max-width: 1080px; margin: 0 auto;
       display: flex; flex-direction: column; gap: 22px;
     }
     .sec-eyebrow {
-      font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #38BDF8;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #9CC6D0;
     }
     .sec-title {
-      font-size: clamp(28px, 3.4vw, 40px); font-weight: 700; letter-spacing: -0.025em; color: #FFFFFF; margin-top: 4px;
+      font-size: clamp(26px, 3.2vw, 38px); font-weight: 400; letter-spacing: -0.02em; color: #F4F7F9; margin-top: 4px;
     }
     .sec-sub {
-      font-size: 14.5px; line-height: 1.6; color: rgba(203,213,225,0.75); max-width: 640px; margin-top: 6px;
+      font-size: 14px; line-height: 1.6; color: #8A9BA2; max-width: 640px; margin-top: 6px;
     }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .card {
-      background: rgba(5, 13, 25, 0.88);
-      border: 1px solid rgba(56, 189, 248, 0.16);
-      border-radius: 18px; padding: 22px;
-      box-shadow: 0 14px 36px rgba(0,0,0,0.42);
+      background: rgba(7, 13, 17, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 12px; padding: 24px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.48);
       transition: border-color 0.18s ease, transform 0.18s ease;
     }
-    .card:hover { border-color: rgba(56,189,248,0.42); transform: translateY(-2px); }
+    .card:hover { border-color: rgba(160, 210, 224, 0.36); transform: translateY(-2px); }
     .card-tag {
-      display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.09em;
-      text-transform: uppercase; color: #7DD3FC; margin-bottom: 10px;
-      padding: 4px 10px; border-radius: 999px; background: rgba(14,165,233,0.12);
+      display: inline-block; font-size: 9.5px; font-weight: 600; letter-spacing: 0.12em;
+      text-transform: uppercase; color: #B8D4DC; margin-bottom: 12px;
+      padding: 4px 10px; border-radius: 4px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10);
     }
-    .card h3 { font-size: 18px; font-weight: 700; color: #F8FAFC; margin-bottom: 8px; }
-    .card p { font-size: 13.5px; line-height: 1.58; color: rgba(203,213,225,0.76); }
-    .card ul { margin-top: 12px; padding-left: 16px; color: rgba(203,213,225,0.82); font-size: 13px; line-height: 1.7; }
+    .card h3 { font-size: 17px; font-weight: 600; color: #F4F7F9; margin-bottom: 8px; }
+    .card p { font-size: 13px; line-height: 1.6; color: #8EA0A7; }
+    .card ul { margin-top: 12px; padding-left: 16px; color: #B8C7CC; font-size: 12.5px; line-height: 1.75; }
 
-    /* FAQ Accordion */
     .faq-item {
-      background: rgba(5, 13, 25, 0.88);
-      border: 1px solid rgba(148,163,184,0.16);
-      border-radius: 14px; overflow: hidden;
+      background: rgba(7, 13, 17, 0.88);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 10px; overflow: hidden;
     }
     .faq-q {
       width: 100%; text-align: left; appearance: none; border: none; background: transparent;
-      color: #F8FAFC; font-size: 14.5px; font-weight: 600; padding: 16px 20px;
+      color: #F4F7F9; font-size: 14px; font-weight: 500; padding: 16px 20px;
       display: flex; justify-content: space-between; align-items: center; cursor: pointer;
     }
-    .faq-q span.ico { color: #38BDF8; font-size: 18px; font-weight: 400; }
+    .faq-q span.ico { color: #9CC6D0; font-size: 18px; font-weight: 300; }
     .faq-a {
       display: none; padding: 0 20px 16px 20px;
-      font-size: 13.5px; line-height: 1.62; color: rgba(203,213,225,0.78);
+      font-size: 13px; line-height: 1.62; color: #8EA0A7;
     }
     .faq-item.open .faq-a { display: block; }
-    .faq-item.open { border-color: rgba(56,189,248,0.38); }
+    .faq-item.open { border-color: rgba(160,210,224,0.34); }
 
-    @media (max-width: 900px) {
-      .nav { padding: 14px 16px; flex-wrap: wrap; gap: 10px; }
-      .nav-pill { order: 3; width: 100%; overflow-x: auto; justify-content: flex-start; }
-      #view-inicio { padding: 120px 22px 64px 22px; }
-      .view { padding: 128px 20px 36px 20px; }
+    @media (max-width: 980px) {
+      .nav { padding: 16px 18px; }
+      .nav-pill { top: 62px; max-width: calc(100vw - 24px); overflow-x: auto; justify-content: flex-start; }
+      .nav-right-spacer { width: 140px; }
+      #view-inicio { padding: 148px 22px 40px 22px; }
+      .view { padding: 138px 20px 36px 20px; }
       .grid-3, .grid-2 { grid-template-columns: 1fr; }
-      .hero-foot { left: 22px; right: 20px; flex-direction: column; align-items: flex-start; gap: 6px; }
     }
   </style>
 </head>
@@ -2241,114 +2287,105 @@ if st.session_state["user"] is None:
   <div class="stage">
     <canvas id="scene"></canvas>
 
-    <!-- NEW UNIFIED FULLSCREEN NAVBAR -->
+    <!-- EXACT DEXCODERS HEADER WITH ATLAS CLOUD + ORIGINAL DOCK LOGO -->
     <nav class="nav">
-      <div class="brand" data-go="inicio">
-        <span class="orb-mini"></span>
-        <span>ATLAS<span class="ac">Core</span></span>
+      <div class="nav-left brand" data-go="inicio">
+        <svg viewBox="0 0 120 120" width="26" height="26" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>
+        <div><strong>Atlas</strong><span class="thin"> Cloud</span></div>
       </div>
+
       <div class="nav-pill">
         <button class="nav-btn on" data-go="inicio">Inicio</button>
+        <button class="nav-btn" data-go="planes">Planes</button>
         <button class="nav-btn" data-go="motores">Motores</button>
-        <button class="nav-btn" data-go="estrategias">Estrategias</button>
         <button class="nav-btn" data-go="compania">Compañía</button>
         <button class="nav-btn" data-go="faq">FAQ</button>
         <button class="nav-btn" data-go="soporte">Soporte</button>
       </div>
-      <div class="auth-pill">
-        <button class="auth-btn" id="btnLogin">Iniciar sesión</button>
-        <span class="auth-sep">|</span>
-        <button class="auth-btn primary" id="btnRegister">Registrarse</button>
-      </div>
+
+      <div class="nav-right-spacer"></div>
     </nav>
 
     <div class="views">
       <!-- 1. INICIO -->
       <section class="view active" id="view-inicio">
         <div class="hero-box">
-          <div class="hero-badge"><span class="dot-live"></span> Rojas Corporation · Motor Cuantitativo</div>
-          <h1 class="headline">Trading Inteligente<br/>Potenciado por <span class="g">IA</span></h1>
+          <h1 class="headline">
+            Super Inteligente <span class="hi">IA</span><br/>
+            Potenciado <span class="hi">Trading BOT</span>
+          </h1>
           <p class="sub">
-            Ejecución segura, análisis multi-confluencia en tiempo real y control total para Spot, Futuros y OTC con ATLAS.
+            Trading simple, seguro y líquido en Spot, Futuros y OTC con el motor cuantitativo de Atlas Cloud.
           </p>
-          <div class="cta-row">
-            <button class="cta-main" id="ctaStart">Comenzar ahora</button>
-            <button class="cta-ghost" data-go="motores">Explorar motores</button>
-          </div>
         </div>
       </section>
 
-      <!-- 2. MOTORES -->
-      <section class="view" id="view-motores">
+      <!-- 2. PLANES -->
+      <section class="view" id="view-planes">
         <div class="panel-wrap">
           <div>
-            <div class="sec-eyebrow">Arquitectura modular</div>
-            <h2 class="sec-title">Motores de Ejecución ATLAS</h2>
-            <p class="sec-sub">Tres entornos independientes diseñados para analizar liquidez, validar señales y ejecutar con gestión de riesgo real.</p>
+            <div class="sec-eyebrow">Acceso y modos</div>
+            <h2 class="sec-title">Planes Atlas Cloud</h2>
+            <p class="sec-sub">Empieza probando en modo DEMO sin riesgo y escala cuando tu estrategia y tu Worker estén listos.</p>
           </div>
           <div class="grid-3">
             <div class="card">
-              <div class="card-tag">Mercado Live</div>
-              <h3>Motor Spot</h3>
-              <p>Lectura de velas japonesas y precios en vivo con feed dual (`data-api.binance.vision` + respaldo en navegador) para evitar bloqueos regionales.</p>
+              <div class="card-tag">Inicio</div>
+              <h3>Demo Sandbox</h3>
+              <p>Ideal para validar señales en vivo, calibrar parámetros y probar el panel de rendimiento con datos reales de mercado.</p>
               <ul>
-                <li>Monitoreo continuo de pares BTC, ETH y altcoins</li>
-                <li>Lectura limpia de momentum y volumen</li>
-                <li>Registro honesto de métricas reales</li>
+                <li>Acceso a Spot y Futuros en vivo</li>
+                <li>Worker en modo `dry_run: true`</li>
+                <li>Sin arriesgar capital real</li>
               </ul>
             </div>
             <div class="card">
-              <div class="card-tag">Apalancamiento</div>
-              <h3>Motor Futuros</h3>
-              <p>Seguimiento de estructura intradía, tendencia y zonas de liquidez para entradas con relación riesgo/beneficio definida.</p>
+              <div class="card-tag">Activo</div>
+              <h3>Atlas Pro</h3>
+              <p>Configuración completa de bots multi-confluencia con conexión a IQ Option, ExNova o Quotex (SSID en memoria).</p>
               <ul>
-                <li>Filtros de tendencia y volatilidad</li>
-                <li>Control de stop loss y take profit</li>
-                <li>Panel unificado dentro de la app</li>
+                <li>Gestión de riesgo diaria estricta</li>
+                <li>Métricas honestas de historial</li>
+                <li>Extensión OTC v15 sincronizada</li>
               </ul>
             </div>
             <div class="card">
-              <div class="card-tag">24/7 Independiente</div>
-              <h3>OTC & Worker</h3>
-              <p>Proceso autónomo (`atlas_worker.py`) separado de la interfaz web para operar sin depender de mantener pestañas abiertas.</p>
+              <div class="card-tag">24/7</div>
+              <h3>Worker Dedicado</h3>
+              <p>Ejecución continua e independiente en tu PC o VPS sin depender de tener pestañas del navegador abiertas.</p>
               <ul>
-                <li>Compatible con IQ Option, ExNova y Quotex (SSID)</li>
-                <li>Modo `dry_run` para pruebas seguras</li>
-                <li>Sincronización con extensión OTC v15</li>
+                <li>Baja latencia de análisis M1 / M5</li>
+                <li>Logs transparentes en tiempo real</li>
+                <li>Control total de tus llaves</li>
               </ul>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 3. ESTRATEGIAS -->
-      <section class="view" id="view-estrategias">
+      <!-- 3. MOTORES -->
+      <section class="view" id="view-motores">
         <div class="panel-wrap">
           <div>
-            <div class="sec-eyebrow">Lógica cuantitativa</div>
-            <h2 class="sec-title">Estrategias Multi-Confluencia</h2>
-            <p class="sec-sub">Cada señal pasa por filtros técnicos reales antes de habilitar una entrada. Sin promesas falsas ni tasas inventadas.</p>
+            <div class="sec-eyebrow">Arquitectura</div>
+            <h2 class="sec-title">Motores Cuantitativos</h2>
+            <p class="sec-sub">Tres módulos separados para lectura de liquidez, filtros de tendencia y ejecución automatizada.</p>
           </div>
-          <div class="grid-2">
+          <div class="grid-3">
             <div class="card">
-              <div class="card-tag">Confluencia Core</div>
-              <h3>RSI + EMA + MACD</h3>
-              <p>Combina fuerza relativa, cruces de medias exponenciales y divergencia de momentum para evitar entradas contra tendencia.</p>
+              <div class="card-tag">Spot</div>
+              <h3>Live Feed Dual</h3>
+              <p>Lectura de velas japonesas y ticker en tiempo real usando `data-api.binance.vision` más respaldo directo en navegador.</p>
             </div>
             <div class="card">
-              <div class="card-tag">Volatilidad</div>
-              <h3>Bollinger Breakout</h3>
-              <p>Detecta compresión de rango y expansiones con confirmación de cuerpo de vela para filtrar rupturas falsas.</p>
+              <div class="card-tag">Futuros</div>
+              <h3>Estructura Intradía</h3>
+              <p>Filtros de momentum (RSI, EMA, MACD) y rupturas de volatilidad con control de riesgo/beneficio.</p>
             </div>
             <div class="card">
-              <div class="card-tag">Acción del Precio</div>
-              <h3>Soportes, Resistencias y Mechas</h3>
-              <p>Identifica rechazos institucionales y zonas de reacción repetida en temporalidades cortas (M1 / M5) y medias.</p>
-            </div>
-            <div class="card">
-              <div class="card-tag">Protección</div>
-              <h3>Gestión de Riesgo Estricta</h3>
-              <p>Límites configurables de pérdida diaria, bloqueo de entradas sin conexión activa de bróker y auditoría de cada operación.</p>
+              <div class="card-tag">OTC</div>
+              <h3>Confluencia & Worker</h3>
+              <p>Evaluación multi-confluencia de velas en `atlas_worker.py` separada de la interfaz web para máxima estabilidad.</p>
             </div>
           </div>
         </div>
@@ -2359,19 +2396,19 @@ if st.session_state["user"] is None:
         <div class="panel-wrap">
           <div>
             <div class="sec-eyebrow">Rojas Corporation</div>
-            <h2 class="sec-title">Ingeniería Transparente para Traders</h2>
-            <p class="sec-sub">ATLAS nace para ofrecer una plataforma seria, rápida y modular donde cada número mostrado proviene de datos reales de mercado o de tu propia cuenta.</p>
+            <h2 class="sec-title">Atlas Cloud</h2>
+            <p class="sec-sub">Construimos herramientas de trading directas, rápidas y transparentes. Sin tasas de éxito inventadas ni promesas falsas.</p>
           </div>
           <div class="grid-2">
             <div class="card">
-              <div class="card-tag">Principio #1</div>
-              <h3>Cero datos simulados</h3>
-              <p>El panel de Rendimiento y el historial de Wallet muestran exclusivamente operaciones y métricas verificadas. Cuando no hay operaciones, muestra `0`.</p>
+              <div class="card-tag">Transparencia</div>
+              <h3>Métricas 100% reales</h3>
+              <p>Cada número del panel de Rendimiento y Wallet proviene exclusivamente de operaciones registradas. Cuando no hay datos, muestra `0`.</p>
             </div>
             <div class="card">
-              <div class="card-tag">Principio #2</div>
-              <h3>Seguridad de credenciales</h3>
-              <p>Las sesiones de bróker (incluido SSID de Quotex) se manejan en memoria y nunca se exponen en texto público dentro de la interfaz.</p>
+              <div class="card-tag">Seguridad</div>
+              <h3>Sesiones aisladas</h3>
+              <p>Las credenciales y tokens SSID de Quotex se mantienen en memoria y nunca se muestran en texto público.</p>
             </div>
           </div>
         </div>
@@ -2382,23 +2419,19 @@ if st.session_state["user"] is None:
         <div class="panel-wrap">
           <div>
             <div class="sec-eyebrow">Preguntas frecuentes</div>
-            <h2 class="sec-title">Respuestas Claras</h2>
+            <h2 class="sec-title">Respuestas Directas</h2>
           </div>
           <div class="faq-item open">
-            <button class="faq-q">¿Puedo operar 24/7 con la web cerrada? <span class="ico">−</span></button>
-            <div class="faq-a">La web en Streamlit Cloud se duerme si no hay pestañas abiertas. Para operar 24/7 de forma autónoma se usa el <b>Worker independiente</b> (`atlas_worker.py`) corriendo en tu PC o servidor VPS.</div>
+            <button class="faq-q">¿Cómo entro a iniciar sesión o registrarme? <span class="ico">−</span></button>
+            <div class="faq-a">Haz clic en <b>INICIAR SESIÓN</b> o <b>REGISTRARSE</b> en la esquina superior derecha para abrir tu acceso real de Atlas Cloud.</div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q">¿El bot opera con la web cerrada? <span class="ico">+</span></button>
+            <div class="faq-a">Sí, mediante el <b>Worker 24/7 independiente</b> (`atlas_worker.py`) corriendo en tu PC o servidor VPS.</div>
           </div>
           <div class="faq-item">
             <button class="faq-q">¿Qué brókers son compatibles? <span class="ico">+</span></button>
-            <div class="faq-a">IQ Option y ExNova soportan conexión directa; Quotex funciona mediante token de sesión SSID en memoria debido a su protección Cloudflare.</div>
-          </div>
-          <div class="faq-item">
-            <button class="faq-q">¿Cómo funciona la prueba segura? <span class="ico">+</span></button>
-            <div class="faq-a">Puedes iniciar con cuenta DEMO y el modo <code>dry_run: true</code> en el Worker para validar la lectura de velas y las señales antes de arriesgar capital real.</div>
-          </div>
-          <div class="faq-item">
-            <button class="faq-q">¿Dónde entro a mi panel? <span class="ico">+</span></button>
-            <div class="faq-a">Usa los botones <b>Iniciar sesión</b> o <b>Registrarse</b> en la esquina superior derecha para entrar directamente a tu workspace.</div>
+            <div class="faq-a">IQ Option, ExNova (login directo) y Quotex mediante token SSID en memoria.</div>
           </div>
         </div>
       </section>
@@ -2407,44 +2440,30 @@ if st.session_state["user"] is None:
       <section class="view" id="view-soporte">
         <div class="panel-wrap">
           <div>
-            <div class="sec-eyebrow">Atención directa</div>
-            <h2 class="sec-title">Soporte y Acceso</h2>
-            <p class="sec-sub">¿Necesitas ayuda configurando el Worker 24/7, la extensión OTC o tu cuenta? Usa los canales oficiales.</p>
+            <div class="sec-eyebrow">Soporte</div>
+            <h2 class="sec-title">Asistencia Técnica</h2>
+            <p class="sec-sub">Ayuda directa con la instalación del Worker, la extensión OTC v15 y la configuración de tu workspace.</p>
           </div>
           <div class="grid-2">
             <div class="card">
               <div class="card-tag">Acceso</div>
-              <h3>Entrar a tu cuenta</h3>
-              <p>Accede al panel de control completo con Rendimiento, Spot, Futuros, Mis BOTs, Configuración y Wallet.</p>
-              <div class="cta-row" style="margin-top:16px;">
-                <button class="cta-main" id="btnLoginSupport">Iniciar sesión</button>
-                <button class="cta-ghost" id="btnRegSupport">Crear cuenta</button>
-              </div>
+              <h3>Tu cuenta Atlas Cloud</h3>
+              <p>Usa los botones superiores derechos <b>INICIAR SESIÓN</b> o <b>REGISTRARSE</b> para entrar al panel completo.</p>
             </div>
-            <div class="card">
-              <div class="card-tag">Canales</div>
-              <h3>Asistencia técnica</h3>
-              <p>Soporte directo para instalación en Linux/Windows, conexión de brókers y sincronización con GitHub.</p>
-              <div class="cta-row" style="margin-top:16px;" id="supportWaBox"></div>
+            <div class="card" id="supportWaCard">
+              <div class="card-tag">Contacto</div>
+              <h3>Canal directo</h3>
+              <p>Soporte para despliegue en Linux, Windows y sincronización con GitHub.</p>
             </div>
           </div>
         </div>
       </section>
     </div>
-
-    <div class="hero-foot">
-      <div>ATLAS · Rojas Corporation</div>
-      <div class="specs">
-        <span><b>Spot</b> · Live Feed</span>
-        <span><b>Futuros</b> · Intradía</span>
-        <span><b>OTC</b> · Worker 24/7</span>
-      </div>
-    </div>
   </div>
 
   <script>
     (function(){
-      // --- 1. NAVIGATION (instant SPA tabs + real auth jump) ---
+      // --- 1. SPA TABS ---
       const views = document.querySelectorAll('.view');
       const navBtns = document.querySelectorAll('.nav-btn');
       function goView(name){
@@ -2454,40 +2473,6 @@ if st.session_state["user"] is None:
       document.querySelectorAll('[data-go]').forEach(el => {
         el.addEventListener('click', () => goView(el.dataset.go));
       });
-
-      function goAuth(mode){
-        try {
-          const topUrl = new URL(window.top.location.href);
-          topUrl.searchParams.set('lt', mode);
-          window.top.location.href = topUrl.toString();
-        } catch(e) {
-          try {
-            window.parent.location.search = '?lt=' + encodeURIComponent(mode);
-          } catch(e2) {
-            window.location.search = '?lt=' + encodeURIComponent(mode);
-          }
-        }
-      }
-      ['btnLogin','btnLoginSupport'].forEach(id => {
-        const el = document.getElementById(id); if (el) el.addEventListener('click', () => goAuth('login'));
-      });
-      ['btnRegister','ctaStart','btnRegSupport'].forEach(id => {
-        const el = document.getElementById(id); if (el) el.addEventListener('click', () => goAuth('register'));
-      });
-
-      // Optional WhatsApp link in Support
-      const waHref = "__WA_HREF__";
-      if (waHref) {
-        const box = document.getElementById('supportWaBox');
-        if (box) {
-          const a = document.createElement('a');
-          a.href = waHref; a.target = '_blank'; a.className = 'cta-main';
-          a.style.textDecoration = 'none'; a.textContent = 'Abrir WhatsApp';
-          box.appendChild(a);
-        }
-      }
-
-      // FAQ Accordion
       document.querySelectorAll('.faq-q').forEach(btn => {
         btn.addEventListener('click', () => {
           const item = btn.parentElement;
@@ -2496,39 +2481,55 @@ if st.session_state["user"] is None:
         });
       });
 
-      // --- 2. ULTRA-FAST 60FPS 3D CANVAS (cached static track + capped DPR + zero gradient spam) ---
+      const waHref = "__WA_HREF__";
+      if (waHref) {
+        const c = document.getElementById('supportWaCard');
+        if (c) {
+          const a = document.createElement('a');
+          a.href = waHref; a.target = '_blank';
+          a.textContent = 'Abrir WhatsApp →';
+          a.style.cssText = 'display:inline-block;margin-top:14px;color:#B8DCE4;font-size:13px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,0.22);padding:8px 16px;border-radius:4px;';
+          c.appendChild(a);
+        }
+      }
+
+      // --- 2. EXACT DEXCODERS 3D SCENE (METALLIC S-TRACK + OPEN LAPTOP + CIRCUIT LINES + WIREFRAME CUBES) ---
+      // Ultra-fast 60fps: cached offscreen track/laptop + capped DPR <= 1.5
       const cv = document.getElementById("scene");
       const ctx = cv.getContext("2d", { alpha: true });
       const bgCv = document.createElement("canvas");
       const bgCtx = bgCv.getContext("2d");
 
       let W = 0, H = 0, dpr = 1;
-      const TRACK_N = 64;
-      let trackPts = [];
+      const N_SEG = 72;
+      let pts = [];
 
-      function computeTrack(){
-        trackPts = new Array(TRACK_N + 1);
-        const p0x = W * 0.14, p0y = H * 1.05;
-        const p1x = W * 0.34, p1y = H * 0.64;
-        const p2x = W * 0.66, p2y = H * 0.80;
-        const p3x = W * 0.99, p3y = H * 0.34;
-        for (let i = 0; i <= TRACK_N; i++) {
-          const u = i / TRACK_N;
+      function buildTrackPoints(){
+        pts = new Array(N_SEG + 1);
+        // Smooth S-curve matching DexCoders: bottom center-left -> through laptop -> dips right -> exits right
+        const p0x = W * 0.34, p0y = H * 1.04;
+        const p1x = W * 0.56, p1y = H * 0.86;
+        const p2x = W * 0.62, p2y = H * 0.50;
+        const p3x = W * 1.03, p3y = H * 0.74;
+        for (let i = 0; i <= N_SEG; i++) {
+          const u = i / N_SEG;
           const m = 1 - u;
           const x = m*m*m*p0x + 3*m*m*u*p1x + 3*m*u*u*p2x + u*u*u*p3x;
           const y = m*m*m*p0y + 3*m*m*u*p1y + 3*m*u*u*p2y + u*u*u*p3y;
           const tx = 3*m*m*(p1x-p0x) + 6*m*u*(p2x-p1x) + 3*u*u*(p3x-p2x);
           const ty = 3*m*m*(p1y-p0y) + 6*m*u*(p2y-p1y) + 3*u*u*(p3y-p2y);
           const tl = Math.hypot(tx, ty) || 1;
-          trackPts[i] = { x, y, nx: -ty/tl, ny: tx/tl, hw: Math.min(54, W * 0.036) * (1 - u * 0.55) };
+          // Perspective width: wider near foreground, sleeker on far curve
+          const hw = (W * 0.052) * (1.0 - 0.52 * u) + 14;
+          pts[i] = { x, y, nx: -ty/tl, ny: tx/tl, hw };
         }
       }
 
       function sampleTrack(u){
-        const f = Math.max(0, Math.min(1, u)) * TRACK_N;
-        const i = Math.min(TRACK_N - 1, Math.floor(f));
+        const f = Math.max(0, Math.min(1, u)) * N_SEG;
+        const i = Math.min(N_SEG - 1, Math.floor(f));
         const a = f - i;
-        const p = trackPts[i], q = trackPts[i + 1];
+        const p = pts[i], q = pts[i + 1];
         return {
           x: p.x + (q.x - p.x) * a,
           y: p.y + (q.y - p.y) * a,
@@ -2538,64 +2539,276 @@ if st.session_state["user"] is None:
         };
       }
 
+      // Laptop center coordinates (anchored right on the S-curve crest)
+      function getLap(){
+        const p = sampleTrack(0.47);
+        const lw = Math.min(156, Math.max(96, W * 0.095));
+        return { cx: p.x - lw * 0.04, cy: p.y - 6, lw, lh: lw * 0.62 };
+      }
+
       function buildStaticCache(){
         bgCv.width = cv.width;
         bgCv.height = cv.height;
         bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         bgCtx.clearRect(0, 0, W, H);
 
-        // Horizon ambient glow
-        const hg = bgCtx.createRadialGradient(W * 0.62, H * 0.72, 10, W * 0.62, H * 0.72, W * 0.45);
-        hg.addColorStop(0, "rgba(14,165,233,0.16)");
-        hg.addColorStop(1, "rgba(0,0,0,0)");
-        bgCtx.fillStyle = hg;
+        const lap = getLap();
+
+        // Ambient teal floor mist pools beneath laptop and right curve
+        const m1 = bgCtx.createRadialGradient(lap.cx + 12, lap.cy + 14, 12, lap.cx + 12, lap.cy + 14, W * 0.24);
+        m1.addColorStop(0, "rgba(86, 178, 198, 0.24)");
+        m1.addColorStop(0.55, "rgba(24, 68, 82, 0.12)");
+        m1.addColorStop(1, "rgba(0,0,0,0)");
+        bgCtx.fillStyle = m1;
         bgCtx.fillRect(0, 0, W, H);
 
-        // Glass track ribbon
+        const rp = sampleTrack(0.84);
+        const m2 = bgCtx.createRadialGradient(rp.x, rp.y + 18, 10, rp.x, rp.y + 18, W * 0.18);
+        m2.addColorStop(0, "rgba(68, 152, 174, 0.20)");
+        m2.addColorStop(1, "rgba(0,0,0,0)");
+        bgCtx.fillStyle = m2;
+        bgCtx.fillRect(0, 0, W, H);
+
+        // Dark brushed metallic ribbon side wall (gives thick 3D depth like the video!)
+        const depth = Math.max(18, H * 0.028);
         bgCtx.beginPath();
-        for (let i = 0; i <= TRACK_N; i++) {
-          const p = trackPts[i];
+        for (let i = 0; i <= N_SEG; i++) {
+          const p = pts[i];
           const x = p.x + p.nx * p.hw, y = p.y + p.ny * p.hw;
           if (i === 0) bgCtx.moveTo(x, y); else bgCtx.lineTo(x, y);
         }
-        for (let i = TRACK_N; i >= 0; i--) {
-          const p = trackPts[i];
+        for (let i = N_SEG; i >= 0; i--) {
+          const p = pts[i];
+          bgCtx.lineTo(p.x + p.nx * p.hw, p.y + p.ny * p.hw + depth);
+        }
+        bgCtx.closePath();
+        const sg = bgCtx.createLinearGradient(W * 0.35, H * 0.95, W, H * 0.65);
+        sg.addColorStop(0, "rgba(22, 42, 50, 0.95)");
+        sg.addColorStop(0.45, "rgba(56, 98, 112, 0.85)");
+        sg.addColorStop(1, "rgba(18, 34, 42, 0.90)");
+        bgCtx.fillStyle = sg;
+        bgCtx.fill();
+
+        // Crisp vertical metallic ribs along the curved conveyor side wall
+        bgCtx.strokeStyle = "rgba(195, 232, 242, 0.22)";
+        bgCtx.lineWidth = 1;
+        bgCtx.beginPath();
+        for (let i = 1; i < N_SEG; i++) {
+          const p = pts[i];
+          const x = p.x + p.nx * p.hw, y = p.y + p.ny * p.hw;
+          bgCtx.moveTo(x, y + 1);
+          bgCtx.lineTo(x, y + depth - 1);
+        }
+        bgCtx.stroke();
+
+        // Top glossy obsidian glass deck
+        bgCtx.beginPath();
+        for (let i = 0; i <= N_SEG; i++) {
+          const p = pts[i];
+          const x = p.x + p.nx * p.hw, y = p.y + p.ny * p.hw;
+          if (i === 0) bgCtx.moveTo(x, y); else bgCtx.lineTo(x, y);
+        }
+        for (let i = N_SEG; i >= 0; i--) {
+          const p = pts[i];
           bgCtx.lineTo(p.x - p.nx * p.hw, p.y - p.ny * p.hw);
         }
         bgCtx.closePath();
-        const rg = bgCtx.createLinearGradient(W * 0.14, H, W, H * 0.34);
-        rg.addColorStop(0, "rgba(5,16,28,0.88)");
-        rg.addColorStop(0.5, "rgba(14,38,62,0.52)");
-        rg.addColorStop(1, "rgba(56,189,248,0.18)");
-        bgCtx.fillStyle = rg;
+        const dg = bgCtx.createLinearGradient(W * 0.36, H, W, H * 0.56);
+        dg.addColorStop(0, "rgba(4, 12, 16, 0.98)");
+        dg.addColorStop(0.35, "rgba(14, 34, 42, 0.92)");
+        dg.addColorStop(0.62, "rgba(8, 22, 28, 0.94)");
+        dg.addColorStop(1, "rgba(16, 40, 48, 0.88)");
+        bgCtx.fillStyle = dg;
         bgCtx.fill();
 
-        // Crisp rails
-        const lanes = [-1, -0.35, 0.35, 1];
-        for (let l = 0; l < lanes.length; l++) {
-          const lane = lanes[l];
+        // Subtle inner longitudinal sheen rails
+        [-0.45, 0.45].forEach(lane => {
           bgCtx.beginPath();
-          for (let i = 0; i <= TRACK_N; i++) {
-            const p = trackPts[i];
+          for (let i = 0; i <= N_SEG; i++) {
+            const p = pts[i];
             const x = p.x + p.nx * p.hw * lane, y = p.y + p.ny * p.hw * lane;
             if (i === 0) bgCtx.moveTo(x, y); else bgCtx.lineTo(x, y);
           }
-          const isEdge = Math.abs(lane) === 1;
-          bgCtx.strokeStyle = isEdge ? "rgba(186,230,253,0.68)" : "rgba(56,189,248,0.18)";
-          bgCtx.lineWidth = isEdge ? 1.5 : 0.9;
+          bgCtx.strokeStyle = "rgba(180, 225, 238, 0.14)";
+          bgCtx.lineWidth = 1;
           bgCtx.stroke();
+        });
+
+        // Cold metallic silver edge rim highlights (front + back)
+        [1, -1].forEach(edge => {
+          bgCtx.beginPath();
+          for (let i = 0; i <= N_SEG; i++) {
+            const p = pts[i];
+            const x = p.x + p.nx * p.hw * edge, y = p.y + p.ny * p.hw * edge;
+            if (i === 0) bgCtx.moveTo(x, y); else bgCtx.lineTo(x, y);
+          }
+          bgCtx.strokeStyle = edge === 1 ? "rgba(220, 244, 250, 0.82)" : "rgba(140, 198, 212, 0.38)";
+          bgCtx.lineWidth = edge === 1 ? 1.6 : 1.0;
+          bgCtx.stroke();
+        });
+
+        // --- STATIC OPEN LAPTOP BASE & SCREEN FRAME (exact centerpiece of DexCoders video) ---
+        const { cx, cy, lw, lh } = lap;
+        // Soft shadow under laptop
+        bgCtx.fillStyle = "rgba(0,0,0,0.65)";
+        bgCtx.beginPath();
+        bgCtx.ellipse(cx + 6, cy + 28, lw * 0.62, 12, 0, 0, Math.PI * 2);
+        bgCtx.fill();
+
+        // Keyboard deck (perspective trapezoid flat on conveyor)
+        bgCtx.beginPath();
+        bgCtx.moveTo(cx - lw * 0.48, cy + 2);
+        bgCtx.lineTo(cx + lw * 0.48, cy + 2);
+        bgCtx.lineTo(cx + lw * 0.60, cy + 27);
+        bgCtx.lineTo(cx - lw * 0.56, cy + 27);
+        bgCtx.closePath();
+        const kg = bgCtx.createLinearGradient(cx, cy + 2, cx, cy + 27);
+        kg.addColorStop(0, "rgba(125, 190, 206, 0.86)");
+        kg.addColorStop(0.5, "rgba(42, 82, 96, 0.94)");
+        kg.addColorStop(1, "rgba(16, 36, 44, 0.98)");
+        bgCtx.fillStyle = kg;
+        bgCtx.fill();
+        bgCtx.strokeStyle = "rgba(220, 244, 250, 0.72)";
+        bgCtx.lineWidth = 1.1;
+        bgCtx.stroke();
+
+        // Keyboard micro-keys grid
+        bgCtx.fillStyle = "rgba(10, 26, 34, 0.82)";
+        for (let r = 0; r < 4; r++) {
+          const t = (r + 0.5) / 4.8;
+          const yk = cy + 4 + t * 18;
+          const span = lw * (0.86 + t * 0.14);
+          for (let c = 0; c < 11; c++) {
+            const xk = cx - span / 2 + (c / 10.6) * span;
+            bgCtx.fillRect(xk, yk, (span / 13.5), 2.5);
+          }
         }
+        // Subtle glowing touchpad
+        bgCtx.fillStyle = "rgba(180, 232, 244, 0.22)";
+        bgCtx.fillRect(cx - lw * 0.11, cy + 21, lw * 0.22, 4);
+
+        // Laptop open screen lid
+        bgCtx.beginPath();
+        bgCtx.moveTo(cx - lw * 0.48, cy + 2);
+        bgCtx.lineTo(cx - lw * 0.44, cy - lh);
+        bgCtx.lineTo(cx + lw * 0.46, cy - lh);
+        bgCtx.lineTo(cx + lw * 0.48, cy + 2);
+        bgCtx.closePath();
+        bgCtx.fillStyle = "rgba(6, 16, 22, 0.95)";
+        bgCtx.fill();
+        bgCtx.strokeStyle = "rgba(205, 235, 242, 0.58)";
+        bgCtx.lineWidth = 1.4;
+        bgCtx.stroke();
+
+        // Inner screen subtle teal-white glow rim
+        bgCtx.fillStyle = "rgba(18, 48, 58, 0.36)";
+        bgCtx.fillRect(cx - lw * 0.41, cy - lh + 6, lw * 0.83, lh - 12);
       }
 
-      // Reusable cube floor bloom sprite (no per-frame gradient allocation!)
+      // Reusable glow sprite (zero per-frame gradient allocations!)
       const glowCv = document.createElement("canvas");
-      glowCv.width = 128; glowCv.height = 64;
+      glowCv.width = 96; glowCv.height = 48;
       const gCtx = glowCv.getContext("2d");
-      const gg = gCtx.createRadialGradient(64, 32, 2, 64, 32, 60);
-      gg.addColorStop(0, "rgba(56,189,248,0.42)");
+      const gg = gCtx.createRadialGradient(48, 24, 2, 48, 24, 44);
+      gg.addColorStop(0, "rgba(175, 230, 242, 0.45)");
       gg.addColorStop(1, "rgba(0,0,0,0)");
       gCtx.fillStyle = gg;
-      gCtx.fillRect(0, 0, 128, 64);
+      gCtx.fillRect(0, 0, 96, 48);
+
+      // Animated wireframe glass micro-cube (matching silver robotic data cubes in video)
+      function drawGlassCube(x, y, s, alpha){
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(glowCv, -s * 1.45, s * 0.15, s * 2.9, s * 0.95);
+
+        const h = s * 0.48, dx = s * 0.82;
+        // Frosted inner dark core
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 0.92); ctx.lineTo(dx, -s * 0.92 + h);
+        ctx.lineTo(dx, s * 0.36); ctx.lineTo(0, s * 0.36 + h);
+        ctx.lineTo(-dx, s * 0.36); ctx.lineTo(-dx, -s * 0.92 + h);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(14, 30, 38, 0.88)";
+        ctx.fill();
+
+        // Top metallic specular face
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 0.92); ctx.lineTo(dx, -s * 0.92 + h);
+        ctx.lineTo(0, -s * 0.92 + h * 2); ctx.lineTo(-dx, -s * 0.92 + h);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(210, 235, 242, 0.18)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(235, 248, 252, 0.82)";
+        ctx.lineWidth = 1.1; ctx.stroke();
+
+        // Crisp vertical chrome pillars
+        ctx.beginPath();
+        ctx.moveTo(-dx, -s * 0.92 + h); ctx.lineTo(-dx, s * 0.36);
+        ctx.moveTo(0, -s * 0.92 + h * 2); ctx.lineTo(0, s * 0.36 + h);
+        ctx.moveTo(dx, -s * 0.92 + h); ctx.lineTo(dx, s * 0.36);
+        ctx.moveTo(-dx, s * 0.36); ctx.lineTo(0, s * 0.36 + h); ctx.lineTo(dx, s * 0.36);
+        ctx.strokeStyle = "rgba(195, 226, 236, 0.65)";
+        ctx.lineWidth = 1.0; ctx.stroke();
+
+        // Tiny glowing internal micro-bars
+        ctx.fillStyle = "rgba(220, 246, 252, 0.72)";
+        ctx.fillRect(-dx * 0.45, -s * 0.15, dx * 0.18, s * 0.38);
+        ctx.fillRect(dx * 0.22, -s * 0.28, dx * 0.16, s * 0.46);
+        ctx.restore();
+      }
+
+      // Animated holographic circuit wireframe grid + floating glass nodes inside laptop screen
+      function drawLaptopScreenLive(t){
+        const lap = getLap();
+        const sx = lap.cx - lap.lw * 0.39;
+        const sy = lap.cy - lap.lh + 8;
+        const sw = lap.lw * 0.79;
+        const sh = lap.lh - 15;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(sx, sy, sw, sh);
+        ctx.clip();
+
+        // Crisp orthogonal circuit lines animating smoothly (matches f_07.jpg!)
+        ctx.strokeStyle = "rgba(222, 244, 250, 0.62)";
+        ctx.lineWidth = 1.0;
+        const phase = (t * 0.65) % 1;
+        ctx.beginPath();
+        for (let r = 0; r < 5; r++) {
+          const ly = sy + 10 + (r / 4) * (sh - 20);
+          ctx.moveTo(sx + 4, ly);
+          ctx.lineTo(sx + sw * (0.28 + 0.68 * ((phase + r * 0.21) % 1)), ly);
+        }
+        for (let c = 0; c < 6; c++) {
+          const lx = sx + 12 + (c / 5) * (sw - 24);
+          ctx.moveTo(lx, sy + sh - 4);
+          ctx.lineTo(lx, sy + 6 + (sh - 16) * (0.15 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.1 + c * 1.3))));
+        }
+        ctx.stroke();
+
+        // Floating glowing circuit nodes & mini glass diamonds
+        for (let i = 0; i < 8; i++) {
+          const nx = sx + sw * (0.14 + 0.72 * ((i * 0.37 + t * 0.04) % 1));
+          const ny = sy + sh * (0.18 + 0.64 * (0.5 + 0.5 * Math.sin(t * 1.2 + i * 1.7)));
+          ctx.fillStyle = "rgba(240, 250, 255, 0.92)";
+          ctx.fillRect(nx - 2, ny - 2, 4, 4);
+        }
+        ctx.restore();
+
+        // Subtle floating silver particles rising just off the laptop screen (matches f_02.jpg!)
+        ctx.fillStyle = "rgba(218, 242, 250, 0.55)";
+        for (let p = 0; p < 10; p++) {
+          const life = (t * 0.28 + p * 0.1) % 1;
+          const px = lap.cx + (Math.sin(p * 2.1 + t * 0.6) * lap.lw * 0.28) + life * 16;
+          const py = (lap.cy - lap.lh * 0.5) - life * (lap.lh * 0.85);
+          const sz = (1 - life) * 3.0 + 1.0;
+          ctx.globalAlpha = Math.sin(life * Math.PI) * 0.7;
+          ctx.fillRect(px, py, sz, sz);
+        }
+        ctx.globalAlpha = 1;
+      }
 
       function resize(){
         dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -2604,96 +2817,18 @@ if st.session_state["user"] is None:
         cv.width = Math.round(W * dpr);
         cv.height = Math.round(H * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        computeTrack();
+        buildTrackPoints();
         buildStaticCache();
       }
       resize();
-      let resizeTimer = null;
+      let rt = null;
       window.addEventListener("resize", () => {
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(resize, 90);
+        clearTimeout(rt);
+        rt = setTimeout(resize, 90);
       });
 
-      function drawCube(x, y, s, alpha){
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(glowCv, -s * 1.4, s * 0.25, s * 2.8, s * 0.9);
-        const h = s * 0.52, dx = s * 0.88;
-
-        ctx.beginPath();
-        ctx.moveTo(0, -s * 1.05); ctx.lineTo(dx, -s * 1.05 + h);
-        ctx.lineTo(0, -s * 1.05 + h * 2); ctx.lineTo(-dx, -s * 1.05 + h);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(186,230,253,0.18)"; ctx.fill();
-        ctx.strokeStyle = "rgba(186,230,253,0.75)"; ctx.lineWidth = 1.1; ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(-dx, -s * 1.05 + h); ctx.lineTo(0, -s * 1.05 + h * 2);
-        ctx.lineTo(0, s * 0.58); ctx.lineTo(-dx, s * 0.58 - h);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(8,24,44,0.84)"; ctx.fill();
-        ctx.strokeStyle = "rgba(56,189,248,0.45)"; ctx.lineWidth = 1.0; ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(dx, -s * 1.05 + h); ctx.lineTo(0, -s * 1.05 + h * 2);
-        ctx.lineTo(0, s * 0.58); ctx.lineTo(dx, s * 0.58 - h);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(14,42,72,0.72)"; ctx.fill();
-        ctx.strokeStyle = "rgba(125,211,252,0.62)"; ctx.lineWidth = 1.0; ctx.stroke();
-
-        ctx.fillStyle = "rgba(224,242,254,0.86)";
-        ctx.font = "700 " + Math.max(9, Math.round(s * 0.36)) + "px Inter,sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("AI", 0, -s * 0.04);
-        ctx.restore();
-      }
-
-      function drawMonolith(t){
-        const cx = W * 0.65, cy = H * 0.54 + Math.sin(t * 0.9) * 3;
-        const mw = Math.min(230, W * 0.17), mh = mw * 0.72;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.drawImage(glowCv, -mw * 1.1, -mh * 1.0, mw * 2.2, mh * 2.0);
-        ctx.transform(1, -0.14, 0, 1, 0, 0);
-
-        ctx.fillStyle = "rgba(5, 16, 30, 0.78)";
-        ctx.strokeStyle = "rgba(186, 230, 253, 0.56)";
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(-mw/2, -mh/2, mw, mh, 10);
-        else ctx.rect(-mw/2, -mh/2, mw, mh);
-        ctx.fill(); ctx.stroke();
-
-        ctx.strokeStyle = "rgba(148,163,184,0.10)"; ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        for (let i = 1; i < 6; i++) {
-          const gx = -mw/2 + (mw * i) / 6;
-          ctx.moveTo(gx, -mh/2 + 12); ctx.lineTo(gx, mh/2 - 12);
-        }
-        for (let j = 1; j < 4; j++) {
-          const gy = -mh/2 + (mh * j) / 4;
-          ctx.moveTo(-mw/2 + 12, gy); ctx.lineTo(mw/2 - 12, gy);
-        }
-        ctx.stroke();
-
-        const nBars = 16;
-        ctx.fillStyle = "rgba(125,211,252,0.40)";
-        ctx.beginPath();
-        for (let i = 0; i < nBars; i++) {
-          const px = -mw/2 + 18 + (i / (nBars - 1)) * (mw - 36);
-          const val = 0.25 + 0.58 * (0.5 + 0.5 * Math.sin(i * 0.55 - t * 1.4)) * (0.65 + 0.35 * (i / nBars));
-          const py = mh/2 - 18 - val * (mh - 42);
-          ctx.fillRect(px - 1.5, py, 3, (mh/2 - 18) - py);
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.strokeStyle = "#E0F2FE"; ctx.lineWidth = 1.9; ctx.stroke();
-        ctx.restore();
-      }
-
-      let rafId = null;
-      let t0 = performance.now();
-      let paused = false;
+      let rafId = null, paused = false;
+      const t0 = performance.now();
 
       function frame(now){
         if (paused) return;
@@ -2701,28 +2836,29 @@ if st.session_state["user"] is None:
         ctx.clearRect(0, 0, W, H);
         ctx.drawImage(bgCv, 0, 0, W, H);
 
-        // Travelling bright light pulse along outer rail
-        const pulseU = (t * 0.22) % 1;
+        // Soft animated light pulse sweeping along the front chrome rail
+        const pulseU = (t * 0.18) % 1;
         ctx.beginPath();
-        for (let s = 0; s <= 14; s++) {
-          const u = Math.max(0, Math.min(1, pulseU - 0.12 + (s / 14) * 0.12));
+        for (let s = 0; s <= 12; s++) {
+          const u = Math.max(0, Math.min(1, pulseU - 0.10 + (s / 12) * 0.10));
           const p = sampleTrack(u);
-          const x = p.x - p.nx * p.hw, y = p.y - p.ny * p.hw;
+          const x = p.x + p.nx * p.hw, y = p.y + p.ny * p.hw;
           if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
-        ctx.strokeStyle = "rgba(224,242,254,0.95)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
         ctx.lineWidth = 2.4; ctx.stroke();
 
-        drawMonolith(t);
+        // Live circuit animation inside the laptop screen
+        drawLaptopScreenLive(t);
 
-        const offs = [0.0, 0.33, 0.66];
-        for (let k = 0; k < 3; k++) {
-          const u = (t * 0.075 + offs[k]) % 1;
-          const p = sampleTrack(u);
-          const scale = 34 * (1 - u * 0.42);
-          const alpha = Math.min(1, Math.sin(u * Math.PI) * 1.4);
-          drawCube(p.x, p.y - 6, scale, alpha);
-        }
+        // Gliding metallic glass data cubes riding left & right along the S-track
+        const uLeft = (t * 0.055 + 0.12) % 0.40;
+        const pL = sampleTrack(uLeft);
+        drawGlassCube(pL.x - 4, pL.y - 8, 22 * (1 - uLeft * 0.35), Math.min(1, Math.sin((uLeft / 0.40) * Math.PI) * 1.6));
+
+        const uRight = 0.62 + ((t * 0.055 + 0.20) % 0.34);
+        const pR = sampleTrack(uRight);
+        drawGlassCube(pR.x, pR.y - 6, 15, Math.min(1, Math.sin(((uRight - 0.62) / 0.34) * Math.PI) * 1.6));
 
         rafId = requestAnimationFrame(frame);
       }
@@ -2733,7 +2869,6 @@ if st.session_state["user"] is None:
           if (rafId) cancelAnimationFrame(rafId);
         } else {
           paused = false;
-          t0 = performance.now() - (t0 ? 0 : 0);
           rafId = requestAnimationFrame(frame);
         }
       });
