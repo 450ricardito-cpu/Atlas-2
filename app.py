@@ -2317,190 +2317,197 @@ if st.session_state["user"] is None:
                     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
                     html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
                     .stage {
-                      position: relative; width: 100%; height: 660px; border-radius: 24px;
+                      position: relative; width: 100%; height: 610px; border-radius: 22px;
                       background:
-                        radial-gradient(ellipse 64% 64% at 50% 56%, rgba(16,185,129,0.22) 0%, rgba(4,47,36,0.28) 36%, rgba(2,10,8,0.96) 72%, #010403 100%),
-                        radial-gradient(circle at 14% 18%, rgba(16,185,129,0.12) 0%, transparent 40%),
-                        radial-gradient(circle at 86% 82%, rgba(20,184,166,0.10) 0%, transparent 42%);
-                      border: 1px solid rgba(74,222,128,0.16);
+                        radial-gradient(ellipse 68% 60% at 72% 58%, rgba(14,165,233,0.16) 0%, rgba(4,20,42,0.45) 45%, #02050A 100%),
+                        radial-gradient(circle at 12% 18%, rgba(56,189,248,0.10) 0%, transparent 42%),
+                        linear-gradient(145deg, #020408 0%, #05101F 55%, #020408 100%);
+                      border: 1px solid rgba(56,189,248,0.18);
                       overflow: hidden;
-                      display: flex; flex-direction: column; align-items: center; justify-content: center;
-                      box-shadow: 0 36px 110px rgba(0,0,0,0.88), inset 0 1px 0 rgba(167,243,208,0.14);
+                      box-shadow: 0 36px 96px rgba(0,0,0,0.88), inset 0 1px 0 rgba(186,230,253,0.12);
                     }
                     canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-                    .overlay {
-                      position: relative; z-index: 4; text-align: center;
-                      max-width: 820px; padding: 0 32px;
-                      margin-top: -18px;
-                      display: flex; flex-direction: column; align-items: center;
+                    .nav {
+                      position: relative; z-index: 5;
+                      display: flex; align-items: center; justify-content: space-between;
+                      padding: 20px 34px;
+                      border-bottom: 1px solid rgba(255,255,255,0.06);
+                    }
+                    .brand {
+                      display: flex; align-items: center; gap: 10px;
+                      font-size: 16px; font-weight: 800; letter-spacing: 0.04em; color: #F8FAFC;
+                    }
+                    .orb-mini {
+                      position: relative; width: 22px; height: 22px; border-radius: 50%;
+                      background: radial-gradient(circle at 32% 30%, #E0F2FE 0%, #38BDF8 40%, #0284C7 72%, #082F49 100%);
+                      box-shadow: 0 0 14px rgba(56,189,248,0.65);
+                      animation: orbPulse 2.6s ease-in-out infinite;
+                    }
+                    .orb-mini::after {
+                      content: ''; position: absolute; inset: -3px; border-radius: 50%;
+                      border: 1px solid rgba(56,189,248,0.48); border-top-color: transparent;
+                      animation: orbSpin 4.2s linear infinite;
+                    }
+                    @keyframes orbPulse { 0%,100%{transform:scale(0.96);} 50%{transform:scale(1.06);} }
+                    @keyframes orbSpin { from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
+                    .nav-links {
+                      display: flex; gap: 22px; font-size: 11px; font-weight: 600;
+                      letter-spacing: 0.09em; text-transform: uppercase; color: rgba(203,213,225,0.72);
+                    }
+                    .status-pill {
+                      font-size: 10.5px; font-weight: 700; padding: 6px 13px; border-radius: 999px;
+                      color: #7DD3FC; background: rgba(14,165,233,0.10);
+                      border: 1px solid rgba(56,189,248,0.34); letter-spacing: 0.06em;
+                    }
+                    .content {
+                      position: relative; z-index: 4;
+                      max-width: 560px; padding: 78px 0 0 42px;
                     }
                     .eyebrow {
-                      font-size: 11px; font-weight: 700; letter-spacing: 0.24em;
-                      color: #6EE7B7; text-transform: uppercase; margin-bottom: 20px;
-                      opacity: 0.92;
-                      text-shadow: 0 0 16px rgba(16,185,129,0.65);
+                      font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
+                      color: #38BDF8; text-transform: uppercase; margin-bottom: 16px;
                     }
                     .headline {
-                      font-size: clamp(38px, 5.4vw, 66px); font-weight: 700; line-height: 1.05;
-                      letter-spacing: -0.035em; color: #FFFFFF;
-                      text-shadow: 0 12px 46px rgba(0,0,0,0.88);
+                      font-size: clamp(36px, 4.6vw, 58px); font-weight: 700; line-height: 1.04;
+                      letter-spacing: -0.03em; color: #FFFFFF;
+                      text-shadow: 0 10px 40px rgba(0,0,0,0.85);
                     }
-                    .headline .accent {
-                      color: #4ADE80;
-                      text-shadow: 0 0 34px rgba(74,222,128,0.52);
+                    .headline span {
+                      background: linear-gradient(90deg, #E0F2FE 0%, #38BDF8 55%, #2DD4BF 100%);
+                      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
                     }
                     .sub {
-                      margin-top: 18px; max-width: 540px;
-                      font-size: 15.5px; line-height: 1.56; font-weight: 400;
-                      color: rgba(209,250,229,0.78);
-                      text-shadow: 0 2px 18px rgba(0,0,0,0.94);
+                      margin-top: 18px; max-width: 440px;
+                      font-size: 14.5px; line-height: 1.6; color: rgba(203,213,225,0.76);
                     }
-                    .cta {
-                      margin-top: 34px;
-                      display: inline-flex; align-items: center; gap: 16px;
-                      padding: 15px 30px; border-radius: 6px;
-                      background: linear-gradient(135deg, #4ADE80 0%, #22C55E 100%);
-                      color: #022C16; font-size: 14.5px; font-weight: 800;
-                      letter-spacing: 0.01em; border: none; cursor: pointer;
-                      box-shadow: 0 0 42px rgba(74,222,128,0.48), 0 12px 30px rgba(0,0,0,0.52);
-                      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+                    .metrics {
+                      margin-top: 32px; display: flex; gap: 26px;
+                      padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.08);
                     }
-                    .cta:hover {
-                      transform: translateY(-2px) scale(1.025);
-                      filter: brightness(1.08);
-                      box-shadow: 0 0 56px rgba(74,222,128,0.68), 0 16px 36px rgba(0,0,0,0.58);
-                    }
-                    .rail {
-                      position: absolute; right: 24px; top: 50%; transform: translateY(-50%);
-                      display: flex; flex-direction: column; gap: 11px; z-index: 5;
-                    }
-                    .rdot {
-                      width: 4.5px; height: 4.5px; border-radius: 50%;
-                      background: rgba(255,255,255,0.28);
-                    }
-                    .rdot.on {
-                      width: 7px; height: 7px; margin-left: -1.25px;
-                      background: #4ADE80; box-shadow: 0 0 12px #4ADE80;
-                    }
+                    .mval { font-size: 20px; font-weight: 700; color: #F8FAFC; }
+                    .mlbl { font-size: 10px; color: #64748B; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
                   </style>
                 </head>
                 <body>
-                  <div class="stage" id="stage">
-                    <canvas id="c"></canvas>
-                    <div class="overlay">
-                      <div class="eyebrow">Inteligencia cuantitativa para Spot, Futuros y OTC</div>
-                      <div class="headline">Cada operación que abres<br/>merece <span class="accent">datos reales.</span></div>
-                      <div class="sub">ATLAS analiza la estructura real del mercado en vivo y se conecta con tu extensión OTC sin excusas ni ruido.</div>
-                      <button class="cta" onclick="try{const b=window.parent.document.querySelector('[data-testid=stButton] button');if(b){b.click();}else{window.parent.document.querySelector('input')?.focus();}}catch(e){}">
-                        <span>Explorar ATLAS</span>
-                        <span style="font-size:16px;">→</span>
-                      </button>
+                  <div class="stage">
+                    <canvas id="dex_bg"></canvas>
+                    <div class="nav">
+                      <div class="brand"><span class="orb-mini"></span> ATLAS</div>
+                      <div class="nav-links">
+                        <span>Inicio</span><span>Motores</span><span>Estrategias</span><span>Mercados</span><span>Soporte</span>
+                      </div>
+                      <div class="status-pill">● SISTEMA ACTIVO</div>
                     </div>
-                    <div class="rail">
-                      <span class="rdot on"></span>
-                      <span class="rdot"></span>
-                      <span class="rdot"></span>
-                      <span class="rdot"></span>
-                      <span class="rdot"></span>
-                      <span class="rdot"></span>
+                    <div class="content">
+                      <div class="eyebrow">Rojas Corporation · Trading Quant</div>
+                      <h1 class="headline">Trading Inteligente<br/>Potenciado por <span>IA</span></h1>
+                      <p class="sub">
+                        Análisis multi-factor en tiempo real, gestión disciplinada y control centralizado para Spot, Futuros y OTC desde una sola plataforma.
+                      </p>
+                      <div class="metrics">
+                        <div><div class="mval">4K</div><div class="mlbl">Gráficos en vivo</div></div>
+                        <div><div class="mval">24/7</div><div class="mlbl">Worker externo</div></div>
+                        <div><div class="mval">3</div><div class="mlbl">Brokers integrados</div></div>
+                      </div>
                     </div>
                   </div>
                   <script>
-                    const cv = document.getElementById("c"), ctx = cv.getContext("2d");
-                    let W = 0, H = 0, mx = 0, my = 0;
-                    function resize() {
-                      const r = cv.parentElement.getBoundingClientRect();
-                      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                      W = r.width; H = r.height;
-                      cv.width = W * dpr; cv.height = H * dpr;
-                      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                    }
-                    resize();
-                    window.addEventListener("resize", resize);
-                    document.getElementById("stage").addEventListener("mousemove", (e) => {
-                      const r = cv.parentElement.getBoundingClientRect();
-                      mx = ((e.clientX - r.left) / r.width - 0.5) * 0.42;
-                      my = ((e.clientY - r.top) / r.height - 0.5) * 0.30;
-                    });
+                    (function(){
+                      const cv = document.getElementById("dex_bg");
+                      const ctx = cv.getContext("2d");
+                      let W = 0, H = 0, dpr = 1;
+                      function resize(){
+                        dpr = Math.max(window.devicePixelRatio || 1, 2);
+                        const r = cv.getBoundingClientRect();
+                        W = Math.max(300, r.width); H = Math.max(200, r.height);
+                        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+                        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                      }
+                      resize();
+                      window.addEventListener("resize", resize);
 
-                    // Massive dense undulating 3D emerald/teal particle-mesh sphere (~2,030 dots — MailStrike exact style)
-                    const LAT = 36, LON = 58;
-                    const basePts = [];
-                    for (let i = 1; i < LAT; i++) {
-                      const phi = (i / LAT) * Math.PI;
-                      const sinP = Math.sin(phi), cosP = Math.cos(phi);
-                      for (let j = 0; j < LON; j++) {
-                        const theta = (j / LON) * Math.PI * 2;
-                        basePts.push({
-                          nx: sinP * Math.cos(theta),
-                          ny: cosP,
-                          nz: sinP * Math.sin(theta),
-                          phi, theta
+                      // Subtle starfield / depth grid + animated sweeping neon data ribbon (DexCoders vibe)
+                      const nodes = Array.from({length: 42}, (_, i) => ({
+                        u: (i / 42),
+                        speed: 0.045 + (i % 5) * 0.008,
+                        size: 2.2 + (i % 3) * 1.1,
+                      }));
+                      const t0 = performance.now();
+
+                      function draw(now){
+                        const t = (now - t0) * 0.001;
+                        ctx.clearRect(0, 0, W, H);
+
+                        // Perspective floor grid lines
+                        ctx.save();
+                        ctx.strokeStyle = "rgba(56,189,248,0.06)";
+                        ctx.lineWidth = 1;
+                        for (let i = 0; i < 14; i++) {
+                          const y = H * 0.45 + Math.pow(i / 13, 1.8) * (H * 0.56);
+                          ctx.beginPath(); ctx.moveTo(W * 0.25, y); ctx.lineTo(W, y); ctx.stroke();
+                        }
+                        ctx.restore();
+
+                        // Flowing multi-lane neon cyan/emerald ribbon sweeping right-to-bottom
+                        for (let lane = 0; lane < 5; lane++) {
+                          const offset = (lane - 2) * 14;
+                          ctx.beginPath();
+                          for (let s = 0; s <= 90; s++) {
+                            const p = s / 90;
+                            const x = W * (0.18 + p * 0.90);
+                            const wave = Math.sin(p * 4.4 - t * 0.8 + lane * 0.12) * 44;
+                            const y = H * 0.88 - Math.pow(p, 1.15) * (H * 0.52) + wave + offset * (0.5 + p * 0.7);
+                            if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                          }
+                          const g = ctx.createLinearGradient(W * 0.2, H, W, H * 0.25);
+                          g.addColorStop(0, "rgba(14,165,233,0.02)");
+                          g.addColorStop(0.5, lane === 2 ? "rgba(56,189,248,0.82)" : "rgba(45,212,191,0.28)");
+                          g.addColorStop(1, "rgba(186,230,253,0.68)");
+                          ctx.strokeStyle = g;
+                          ctx.lineWidth = lane === 2 ? 2.6 : 1.1;
+                          ctx.stroke();
+                        }
+
+                        // Travelling glowing order nodes along the track
+                        nodes.forEach((n, i) => {
+                          const p = (n.u + t * n.speed) % 1;
+                          const lane = (i % 3) - 1;
+                          const x = W * (0.18 + p * 0.90);
+                          const wave = Math.sin(p * 4.4 - t * 0.8 + lane * 0.12) * 44;
+                          const y = H * 0.88 - Math.pow(p, 1.15) * (H * 0.52) + wave + lane * 14 * (0.5 + p * 0.7);
+                          ctx.fillStyle = i % 2 === 0 ? "rgba(125,211,252,0.92)" : "rgba(45,212,191,0.85)";
+                          ctx.beginPath(); ctx.arc(x, y, n.size, 0, Math.PI * 2); ctx.fill();
                         });
+
+                        // Floating holographic cube / terminal card on the right
+                        const bx = W * 0.72, by = H * 0.44 + Math.sin(t * 1.1) * 7;
+                        ctx.save();
+                        ctx.translate(bx, by);
+                        ctx.fillStyle = "rgba(7,18,36,0.78)";
+                        ctx.strokeStyle = "rgba(56,189,248,0.45)";
+                        ctx.lineWidth = 1.4;
+                        ctx.beginPath(); ctx.roundRect(-102, -64, 204, 128, 16); ctx.fill(); ctx.stroke();
+                        ctx.fillStyle = "#38BDF8"; ctx.font = "700 10px Inter,sans-serif";
+                        ctx.fillText("ATLAS ENGINE · LIVE", -84, -40);
+                        // Mini live bars inside floating glass terminal
+                        for (let b = 0; b < 8; b++) {
+                          const bh = 22 + Math.abs(Math.sin(t * 1.5 + b * 0.7)) * 42;
+                          const gx = ctx.createLinearGradient(0, 40 - bh, 0, 40);
+                          gx.addColorStop(0, "#7DD3FC"); gx.addColorStop(1, "rgba(14,165,233,0.18)");
+                          ctx.fillStyle = gx;
+                          ctx.beginPath(); ctx.roundRect(-80 + b * 21, 40 - bh, 12, bh, 3); ctx.fill();
+                        }
+                        ctx.restore();
+
+                        requestAnimationFrame(draw);
                       }
-                    }
-
-                    let t = 0;
-                    function frame() {
-                      t += 0.013;
-                      ctx.clearRect(0, 0, W, H);
-                      const cx = W * 0.5;
-                      const cy = H * 0.56 + Math.sin(t * 0.85) * 6;
-                      const baseR = Math.min(W, H) * 0.455;
-
-                      // Luminous deep emerald/teal core backlight
-                      const glow = ctx.createRadialGradient(cx, cy, baseR * 0.06, cx, cy, baseR * 1.42);
-                      glow.addColorStop(0, "rgba(45,212,191,0.24)");
-                      glow.addColorStop(0.36, "rgba(16,185,129,0.16)");
-                      glow.addColorStop(0.68, "rgba(6,78,59,0.08)");
-                      glow.addColorStop(1, "rgba(1,4,3,0)");
-                      ctx.fillStyle = glow;
-                      ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.42, 0, Math.PI * 2); ctx.fill();
-
-                      const rotY = t * 0.24 + mx;
-                      const rotX = 0.24 + Math.sin(t * 0.32) * 0.11 + my;
-                      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-                      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-
-                      for (let k = 0; k < basePts.length; k++) {
-                        const p = basePts[k];
-                        const wave =
-                          Math.sin(p.theta * 3.0 + t * 1.35 + p.phi * 2.1) * 0.115 +
-                          Math.sin(p.phi * 4.6 - t * 1.05) * 0.09 +
-                          Math.cos(p.theta * 5.0 - p.phi * 3.0 + t * 0.88) * 0.048;
-                        const r = baseR * (1.0 + wave);
-
-                        const x0 = p.nx * r, y0 = p.ny * r, z0 = p.nz * r;
-                        const x1 = x0 * cosY - z0 * sinY;
-                        const z1 = x0 * sinY + z0 * cosY;
-                        const y2 = y0 * cosX - z1 * sinX;
-                        const z2 = y0 * sinX + z1 * cosX;
-
-                        const persp = 880 / (880 - z2);
-                        const sx = cx + x1 * persp;
-                        const sy = cy + y2 * persp;
-
-                        const depth = Math.max(0, Math.min(1, (z2 / (baseR * 1.25) + 1) * 0.5));
-                        const ridge = Math.max(0, Math.min(1, (wave + 0.19) / 0.40));
-                        const alpha = 0.07 + Math.pow(depth, 1.3) * 0.42 + ridge * depth * 0.50;
-
-                        const rr = Math.round(8 + ridge * 78);
-                        const gg = Math.round(138 + ridge * 116);
-                        const bb = Math.round(118 + ridge * 98);
-                        ctx.fillStyle = `rgba(${rr},${gg},${bb},${alpha.toFixed(3)})`;
-                        const sz = (0.8 + depth * 1.2 + ridge * 0.72) * persp;
-                        ctx.beginPath();
-                        ctx.arc(sx, sy, sz, 0, Math.PI * 2);
-                        ctx.fill();
-                      }
-                      requestAnimationFrame(frame);
-                    }
-                    frame();
+                      requestAnimationFrame(draw);
+                    })();
                   </script>
                 </body>
                 </html>
                 """,
-                height=672,
+                height=620,
                 scrolling=False,
             )
 
@@ -4134,6 +4141,7 @@ if st.session_state["active_view"] == "home_ui":
           }}
           .lbl{{font-size:10.5px;color:#737D6C;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;display:flex;align-items:center;gap:8px;}}
           .live-dot{{color:#B8FF3C;font-size:9.5px;font-weight:800;letter-spacing:0.06em;}}
+          @keyframes atlasB{{0%,100%{{transform:scale(0.92);}}50%{{transform:scale(1.1);}}}}
           .px-line{{display:flex;align-items:baseline;gap:10px;margin-top:2px;}}
           .px{{font-size:30px;font-weight:700;letter-spacing:-0.03em;color:#F6F9F2;}}
           .chg{{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;}}
@@ -4188,7 +4196,7 @@ if st.session_state["active_view"] == "home_ui":
           <!-- TOP: FULL-WIDTH JAPANESE CANDLESTICK CHART -->
           <div class="top-row">
             <div>
-              <div class="lbl"><span id="sym_title">BTC / USDT</span> <span class="live-dot" id="feed_lbl">● CONECTANDO...</span></div>
+              <div class="lbl"><span style="width:14px;height:14px;border-radius:50%;display:inline-block;background:radial-gradient(circle at 32% 30%,#E0F2FE,#38BDF8 45%,#0369A1);box-shadow:0 0 10px rgba(56,189,248,0.65);animation:atlasB 2.4s ease-in-out infinite;"></span> <span id="sym_title">BTC / USDT</span> <span class="live-dot" id="feed_lbl">● CONECTANDO...</span></div>
               <div class="px-line">
                 <span class="px" id="main_px">—</span>
                 <span class="chg up" id="main_chg">+0.00%</span>
@@ -5013,8 +5021,58 @@ if st.session_state["active_view"] == "performance":
     wr_pct = (n_win / (n_win + n_loss) * 100.0) if (n_win + n_loss) > 0 else 0.0
     pf_val = (gross_w / gross_l) if gross_l > 0 else (gross_w if gross_w > 0 else 0.0)
 
-    _gauge_pct = round(wr_pct, 1) if (n_win + n_loss) > 0 else 72.5
+    import json as _json_pf
+    _gauge_pct = round(wr_pct, 1) if (n_win + n_loss) > 0 else 0.0
     _pnl_col = "#38BDF8" if net_pnl >= 0 else "#F87171"
+    _bots_pf = st.session_state.get("atlas_bots", [])
+    _brk_pf = st.session_state.get("atlas_brokers", [])
+    _brk_conn_n = sum(1 for b in _brk_pf if b.get("status") == "Conectada")
+
+    # Build real per-asset distribution from filtered_ops
+    _by_asset = {}
+    for _o in filtered_ops:
+        _k = str(_o.get("activo") or _o.get("par") or "OTRO")
+        _by_asset[_k] = _by_asset.get(_k, {"n": 0, "pnl": 0.0, "w": 0})
+        _by_asset[_k]["n"] += 1
+        _pv = float(_o.get("pnl", 0))
+        _by_asset[_k]["pnl"] += _pv
+        if _pv > 0:
+            _by_asset[_k]["w"] += 1
+
+    _asset_rows_html = ""
+    _seg_vals = []
+    if _by_asset:
+        for _ak, _av in sorted(_by_asset.items(), key=lambda x: x[1]["n"], reverse=True)[:4]:
+            _awr = (_av["w"] / _av["n"] * 100.0) if _av["n"] else 0.0
+            _share = round(_av["n"] / max(1, n_tot) * 100)
+            _seg_vals.append(_share)
+            _ac = "#38BDF8" if _av["pnl"] >= 0 else "#F87171"
+            _asset_rows_html += (
+                f'<tr><td><b>{_ak}</b></td><td>{_av["n"]}</td>'
+                f'<td style="color:{_ac};">{_av["pnl"]:+.2f}</td><td>{_awr:.0f}%</td></tr>'
+            )
+    else:
+        _asset_rows_html = '<tr><td colspan="4" style="color:#64748B;">Sin operaciones registradas todavía</td></tr>'
+        _seg_vals = [100]
+
+    # Real recent PnL bars
+    _recent_pnls = [float(o.get("pnl", 0)) for o in filtered_ops[-6:]]
+    _bars_json = _json_pf.dumps(_recent_pnls)
+    _segs_json = _json_pf.dumps(_seg_vals)
+
+    # Real active bots / brokers rows
+    _bot_rows_html = ""
+    if _bots_pf:
+        for _bt in _bots_pf[:3]:
+            _bc = "g" if _bt.get("estado") == "En marcha" else ""
+            _bot_rows_html += f'<div class="bot-row"><span>{_bt.get("nombre","BOT")}</span><span class="bpill {_bc}">{_bt.get("estado","Detenido")}</span></div>'
+    elif _brk_pf:
+        for _br in _brk_pf[:3]:
+            _bc = "g" if _br.get("status") == "Conectada" else ""
+            _bot_rows_html += f'<div class="bot-row"><span>{_br.get("alias","Broker")} ({_br.get("broker","")})</span><span class="bpill {_bc}">{_br.get("status","—")}</span></div>'
+    else:
+        _bot_rows_html = '<div class="bot-row"><span style="color:#64748B;">Sin bots ni brokers activos</span><span class="bpill">En espera</span></div>'
+
     components.html(
         f"""
         <!doctype html><html><head><meta charset="utf-8"/>
@@ -5022,49 +5080,52 @@ if st.session_state["active_view"] == "performance":
           *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,sans-serif;}}
           html,body{{background:transparent;color:#F8FAFC;overflow:hidden;}}
           .wrap{{
-            border-radius:22px;padding:18px;
+            border-radius:20px;padding:18px;
             background:
               radial-gradient(circle at 12% 10%, rgba(37,99,235,0.28) 0%, transparent 45%),
               radial-gradient(circle at 88% 85%, rgba(14,165,233,0.22) 0%, transparent 48%),
-              linear-gradient(155deg, #07142D 0%, #030816 60%, #02050E 100%);
+              linear-gradient(155deg, #07142D 0%, #030816 62%, #02050E 100%);
             border:1px solid rgba(59,130,246,0.28);
             box-shadow:0 28px 75px rgba(0,0,0,0.85);
             display:flex;flex-direction:column;gap:12px;
           }}
-          .top-hdr{{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:#E2E8F0;padding-bottom:4px;}}
-          .top-hdr span{{font-size:10.5px;color:#60A5FA;font-weight:600;}}
+          .top-hdr{{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:#E2E8F0;padding-bottom:6px;border-bottom:1px solid rgba(59,130,246,0.14);}}
+          .top-brand{{display:flex;align-items:center;gap:8px;}}
+          .orb-sm{{position:relative;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#E0F2FE,#38BDF8 45%,#0369A1);box-shadow:0 0 10px rgba(56,189,248,0.65);animation:op 2.4s ease-in-out infinite;}}
+          @keyframes op{{0%,100%{{transform:scale(0.94);}}50%{{transform:scale(1.08);}}}}
+          .top-hdr span{{font-size:11px;color:#60A5FA;font-weight:600;}}
           .r1{{display:grid;grid-template-columns:1fr 1.15fr 0.9fr;gap:12px;}}
           .r2{{display:grid;grid-template-columns:1.35fr 0.95fr;gap:12px;}}
-          .card{{
-            background:rgba(4,12,30,0.78);border:1px solid rgba(59,130,246,0.18);
-            border-radius:16px;padding:14px 16px;
-          }}
+          .card{{background:rgba(4,12,30,0.78);border:1px solid rgba(59,130,246,0.18);border-radius:15px;padding:14px 16px;}}
           .ctitle{{font-size:11px;font-weight:700;color:#CBD5E1;display:flex;justify-content:space-between;margin-bottom:10px;}}
           .ov-grid{{display:flex;align-items:center;gap:16px;}}
           .ov-list{{flex:1;display:flex;flex-direction:column;gap:7px;font-size:11px;}}
           .ov-item{{display:flex;justify-content:space-between;color:#94A3B8;}}
           .ov-item b{{color:#F8FAFC;}}
-          .bot-row{{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(59,130,246,0.12);font-size:11.5px;}}
+          .bot-row{{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(59,130,246,0.12);font-size:11.2px;}}
           .bot-row:last-child{{border-bottom:none;}}
-          .bpill{{font-size:9px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(59,130,246,0.18);color:#60A5FA;border:1px solid rgba(59,130,246,0.34);}}
+          .bpill{{font-size:9px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(59,130,246,0.18);color:#60A5FA;border:1px solid rgba(59,130,246,0.34);}}
           .bpill.g{{background:rgba(16,185,129,0.18);color:#6EE7B7;border-color:rgba(16,185,129,0.35);}}
-          .alloc-grid{{display:flex;align-items:center;gap:20px;}}
+          .alloc-grid{{display:flex;align-items:center;gap:18px;}}
           table{{width:100%;border-collapse:collapse;font-size:10.5px;}}
           th{{text-align:left;color:#64748B;font-weight:700;padding-bottom:6px;border-bottom:1px solid rgba(59,130,246,0.16);}}
           td{{padding:7px 0;border-bottom:1px solid rgba(59,130,246,0.08);color:#E2E8F0;}}
           tr:last-child td{{border-bottom:none;}}
-          .best-item{{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:12px;background:rgba(15,29,60,0.45);border:1px solid rgba(59,130,246,0.14);margin-bottom:8px;}}
-          .best-item:last-child{{margin-bottom:0;}}
+          .kpi-row{{display:flex;flex-direction:column;gap:9px;}}
+          .kpi-box{{display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-radius:11px;background:rgba(15,29,60,0.45);border:1px solid rgba(59,130,246,0.14);font-size:11px;}}
         </style></head><body>
         <div class="wrap">
-          <div class="top-hdr"><div>ATLAS · My Rendimiento</div><span>Cuenta {pref_mode} · P/L Neto: <b style="color:{_pnl_col};">${net_pnl:+.2f}</b></span></div>
+          <div class="top-hdr">
+            <div class="top-brand"><span class="orb-sm"></span> ATLAS · Rendimiento</div>
+            <span>Cuenta {pref_mode} · P/L Neto: <b style="color:{_pnl_col};">${net_pnl:+.2f}</b></span>
+          </div>
           <div class="r1">
             <div class="card">
-              <div class="ctitle"><span>Overview</span><span style="color:#60A5FA;">{n_tot} Ops</span></div>
+              <div class="ctitle"><span>Resumen</span><span style="color:#60A5FA;">{n_tot} Ops</span></div>
               <div class="ov-grid">
-                <canvas id="ov_ring" width="440" height="440" style="width:94px;height:94px;"></canvas>
+                <canvas id="ov_ring" width="380" height="380" style="width:94px;height:94px;"></canvas>
                 <div class="ov-list">
-                  <div class="ov-item"><span>● Winrate</span><b>{wr_pct:.1f}%</b></div>
+                  <div class="ov-item"><span>● Win rate</span><b>{wr_pct:.1f}%</b></div>
                   <div class="ov-item"><span>● Ganadas</span><b style="color:#38BDF8;">{n_win}</b></div>
                   <div class="ov-item"><span>● Perdidas</span><b style="color:#F87171;">{n_loss}</b></div>
                   <div class="ov-item"><span>● Profit F.</span><b>{pf_val:.2f}</b></div>
@@ -5072,92 +5133,77 @@ if st.session_state["active_view"] == "performance":
               </div>
             </div>
             <div class="card">
-              <div class="ctitle"><span>Profit and Loss</span><span style="color:#60A5FA;">Sesión · {pref_mode}</span></div>
-              <canvas id="pnl_bars" width="1280" height="424" style="width:100%;height:96px;display:block;"></canvas>
+              <div class="ctitle"><span>Profit and Loss</span><span style="color:#60A5FA;">Últimas ops · {pref_mode}</span></div>
+              <canvas id="pnl_bars" width="1280" height="390" style="width:100%;height:96px;display:block;"></canvas>
             </div>
             <div class="card">
-              <div class="ctitle"><span>Active Bots</span><span style="color:#38BDF8;">3 Online</span></div>
-              <div class="bot-row"><span>ATLAS Core v123</span><span class="bpill g">Activo</span></div>
-              <div class="bot-row"><span>OTC Sniper v15</span><span class="bpill">Listo</span></div>
-              <div class="bot-row"><span>Rechazo OHLC</span><span class="bpill g">Activo</span></div>
+              <div class="ctitle"><span>Active Bots</span><span style="color:#38BDF8;">{_brk_conn_n} Brokers</span></div>
+              {_bot_rows_html}
             </div>
           </div>
           <div class="r2">
             <div class="card">
-              <div class="ctitle"><span>Distribución en Brokers y Motores</span><span style="color:#60A5FA;">{len(st.session_state.get("atlas_brokers", []))} Brokers</span></div>
+              <div class="ctitle"><span>Distribución por Activo</span><span style="color:#60A5FA;">{len(_by_asset)} Activos</span></div>
               <div class="alloc-grid">
-                <canvas id="big_ring" width="576" height="576" style="width:128px;height:128px;"></canvas>
+                <canvas id="big_ring" width="520" height="520" style="width:124px;height:124px;"></canvas>
                 <table>
-                  <thead><tr><th>Estrategia</th><th>Modo</th><th>Peso</th><th>Estado</th></tr></thead>
-                  <tbody>
-                    <tr><td><b>Rechazo OHLC</b></td><td>API / Real</td><td>42%</td><td style="color:#38BDF8;">Activo</td></tr>
-                    <tr><td><b>OTC Sniper v15</b></td><td>Extensión</td><td>33%</td><td style="color:#60A5FA;">Online</td></tr>
-                    <tr><td><b>Futuros Instit.</b></td><td>Web</td><td>25%</td><td style="color:#6EE7B7;">Listo</td></tr>
-                  </tbody>
+                  <thead><tr><th>Activo</th><th>Ops</th><th>P/L</th><th>WR</th></tr></thead>
+                  <tbody>{_asset_rows_html}</tbody>
                 </table>
               </div>
             </div>
             <div class="card">
-              <div class="ctitle"><span>Mejores Pares</span><span style="color:#60A5FA;">Tendencia</span></div>
-              <div class="best-item"><div><b style="font-size:11.5px;">BTC/USD</b><div style="font-size:9.5px;color:#38BDF8;">+2.77%</div></div><canvas id="bp1" width="384" height="112"></canvas></div>
-              <div class="best-item"><div><b style="font-size:11.5px;">EUR/USD OTC</b><div style="font-size:9.5px;color:#60A5FA;">+0.30%</div></div><canvas id="bp2" width="384" height="112"></canvas></div>
-              <div class="best-item"><div><b style="font-size:11.5px;">XAU/USD</b><div style="font-size:9.5px;color:#6EE7B7;">+0.78%</div></div><canvas id="bp3" width="384" height="112"></canvas></div>
+              <div class="ctitle"><span>Métricas Clave</span><span style="color:#60A5FA;">{pref_mode}</span></div>
+              <div class="kpi-row">
+                <div class="kpi-box"><span style="color:#94A3B8;">Ganancia bruta</span><b style="color:#38BDF8;">+${gross_w:.2f}</b></div>
+                <div class="kpi-box"><span style="color:#94A3B8;">Pérdida bruta</span><b style="color:#F87171;">-${gross_l:.2f}</b></div>
+                <div class="kpi-box"><span style="color:#94A3B8;">Brokers conectados</span><b>{_brk_conn_n} / {len(_brk_pf)}</b></div>
+              </div>
             </div>
           </div>
         </div>
         <script>
-          // Overview Donut
           (function(){{
-            const c=document.getElementById("ov_ring").getContext("2d"); c.scale(4,4);
-            const vals=[{max(1,n_win)},{max(1,n_loss)},1];
-            const cols=["#38BDF8","#1D4ED8","#F59E0B"];
-            const tot=vals.reduce((a,b)=>a+b,0);
-            let a=-Math.PI/2;
+            const cv=document.getElementById("ov_ring"), c=cv.getContext("2d");
+            c.scale(4,4);
+            const w={n_win}, l={n_loss};
+            if (w + l === 0) {{
+              c.beginPath(); c.arc(47,47,36,0,Math.PI*2); c.strokeStyle="rgba(59,130,246,0.22)"; c.lineWidth=10; c.stroke();
+            }} else {{
+              const tot=w+l, cols=["#38BDF8","#1D4ED8"], vals=[w,l]; let a=-Math.PI/2;
+              vals.forEach((v,i)=>{{ if(!v) return; const da=(v/tot)*Math.PI*2; c.beginPath(); c.arc(47,47,36,a,a+da-0.06); c.strokeStyle=cols[i]; c.lineWidth=10; c.lineCap="round"; c.stroke(); a+=da; }});
+            }}
+            c.fillStyle="#FFF"; c.font="bold 13px Inter,sans-serif"; c.textAlign="center"; c.fillText("{_gauge_pct:.0f}%",47,51);
+          }})();
+          (function(){{
+            const vals={_bars_json};
+            const cv=document.getElementById("pnl_bars"), c=cv.getContext("2d");
+            c.scale(4,4);
+            if (!vals.length) {{
+              c.fillStyle="rgba(148,163,184,0.6)"; c.font="11px Inter,sans-serif"; c.textAlign="center";
+              c.fillText("Sin operaciones cerradas aún",160,52);
+              return;
+            }}
+            const mx=Math.max(...vals.map(v=>Math.abs(v)),1);
+            const step=Math.min(54, 280/vals.length);
             vals.forEach((v,i)=>{{
-              const da=(v/tot)*Math.PI*2;
-              c.beginPath(); c.arc(55,55,40,a,a+da-0.08);
-              c.strokeStyle=cols[i]; c.lineWidth=11; c.lineCap="round"; c.stroke(); a+=da;
+              const x=20+i*step, h=Math.max(8,(Math.abs(v)/mx)*68), y=80-h;
+              const g=c.createLinearGradient(0,y,0,80);
+              if(v>=0){{g.addColorStop(0,"#60A5FA");g.addColorStop(1,"#1E3A8A");}}
+              else{{g.addColorStop(0,"#FB7185");g.addColorStop(1,"#7F1D1D");}}
+              c.fillStyle=g; c.beginPath(); c.roundRect(x,y,Math.max(12,step-14),h,5); c.fill();
             }});
-            c.fillStyle="#FFF"; c.font="bold 13px Inter,sans-serif"; c.textAlign="center";
-            c.fillText("{_gauge_pct:.0f}%",55,59);
           }})();
-          // Profit and Loss Blue Vertical Bars
           (function(){{
-            const c=document.getElementById("pnl_bars").getContext("2d"); c.scale(4,4);
-            const vals=[24,42,36,68,92];
-            const lbls=["S1","S2","S3","S4","Hoy"];
-            vals.forEach((v,i)=>{{
-              const x=20+i*60, h=(v/100)*74, y=82-h;
-              const g=c.createLinearGradient(0,y,0,82);
-              g.addColorStop(0,"#60A5FA"); g.addColorStop(1,"#1E3A8A");
-              c.fillStyle=g; c.beginPath(); c.roundRect(x,y,28,h,6); c.fill();
-              c.fillStyle="#94A3B8"; c.font="10px Inter,sans-serif"; c.textAlign="center"; c.fillText(lbls[i],x+14,98);
-            }});
+            const segs={_segs_json};
+            const cv=document.getElementById("big_ring"), c=cv.getContext("2d");
+            c.scale(4,4);
+            const cols=["#3B82F6","#22D3EE","#1D4ED8","#60A5FA"];
+            const tot=segs.reduce((a,b)=>a+b,0)||1; let a=-Math.PI/2;
+            segs.forEach((s,i)=>{{ const da=(s/tot)*Math.PI*2; c.beginPath(); c.arc(65,65,50,a,a+da-0.1); c.strokeStyle=cols[i%cols.length]; c.lineWidth=11; c.lineCap="round"; c.stroke(); a+=da; }});
+            c.fillStyle="#FFF"; c.font="bold 13px Inter,sans-serif"; c.textAlign="center"; c.fillText("{n_tot} OPS",65,62);
+            c.fillStyle="#60A5FA"; c.font="bold 9.5px Inter,sans-serif"; c.fillText("{len(_by_asset)} ACTIVOS",65,77);
           }})();
-          // Big Segmented Cobalt Ring
-          (function(){{
-            const c=document.getElementById("big_ring").getContext("2d"); c.scale(4,4);
-            const segs=[0.42,0.33,0.25], cols=["#3B82F6","#22D3EE","#1D4ED8"];
-            let a=-Math.PI/2;
-            segs.forEach((s,i)=>{{
-              const da=s*Math.PI*2;
-              c.beginPath(); c.arc(72,72,56,a,a+da-0.12);
-              c.strokeStyle=cols[i]; c.lineWidth=12; c.lineCap="round"; c.stroke(); a+=da;
-            }});
-            c.fillStyle="#FFF"; c.font="bold 13px Inter,sans-serif"; c.textAlign="center";
-            c.fillText("3 MOTORES",72,68);
-            c.fillStyle="#60A5FA"; c.font="bold 10px Inter,sans-serif";
-            c.fillText("EN VIVO",72,84);
-          }})();
-          // Cyan mini sparklines
-          function sp(id,pts){{
-            const c=document.getElementById(id).getContext("2d"); c.scale(4,4);
-            c.beginPath(); pts.forEach((v,i)=>{{const x=(i/(pts.length-1))*96,y=25-(v/100)*20; i===0?c.moveTo(x,y):c.lineTo(x,y);}});
-            c.strokeStyle="#38BDF8"; c.lineWidth=2; c.stroke();
-          }}
-          sp("bp1",[25,40,35,55,48,72,84]);
-          sp("bp2",[40,36,52,48,60,56,68]);
-          sp("bp3",[30,45,38,54,62,58,76]);
         </script>
         </body></html>
         """,

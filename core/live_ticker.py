@@ -304,7 +304,11 @@ def render_live_asset_widget(
           border: 1px solid rgba(16, 185, 129, 0.35);
           padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
         }}
-        .dot {{ width: 6px; height: 6px; border-radius: 50%; background: #10b981; animation: bl 1s infinite; }}
+        .dot {{ display:none; }}
+.atlas-orb-sm {{ position:relative; width:16px; height:16px; border-radius:50%; display:inline-block; flex-shrink:0; background:radial-gradient(circle at 32% 30%, #E0F2FE 0%, #38BDF8 38%, #0EA5E9 68%, #082F49 100%); box-shadow:0 0 10px rgba(56,189,248,0.65), inset 0 0 4px rgba(255,255,255,0.5); animation:atlasPulse 2.4s ease-in-out infinite; }}
+.atlas-orb-sm::after {{ content:''; position:absolute; inset:-3px; border-radius:50%; border:1px solid rgba(56,189,248,0.45); animation:atlasSpin 4s linear infinite; border-top-color:transparent; }}
+@keyframes atlasPulse {{ 0%,100% {{ transform:scale(0.95); opacity:0.9; }} 50% {{ transform:scale(1.08); opacity:1; }} }}
+@keyframes atlasSpin {{ from {{ transform:rotate(0deg); }} to {{ transform:rotate(360deg); }} }}
         @keyframes bl {{ 0%,100% {{ opacity: 1; }} 50% {{ opacity: 0.35; }} }}
         .prc {{ font-size: 20px; font-weight: 900; color: {txt}; font-variant-numeric: tabular-nums; transition: color 0.25s; }}
         .prc.up {{ color: #10b981; }}
@@ -317,7 +321,7 @@ def render_live_asset_widget(
     <body>
       <div class="live-box">
         <div class="left">
-          <span class="badge"><span class="dot"></span> VIVO</span>
+          <span class="badge"><span class="atlas-orb-sm"></span> VIVO</span>
           <div>
             <div class="prc" id="livePrc">—</div>
             <div class="meta" id="liveMeta">{shown_name} · Tiempo real</div>
@@ -367,7 +371,7 @@ def render_live_asset_widget(
           const restUrl = CFG.isFut
             ? ("https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=" + CFG.bsymUpper)
             : ("https://data-api.binance.vision/api/v3/ticker/24hr?symbol=" + CFG.bsymUpper);
-          const lbl = CFG.isFut ? "Binance Futuros Live" : (CFG.bsym === "paxgusdt" ? "Oro Spot Live" : "Binance Spot Live");
+          const lbl = CFG.isFut ? "ATLAS Futuros Live" : (CFG.bsym === "paxgusdt" ? "ATLAS Oro Live" : "ATLAS Spot Live");
 
           function connect() {{
             try {{
