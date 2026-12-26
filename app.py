@@ -1684,13 +1684,13 @@ if st.session_state["user"] is None:
                 color: #F9FAFB !important;
             }
             .stApp p, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stApp div { color: #F9FAFB; }
-            .block-container { padding-top: 1.0rem; padding-bottom: 3rem; max-width: 1100px !important; }
+            .block-container { padding-top: 1.0rem; padding-bottom: 3rem; max-width: 100% !important; width: 100% !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
             [data-testid="stAppViewContainer"] {
                 background: radial-gradient(circle at 20% 20%, rgba(16,232,138,0.10) 0%, transparent 45%),
                             radial-gradient(circle at 80% 10%, rgba(56,189,248,0.08) 0%, transparent 40%),
                             #0D0E14 !important;
             }
-            .block-container { padding-top: 1.0rem; padding-bottom: 3rem; max-width: 1100px !important; }
+            .block-container { padding-top: 1.0rem; padding-bottom: 3rem; max-width: 100% !important; width: 100% !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
             div[data-testid="stForm"] {
                 background: rgba(18, 19, 28, 0.88) !important;
                 border: 1px solid rgba(255, 255, 255, 0.12) !important;
@@ -1940,9 +1940,10 @@ if st.session_state["user"] is None:
                 """
                 <style>
                 [data-testid="stAppViewContainer"], .stApp, body {
-                    background: #050507 !important;
-                    background-color: #050507 !important;
+                    background: #02050A !important;
+                    background-color: #02050A !important;
                 }
+                html body [data-testid="stMainBlockContainer"], html body .block-container { max-width: 100% !important; width: 100% !important; padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
                 .eq-eyebrow {
                     font-size: 0.72rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
                     color: #D9FF00; margin-bottom: 0.9rem;
@@ -2317,7 +2318,7 @@ if st.session_state["user"] is None:
                     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
                     html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
                     .stage {
-                      position: relative; width: 100%; height: 610px; border-radius: 22px;
+                      position: relative; width: 100%; height: 680px; border-radius: 14px;
                       background:
                         radial-gradient(ellipse 68% 60% at 72% 58%, rgba(14,165,233,0.16) 0%, rgba(4,20,42,0.45) 45%, #02050A 100%),
                         radial-gradient(circle at 12% 18%, rgba(56,189,248,0.10) 0%, transparent 42%),
@@ -2507,12 +2508,12 @@ if st.session_state["user"] is None:
                 </body>
                 </html>
                 """,
-                height=620,
+                height=690,
                 scrolling=False,
             )
 
             # 3. Barra de comandos centrada estilo minimalista debajo del orbe (sin caja lateral ni botones extra)
-            _, cmd_col, _ = st.columns([0.13, 0.74, 0.13])
+            _, cmd_col, _ = st.columns([0.04, 0.92, 0.04])
             with cmd_col:
                 with st.container(key="gemini_prompt_box"):
                     hero_q = st.text_input(
