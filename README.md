@@ -81,3 +81,22 @@ inicial y evaluándolas en el 30% no visto.
 - Configuración, Spot y Futuros: botones modernos sin iconos emoji.
 - Rendimiento: gráficos canvas con supersampling x4 (antes 110px/320px, por eso se veía borroso). Eliminado el formulario "Registrar operación rápida".
 - Precisión Spot/Futuros: con <=3 de 6 filtros la señal pasa a ESPERAR y no se registra operación; el registro automático exige >=5/6 y mercado no serrucho.
+
+## v136 — Diseños BotsStrike / trabajador en segundo plano / seguridad
+- Mis BOTs según la captura enviada: cabecera (Estrategias, + Nuevo BOT, BOT rápido, ⋮),
+  KPI "Resultado de hoy" con badge DEMO/REAL, filtros con conteo, tabla con
+  Últimos cierres (sparkline), Hoy, Win rate con barra y Encendido.
+- Nuevo BOT según el video: Vencimiento, chips de importe 1/5/10/25/50,
+  panel Resumen con "Nace detenido: lo activas cuando quieras" y botones Cancelar / Crear BOT.
+- Wallet → Cuentas según el video: tarjeta por cuenta con resultados REAL y DEMO separados.
+- Configuración según el video: submenú Perfil, Idioma y formatos, Seguridad, Cuenta,
+  Brokers, Trading, Notificaciones y Apariencia.
+- Trabajador en segundo plano (core/bot_worker.py): los BOTs se guardan en
+  data/atlas_bots.db y un hilo del servidor sigue generando señales aunque cierres
+  la pestaña, mientras el proceso esté despierto. Solo registra señales (gate de
+  precisión); no ejecuta órdenes ni inventa P/L. Si el hosting duerme el proceso,
+  los BOTs quedan guardados y se reanudan al despertar. Para garantía 24/7 hace
+  falta un proceso siempre encendido (servidor dedicado/VPS).
+- Seguridad: contraseñas con PBKDF2-HMAC-SHA256 (260.000 rondas, sal única),
+  migración automática de hashes SHA-256 antiguos al iniciar sesión y bloqueo de
+  5 minutos tras 5 intentos fallidos. Los SSID de brokers siguen solo en memoria.

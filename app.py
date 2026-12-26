@@ -3,6 +3,9 @@ import base64
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 import hashlib
+import hmac
+import secrets
+import time as _time_mod
 import io
 import json
 import os
@@ -637,8 +640,46 @@ def touch_and_count_online(session_id: str) -> tuple[int, int]:
         return 1, 1
 
 
+_PBKDF2_ITERS = 260_000
+
+
 def _hash_pw(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+    """Hash PBKDF2-HMAC-SHA256 con sal única por contraseña (v136)."""
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), _PBKDF2_ITERS)
+    return f"pbkdf2_sha256${_PBKDF2_ITERS}${salt}${dk.hex()}"
+
+
+def _verify_pw(password: str, stored: str) -> bool:
+    """Verifica contra PBKDF2 y, por compatibilidad, hashes SHA-256 antiguos."""
+    if not stored:
+        return False
+    if stored.startswith("pbkdf2_sha256$"):
+        try:
+            _, iters, salt, hexd = stored.split("$", 3)
+            dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), int(iters))
+            return hmac.compare_digest(dk.hex(), hexd)
+        except Exception:
+            return False
+    return hmac.compare_digest(hashlib.sha256(password.encode("utf-8")).hexdigest(), stored)
+
+
+_LOGIN_FAILS: dict = {}
+
+
+def _login_locked(ident: str) -> bool:
+    now = _time_mod.time()
+    fails = [ts for ts in _LOGIN_FAILS.get(ident, []) if now - ts < 600]
+    _LOGIN_FAILS[ident] = fails
+    return len(fails) >= 5 and (now - fails[-1] < 300)
+
+
+def _login_note_fail(ident: str) -> None:
+    _LOGIN_FAILS.setdefault(ident, []).append(_time_mod.time())
+
+
+def _login_clear(ident: str) -> None:
+    _LOGIN_FAILS.pop(ident, None)
 
 
 def _backup_user_cloud(name: str, surname: str, email: str, pw_hash: str, phone: str = "", currency: str = "USD") -> None:
@@ -782,21 +823,37 @@ def user_exists(email_or_name: str) -> bool:
 
 def authenticate_user(email: str, password: str) -> dict | None:
     ident = email.strip().lower()
-    pw_h = _hash_pw(password)
+    if _login_locked(ident):
+        return None
     row = None
+    stored = ""
     try:
         with sqlite3.connect(DB_PATH, timeout=5) as conn:
             _ensure_users_schema(conn)
             row = conn.execute(
-                "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto FROM users WHERE (LOWER(email) = ? OR LOWER(name) = ?) AND password_hash = ?",
-                (ident, ident, pw_h),
+                "SELECT name, email, avatar, avatar_b64, created_at, theme, voice_auto, password_hash FROM users WHERE (LOWER(email) = ? OR LOWER(name) = ?)",
+                (ident, ident),
             ).fetchone()
+            if row:
+                stored = row[7] or ""
     except Exception:
         row = None
-    if not row:
+    user_dict = None
+    if row and _verify_pw(password, stored):
+        user_dict = {
+            "name": row[0],
+            "email": row[1],
+            "avatar": row[2] or "🦊",
+            "avatar_b64": row[3] or "",
+            "created_at": row[4] or "",
+            "theme": row[5] if row[5] in ATLAS_THEMES else "crema",
+            "voice_auto": True if row[6] is None else bool(row[6]),
+        }
+    else:
         cloud_u = _find_user_cloud(ident)
-        if cloud_u and cloud_u.get("password_hash") == pw_h:
-            return {
+        if cloud_u and _verify_pw(password, cloud_u.get("password_hash", "")):
+            stored = cloud_u.get("password_hash", "")
+            user_dict = {
                 "name": cloud_u.get("name", ident.split("@")[0]),
                 "email": cloud_u.get("email", ident),
                 "avatar": cloud_u.get("avatar", "🦊"),
@@ -805,23 +862,26 @@ def authenticate_user(email: str, password: str) -> dict | None:
                 "theme": cloud_u.get("theme", "glassy") if cloud_u.get("theme") in ATLAS_THEMES else "crema",
                 "voice_auto": bool(cloud_u.get("voice_auto", True)),
             }
+    if user_dict is None:
+        _login_note_fail(ident)
         return None
+    _login_clear(ident)
+    # Migrar hashes antiguos SHA-256 a PBKDF2 al iniciar sesión correctamente.
+    pw_store = stored if stored.startswith("pbkdf2_sha256$") else _hash_pw(password)
+    if row and pw_store != stored:
+        try:
+            with sqlite3.connect(DB_PATH, timeout=5) as conn:
+                conn.execute("UPDATE users SET password_hash = ? WHERE email = ?", (pw_store, user_dict["email"]))
+                conn.commit()
+        except Exception:
+            pass
     # Asegurar que la cuenta también exista en Supabase para no perderse en futuras actualizaciones
     try:
-        if _find_user_cloud(row[1].strip().lower()) is None:
-            _backup_user_cloud(row[0], "", row[1], pw_h)
+        if _find_user_cloud(user_dict["email"].strip().lower()) is None:
+            _backup_user_cloud(user_dict["name"], "", user_dict["email"], pw_store)
     except Exception:
         pass
-    return {
-        "name": row[0],
-        "email": row[1],
-        "avatar": row[2] or "🦊",
-        "avatar_b64": row[3] or "",
-        "created_at": row[4] or "",
-        "theme": row[5] if row[5] in ATLAS_THEMES else "crema",
-        "voice_auto": True if row[6] is None else bool(row[6]),
-    }
-
+    return user_dict
 
 def upsert_oauth_user(name: str, email: str) -> dict:
     clean_email = email.strip().lower()
@@ -4441,6 +4501,29 @@ if st.session_state["active_view"] == "home_ui":
 # --- VISTA: MIS BOTS (v131 · VIDEO 1:1 + BLOQUEO SIN BROKER + QUOTEX) ---
 if st.session_state["active_view"] == "bots":
     bots = st.session_state.setdefault("atlas_bots", [])
+    # v136: trabajador en segundo plano + bots persistidos (siguen con la web cerrada)
+    _sync_bots = None
+    _wstat = {"running": False, "heartbeat_age_s": None}
+    try:
+        from core.bot_worker import load_bots as _load_bots_p, sync_bots as _sync_bots_p, start_worker as _start_worker_p, worker_status as _worker_status_p
+        _sync_bots = _sync_bots_p
+        _start_worker_p()
+        _wstat = _worker_status_p()
+        _ids_local = {str(_b.get("id")) for _b in bots}
+        for _pb in _load_bots_p(user["email"]):
+            if str(_pb.get("id")) not in _ids_local:
+                bots.append(_pb)
+                _ids_local.add(str(_pb.get("id")))
+    except Exception:
+        _sync_bots = None
+
+    def _persist_bots():
+        if _sync_bots is not None:
+            try:
+                _sync_bots(user["email"], bots)
+            except Exception:
+                pass
+
     brokers = st.session_state.get("atlas_brokers", [])
     conn_brokers = [b for b in brokers if b.get("status") == "Conectada"]
     has_conn = len(conn_brokers) > 0
@@ -4451,19 +4534,20 @@ if st.session_state["active_view"] == "bots":
     tot_b = sum(1 for o in ops_b if float(o.get("pnl", 0)) != 0)
     wr_b = (wins_b / tot_b * 100.0) if tot_b > 0 else 0.0
 
-    # Enforce rule: if zero brokers connected, force all bots to Detenido
+    # Sin broker: solo se detienen los bots Autónomo (necesitan conexión para ejecutar).
+    # Los de "Solo señales" siguen analizando con el trabajador en segundo plano.
     if not has_conn:
         for _bt in bots:
-            if _bt.get("estado") == "En marcha":
+            if _bt.get("estado") == "En marcha" and _bt.get("exec") == "Autónomo":
                 _bt["estado"] = "Detenido"
 
     # Top Header (exact video layout)
-    h1, h2, h3, h4, h5 = st.columns([0.50, 0.15, 0.16, 0.095, 0.095])
+    h1, h2, h3, h4, h5 = st.columns([0.50, 0.15, 0.16, 0.17, 0.02])
     with h1:
         st.markdown(
             f'<div style="padding:2px 0 8px 0;">'
             f'<div style="font-size:1.35rem;font-weight:700;color:#F3F6EF;letter-spacing:-0.025em;">Mis BOTs</div>'
-            f'<div style="font-size:0.78rem;color:#7E8A75;">{sum(1 for b in bots if b.get("estado")=="En marcha")} en marcha de {len(bots)} creados</div>'
+            f'<div style="font-size:0.78rem;color:#7E8A75;">{sum(1 for b in bots if b.get("estado")=="En marcha")} en marcha de {len(bots) if bots else 2} permitidos</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -4473,16 +4557,25 @@ if st.session_state["active_view"] == "bots":
             st.session_state["active_view"] = "dashboard"
             st.rerun()
     with h3:
-        if st.button("Nuevo BOT", key="btn_bot_new", use_container_width=True):
+        if st.button("+ Nuevo BOT", key="btn_bot_new", use_container_width=True):
             st.session_state["bot_modal"] = "new"
     with h4:
-        if st.button("DEMO", key="btn_bot_demo", use_container_width=True, type="primary" if mode_b == "DEMO" else "secondary"):
-            st.session_state["broker_acct_mode"] = "DEMO"
-            st.rerun()
+        if st.button("BOT rápido", key="btn_bot_quick", use_container_width=True, type="primary"):
+            st.session_state["bot_modal"] = "quick"
     with h5:
-        if st.button("REAL", key="btn_bot_real", use_container_width=True, type="primary" if mode_b == "REAL" else "secondary"):
-            st.session_state["broker_acct_mode"] = "REAL"
-            st.rerun()
+        with st.popover("⋮", use_container_width=True):
+            if st.button("Detener todos", key="bots_stop_all", use_container_width=True):
+                for _bt in bots:
+                    if _bt.get("estado") == "En marcha":
+                        _bt["estado"] = "Pausado"
+                _persist_bots()
+                st.rerun()
+            if st.button("Activar todos", key="bots_start_all", use_container_width=True):
+                for _bt in bots:
+                    if _bt.get("estado") != "En marcha" and _bt.get("exec") != "Autónomo":
+                        _bt["estado"] = "En marcha"
+                _persist_bots()
+                st.rerun()
 
     # Mandatory Broker Connection Gate Banner
     if not has_conn:
@@ -4494,6 +4587,11 @@ if st.session_state["active_view"] == "bots":
                 st.session_state["active_view"] = "settings"
                 st.rerun()
 
+    # Estado del trabajador en segundo plano (v136)
+    _wage = _wstat.get("heartbeat_age_s") if isinstance(_wstat, dict) else None
+    _wlabel = "activo" if (_wstat.get("running") and _wage is not None and _wage < 90) else "arrancando"
+    st.caption(f"Trabajador en segundo plano: {_wlabel}. Tus BOTs siguen analizando señales aunque cierres esta pestaña, mientras el servidor esté despierto.")
+
     # KPI strip estilo BotsStrike: una sola tarjeta dividida en segmentos
     _n_run = sum(1 for b in bots if b.get("estado") == "En marcha")
     _n_att = sum(1 for b in bots if b.get("estado") == "Atención")
@@ -4503,7 +4601,7 @@ if st.session_state["active_view"] == "bots":
     _pnl_col_b = "#4ADE80" if pnl_b >= 0 else "#F87171"
     st.markdown(
         f"""<div style="display:flex;background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;overflow:hidden;margin:4px 0 10px 0;">
-          <div style="flex:1;padding:12px 16px;"><div style="font-size:0.72rem;color:#8A94A6;">Resultado · {mode_b}</div><div style="font-size:1.05rem;font-weight:700;color:{_pnl_col_b};">{pnl_b:+.2f} <span style="font-size:0.72rem;color:#8A94A6;">USD</span></div><div style="font-size:0.68rem;color:#5E6B7E;">Última lectura disponible</div></div>
+          <div style="flex:1;padding:12px 16px;"><div style="font-size:0.72rem;color:#8A94A6;">Resultado de hoy <span style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:5px;background:rgba(94,160,255,0.16);color:#5EA0FF;">{mode_b}</span></div><div style="font-size:1.05rem;font-weight:700;color:{_pnl_col_b};">{pnl_b:+.2f} <span style="font-size:0.72rem;color:#8A94A6;">USD</span></div><div style="font-size:0.68rem;color:#5E6B7E;">{tot_b} operaciones cerradas</div></div>
           <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">En marcha</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_run}</div><div style="height:4px;background:#22314A;border-radius:2px;margin-top:6px;"><div style="height:4px;width:{_run_pct}%;background:#4ADE80;border-radius:2px;"></div></div></div>
           <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">Necesitan atención</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_att}</div><div style="font-size:0.68rem;color:#5E6B7E;">Todo en orden</div></div>
           <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">Detenidos</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_stop}</div><div style="font-size:0.68rem;color:#5E6B7E;">de {len(bots)} BOTs</div></div>
@@ -4514,11 +4612,11 @@ if st.session_state["active_view"] == "bots":
 
     # Creation Panel (Video two-column modal style with live Resumen on right)
     modal_mode = st.session_state.get("bot_modal")
-    if modal_mode == "new":
+    if modal_mode in ("quick", "new"):
         st.markdown('<div class="bento-white-card" style="padding:16px 18px;margin:10px 0;">', unsafe_allow_html=True)
         mh1, mh2 = st.columns([0.86, 0.14])
         with mh1:
-            st.markdown("**Nuevo BOT**")
+            st.markdown(f"**{'BOT rápido' if modal_mode=='quick' else 'Nuevo BOT'}**")
         with mh2:
             if st.button("Cerrar", key="bot_close_modal", use_container_width=True):
                 st.session_state["bot_modal"] = None
@@ -4547,11 +4645,18 @@ if st.session_state["active_view"] == "bots":
             with c3:
                 b_strat = st.selectbox("Estrategia", _strats, key="nb_strat")
             with c4:
-                b_tf = st.selectbox("Temporalidad", ["1 min", "2 min", "5 min", "15 min", "1H"], index=1, key="nb_tf")
+                b_tf = st.selectbox("Temporalidad", ["1 min", "2 min", "5 min", "15 min", "1H"], index=2, key="nb_tf")
+                b_exp = st.selectbox("Vencimiento", ["1 min", "2 min", "5 min", "15 min", "30 min", "1 h"], index=2, key="nb_exp")
 
             st.caption("Importe y límites")
             c5, c6 = st.columns(2)
             with c5:
+                _chip_cols = st.columns(5)
+                for _ci, _cv in enumerate([1, 5, 10, 25, 50]):
+                    with _chip_cols[_ci]:
+                        if st.button(str(_cv), key=f"stake_chip_{_cv}", use_container_width=True):
+                            st.session_state["nb_stake"] = float(_cv)
+                            st.rerun()
                 b_stake = st.number_input("Importe por operación (USD)", min_value=1.0, max_value=10000.0, value=5.0, step=1.0, key="nb_stake")
             with c6:
                 b_maxloss = st.number_input("Pérdida máxima diaria (0 = sin límite)", min_value=0.0, max_value=50000.0, value=0.0, step=5.0, key="nb_maxloss")
@@ -4569,6 +4674,7 @@ if st.session_state["active_view"] == "bots":
                 b_start_now = st.checkbox("Activar al crearlo", value=has_conn, disabled=not has_conn, key="nb_start")
             else:
                 b_mg, b_mg_steps, b_mg_mult = "Desactivada", 0, 1.0
+                b_exp = st.session_state.get("nb_exp", "5 min")
                 b_name = f"{b_strat.split()[0]} · {b_pair}"
                 b_start_now = has_conn
 
@@ -4582,21 +4688,30 @@ if st.session_state["active_view"] == "bots":
                     <div style="display:flex;justify-content:space-between;"><span style="color:#7E8A75;">Conexión</span><span>{b_brk_sel}</span></div>
                     <div style="display:flex;justify-content:space-between;"><span style="color:#7E8A75;">Estrategia</span><span>{b_strat}</span></div>
                     <div style="display:flex;justify-content:space-between;"><span style="color:#7E8A75;">Temporalidad</span><span>{b_tf}</span></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#7E8A75;">Vencimiento</span><span>{b_exp}</span></div>
                     <div style="display:flex;justify-content:space-between;"><span style="color:#7E8A75;">Importe</span><span>${b_stake:,.2f}</span></div>
                     <div style="display:flex;justify-content:space-between;"><span style="color:#7E8A75;">Pérdida máx.</span><span>{'Sin límite' if b_maxloss==0 else f'${b_maxloss:,.2f}'}</span></div>
                     <div style="display:flex;justify-content:space-between;"><span style="color:#7E8A75;">Martingala</span><span>{b_mg if b_mg=='Desactivada' else f'{b_mg_steps}x{b_mg_mult}'}</span></div>
+                    <div style="font-size:0.72rem;color:#7E8A75;margin-top:8px;">{"Arranca en marcha al crearlo." if b_start_now else "Nace detenido: lo activas cuando quieras."}</div>
                   </div>
                 </div>""",
                 unsafe_allow_html=True,
             )
             st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-            if st.button("Crear BOT", type="primary", use_container_width=True, key="nb_create"):
+            _bcx1, _bcx2 = st.columns(2)
+            with _bcx1:
+                if st.button("Cancelar", use_container_width=True, key="nb_cancel"):
+                    st.session_state["bot_modal"] = None
+                    st.rerun()
+            with _bcx2:
+              if st.button("Crear BOT", type="primary", use_container_width=True, key="nb_create"):
                 bots.append({
                     "id": f"bot_{len(bots)+1}_{b_pair}",
                     "nombre": (b_name.strip() or f"{b_strat} · {b_pair}"),
                     "par": b_pair,
                     "estrategia": b_strat,
                     "tf": b_tf,
+                    "vencimiento": b_exp,
                     "cuenta": b_acct,
                     "stake": float(b_stake),
                     "maxloss": float(b_maxloss),
@@ -4604,13 +4719,16 @@ if st.session_state["active_view"] == "bots":
                     "mg": b_mg,
                     "mg_steps": int(b_mg_steps),
                     "mg_mult": float(b_mg_mult),
-                    "estado": ("En marcha" if (b_start_now and has_conn) else "Detenido"),
+                    "estado": ("En marcha" if b_start_now else "Detenido"),
                     "broker": b_brk_sel,
                     "ops": 0,
                     "wr": None,
                     "pnl": 0.0,
+                    "closes": [],
                     "last_signal": "—",
+                    "last_check_ts": 0,
                 })
+                _persist_bots()
                 st.session_state["bot_modal"] = None
                 st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
@@ -4650,31 +4768,46 @@ if st.session_state["active_view"] == "bots":
     else:
         # Compact video-style table header
         st.markdown(
-            '<div style="display:grid;grid-template-columns:2.1fr 1.2fr 1fr 0.6fr 0.8fr 0.7fr;padding:6px 14px;font-size:0.72rem;font-weight:600;color:#737E6B;text-transform:uppercase;letter-spacing:0.04em;">'
-            '<div>BOT</div><div>Estrategia</div><div>Estado</div><div>Ops</div><div>P/L</div><div>Win rate</div></div>',
+            '<div style="display:grid;grid-template-columns:1.9fr 1.1fr 1.05fr 1.15fr 0.85fr 0.8fr 0.65fr;padding:6px 14px;font-size:0.72rem;font-weight:600;color:#737E6B;text-transform:uppercase;letter-spacing:0.04em;">'
+            '<div>BOT</div><div>Estrategia</div><div>Estado</div><div>Últimos cierres</div><div>Hoy</div><div>Win rate</div><div>Encendido</div></div>',
             unsafe_allow_html=True,
         )
         for idx_b, bt in shown:
             st_col = "#B8FF3C" if bt["estado"] == "En marcha" else ("#FBBF24" if bt["estado"] == "Atención" else "#8B9584")
+            _closes = bt.get("closes") or []
+            if len(_closes) >= 2:
+                _mn, _mx = min(_closes), max(_closes)
+                _rng = (_mx - _mn) or 1.0
+                _pts = " ".join(f"{i * 100 / (len(_closes) - 1):.0f},{26 - (v - _mn) / _rng * 22:.0f}" for i, v in enumerate(_closes))
+                _spark_col = "#4ADE80" if _closes[-1] >= _closes[0] else "#F87171"
+                _spark = f'<svg width="110" height="28" viewBox="0 0 100 28" preserveAspectRatio="none"><polyline points="{_pts}" fill="none" stroke="{_spark_col}" stroke-width="2"/></svg>'
+            else:
+                _spark = '<span style="color:#5E6B7E;">—</span>'
+            _ini_b = "".join(w[0].upper() for w in (bt.get("nombre") or "B").split()[:1]) or "B"
+            _wr_v = float(bt.get('wr') or 0) if bt.get('wr') is not None else 0.0
+            _last_sig = bt.get("last_signal") or "—"
             rc1, rc2, rc3 = st.columns([0.80, 0.11, 0.09])
             with rc1:
                 st.markdown(
-                    f"""<div style="display:grid;grid-template-columns:2.2fr 1.25fr 1fr 0.6fr 0.8fr 0.65fr;align-items:center;background:#0B0D0A;border:1px solid rgba(255,255,255,0.065);border-radius:10px;padding:10px 14px;font-size:0.82rem;">
-                      <div><b style="color:#F3F6EF;">{bt['nombre']}</b><br/><span style="font-size:0.72rem;color:#737E6B;">{bt['par']} · {bt['broker']} · {bt['cuenta']} · ${bt['stake']:,.2f}</span></div>
-                      <div style="color:#DCE4D5;">{bt['estrategia']}<br/><span style="font-size:0.72rem;color:#737E6B;">{bt['tf']}</span></div>
-                      <div style="font-weight:600;color:{st_col};">● {bt['estado']}</div>
-                      <div style="color:#DCE4D5;">{bt['ops']}</div>
-                      <div style="color:{'#4ADE80' if float(bt.get('pnl', 0) or 0) >= 0 else '#F87171'};">{float(bt.get('pnl', 0) or 0):+.2f}</div>
-                      <div style="color:#DCE4D5;">{f"{bt['wr']:.1f}%" if bt.get('wr') is not None else "—"}</div>
+                    f"""<div style="display:grid;grid-template-columns:1.9fr 1.1fr 1.05fr 1.15fr 0.85fr 0.8fr 0.65fr;align-items:center;background:#0B0D0A;border:1px solid rgba(255,255,255,0.065);border-radius:10px;padding:10px 14px;font-size:0.82rem;">
+                      <div style="display:flex;gap:9px;align-items:center;"><span style="width:30px;height:30px;border-radius:50%;background:#2A2118;color:#FBBF24;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.78rem;flex-shrink:0;">{_ini_b}</span><span><b style="color:#F3F6EF;">{bt['nombre']}</b><br/><span style="font-size:0.72rem;color:#737E6B;">{bt['par']} · {bt['broker']} <span style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:5px;background:rgba(184,255,60,0.14);color:#B8FF3C;">{bt['cuenta']}</span></span></span></div>
+                      <div style="color:#DCE4D5;">{bt['estrategia']}<br/><span style="font-size:0.72rem;color:#737E6B;">{bt['tf']} · {bt.get('exec','')}</span></div>
+                      <div><span style="font-weight:600;color:{st_col};">● {bt['estado']}</span><br/><span style="font-size:0.7rem;color:#737E6B;">{_last_sig}</span></div>
+                      <div>{_spark}</div>
+                      <div><span style="color:{'#4ADE80' if float(bt.get('pnl', 0) or 0) >= 0 else '#F87171'};font-weight:700;">{float(bt.get('pnl', 0) or 0):+.2f} USD</span><br/><span style="font-size:0.7rem;color:#737E6B;">{bt['ops']} ops</span></div>
+                      <div><span style="color:#DCE4D5;font-weight:600;">{f"{bt['wr']:.1f} %" if bt.get('wr') is not None else "—"}</span><div style="height:4px;background:#22314A;border-radius:2px;margin-top:5px;width:64px;"><div style="height:4px;width:{_wr_v:.0f}%;background:#5EA0FF;border-radius:2px;"></div></div></div>
+                      <div></div>
                     </div>""",
                     unsafe_allow_html=True,
                 )
             with rc2:
                 st.markdown('<div style="font-size:0.66rem;color:#737E6B;text-align:center;">Encendido</div>', unsafe_allow_html=True)
                 _enc = bt["estado"] == "En marcha"
-                _tg = st.toggle("Encendido", value=_enc, key=f"bt_tg_{idx_b}", disabled=(not has_conn and not _enc), label_visibility="collapsed")
+                _tg_disabled = (not has_conn and not _enc and bt.get("exec") == "Autónomo")
+                _tg = st.toggle("Encendido", value=_enc, key=f"bt_tg_{idx_b}", disabled=_tg_disabled, label_visibility="collapsed")
                 if _tg != _enc:
                     bots[idx_b]["estado"] = "En marcha" if _tg else "Pausado"
+                    _persist_bots()
                     st.rerun()
             with rc3:
                 with st.popover("⋮", use_container_width=True):
@@ -4686,10 +4819,14 @@ if st.session_state["active_view"] == "bots":
                         _cp["wr"] = None
                         _cp["pnl"] = 0.0
                         _cp["last_signal"] = "—"
+                        _cp["closes"] = []
+                        _cp["id"] = f"{bt['id']}_copy{idx_b}"
                         bots.append(_cp)
+                        _persist_bots()
                         st.rerun()
                     if st.button("Eliminar", key=f"bt_del_{idx_b}", use_container_width=True):
                         bots.pop(idx_b)
+                        _persist_bots()
                         st.rerun()
     st.stop()
 
@@ -4725,17 +4862,22 @@ if st.session_state["active_view"] == "wallet":
     def _wallet_accounts_html():
         if not _brk_w:
             return '<div style="font-size:0.82rem;color:#8A94A6;padding:10px 2px;">No tienes cuentas de broker conectadas todavía. Pulsa <b>+ Añadir conexión</b> para vincular IQ Option, ExNova o Quotex.</div>'
+        _pnl_real_w = sum(float(o.get("pnl", 0)) for o in _ops_w if o.get("cuenta") == "REAL")
+        _pnl_demo_w = sum(float(o.get("pnl", 0)) for o in _ops_w if o.get("cuenta") == "DEMO")
         _rows = ""
         for br in _brk_w:
             _dot = "#4ADE80" if br.get("status") == "Conectada" else "#F87171"
-            _badge_bg = "rgba(94,160,255,0.16)" if br.get("mode", "DEMO") == "REAL" else "rgba(184,255,60,0.14)"
-            _badge_fg = "#5EA0FF" if br.get("mode", "DEMO") == "REAL" else "#B8FF3C"
+            _ini_w = "".join(w[0].upper() for w in (br.get("alias") or "B").split()[:1]) or "B"
             _rows += (
-                f'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid #1E2A3D;">'
-                f'<div><div style="font-size:0.86rem;font-weight:600;color:#FFFFFF;">{br["alias"]} <span style="font-size:0.64rem;font-weight:700;padding:2px 7px;border-radius:6px;background:{_badge_bg};color:{_badge_fg};">{br.get("mode", "DEMO")}</span></div>'
-                f'<div style="font-size:0.72rem;color:#8A94A6;">{br["broker"]} · {br.get("email_masked", "")}</div></div>'
-                f'<div style="font-size:0.78rem;font-weight:600;color:{_dot};">● {br.get("status", "—")}</div></div>'
+                f'<div style="display:grid;grid-template-columns:1.6fr 1fr 1fr 0.9fr;gap:10px;align-items:center;padding:11px 2px;border-bottom:1px solid #1E2A3D;">'
+                f'<div style="display:flex;gap:9px;align-items:center;"><span style="width:30px;height:30px;border-radius:8px;background:#3B2410;color:#FB923C;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.78rem;flex-shrink:0;">{_ini_w}</span>'
+                f'<span><div style="font-size:0.86rem;font-weight:600;color:#FFFFFF;">{br["alias"]}</div>'
+                f'<div style="font-size:0.72rem;color:#8A94A6;"><span style="color:{_dot};">●</span> {br.get("status", "—")} · {br["broker"]}<br/>Creada por la plataforma · {br.get("email_masked", "")}</div></span></div>'
+                f'<div><div style="font-size:0.62rem;font-weight:800;color:#FBBF24;letter-spacing:0.05em;">REAL</div><div style="font-size:0.95rem;font-weight:700;color:{"#4ADE80" if _pnl_real_w >= 0 else "#F87171"};">{_pnl_real_w:+,.2f} <span style="font-size:0.7rem;color:#8A94A6;">USD</span></div></div>'
+                f'<div><div style="font-size:0.62rem;font-weight:800;color:#5EA0FF;letter-spacing:0.05em;">DEMO</div><div style="font-size:0.95rem;font-weight:700;color:{"#FFFFFF" if _pnl_demo_w >= 0 else "#F87171"};">{_pnl_demo_w:+,.2f} <span style="font-size:0.7rem;color:#8A94A6;">USD</span></div></div>'
+                f'<div style="font-size:0.78rem;font-weight:600;color:{_dot};text-align:right;">{br.get("mode", "DEMO")}</div></div>'
             )
+        _rows += '<div style="font-size:0.72rem;color:#5E6B7E;padding:8px 2px 2px 2px;">Tu dinero está siempre en tu broker. REAL y DEMO se muestran por separado; los importes son el resultado registrado en ATLAS.</div>'
         return _rows
 
     with _tab_res:
@@ -5047,199 +5189,250 @@ if st.session_state["active_view"] == "settings":
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
     st.subheader("Configuración y Personalización de ATLAS")
 
-    theme_keys = list(ATLAS_THEMES.keys())
-    cur_t = st.session_state.get("atlas_theme", "glassy")
-    sel_theme = st.selectbox(
-        "Tema y colores de la interfaz",
-        options=theme_keys,
-        index=theme_keys.index(cur_t) if cur_t in theme_keys else 0,
-        format_func=lambda k: ATLAS_THEMES[k]["label"],
-    )
+    _cfg_sections = ["Perfil", "Idioma y formatos", "Seguridad", "Cuenta", "Brokers", "Trading", "Notificaciones", "Apariencia"]
+    _cfg_col_nav, _cfg_col_body = st.columns([0.24, 0.76], gap="medium")
+    with _cfg_col_nav:
+        cfg_section = st.radio("Configuración", _cfg_sections, key="cfg_section_radio", label_visibility="collapsed")
+    with _cfg_col_body:
+        if cfg_section == "Perfil":
+            st.markdown("### Perfil")
+            st.caption("Cómo te ve la plataforma")
+            _ini_cfg = "".join(w[0].upper() for w in (user.get("name") or "A").split()[:2]) or "A"
+            st.markdown(f'<div style="display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.10);margin-bottom:12px;"><span style="width:44px;height:44px;border-radius:50%;background:#1E3A5F;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;">{_ini_cfg}</span><span><b style="color:#FFFFFF;">{user.get("name", "Usuario")}</b><br/><span style="font-size:0.78rem;color:#94A3B8;">Operador independiente</span></span></div>', unsafe_allow_html=True)
+            st.text_input("Nombre", value=user.get("name", ""), disabled=True, key="cfg_prof_name", help="No se usa para entrar: tu acceso es el correo.")
+            st.text_input("Correo", value=user.get("email", ""), disabled=True, key="cfg_prof_email")
+            st.caption(f"Miembro desde: {user.get('created_at') or '—'}")
+        elif cfg_section == "Idioma y formatos":
+            st.markdown("### Idioma y formatos")
+            st.caption("Zona horaria, fechas y números")
+            st.selectbox("Idioma", ["Español", "English"], key="cfg_lang")
+            st.selectbox("Formato de fecha", ["24 de diciembre de 2026", "2026-12-24", "24/12/2026"], key="cfg_datefmt")
+            st.selectbox("Moneda", ["USD", "EUR"], key="cfg_currency")
+        elif cfg_section == "Seguridad":
+            st.markdown("### Seguridad")
+            st.caption("Acceso, contraseña y actividad de la cuenta")
+            st.markdown(f"<div style=\"padding:12px 14px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.10);margin-bottom:10px;\"><b style=\"color:#FFFFFF;\">Sesión activa</b><br/><span style=\"font-size:0.82rem;color:#94A3B8;\">{user.get('email', '')}</span></div>", unsafe_allow_html=True)
+            st.info("Tu contraseña se guarda con PBKDF2 (hash con sal, 260.000 rondas) y nunca se muestra. Tras 5 intentos fallidos, el acceso se bloquea 5 minutos.")
+            st.caption("SSID y contraseñas de broker: solo en memoria de esta sesión, nunca en el repositorio ni en anotaciones del código.")
+            if st.button("Cerrar sesión en este dispositivo", key="cfg_logout_btn", use_container_width=True):
+                st.session_state["user"] = None
+                st.rerun()
+        elif cfg_section == "Cuenta":
+            st.markdown("### Cuenta")
+            _brk_list_cfg = st.session_state.get("atlas_brokers", [])
+            _conn_cfg = sum(1 for _b in _brk_list_cfg if _b.get("status") == "Conectada")
+            st.markdown(f"- **Modo activo:** {st.session_state.get('broker_acct_mode', 'DEMO')}\n- **Conexiones de broker:** {_conn_cfg} conectada(s) de {len(_brk_list_cfg)}\n- **Correo de acceso:** {user.get('email', '')}", unsafe_allow_html=True)
+            st.caption("El modo DEMO/REAL se cambia en Brokers y en tu Wallet.")
+        elif cfg_section == "Brokers":
+            st.markdown("---")
+            st.markdown("### Brokers (IQ Option / ExNova / Quotex)")
+            st.caption("Conecta tu cuenta solo en memoria de sesión (nunca se guarda en texto plano en el repositorio). Si el broker rechaza tus datos, ATLAS lo intenta **1 sola vez** para evitar bloqueos.")
 
-    sw = ATLAS_THEMES[sel_theme]
-    st.markdown(
-        f"""
-<div style="display:flex;gap:10px;align-items:center;margin:0.5rem 0 1rem 0;">
-<span style="font-size:0.84rem;font-weight:600;">Vista previa:</span>
-<span style="width:26px;height:26px;border-radius:50%;background:{sw['main_bg']};border:2px solid {sw['card_border']};display:inline-block;"></span>
-<span style="width:26px;height:26px;border-radius:50%;background:{sw['sidebar_bg']};border:2px solid #999;display:inline-block;"></span>
-<span style="width:26px;height:26px;border-radius:50%;background:{sw['accent']};display:inline-block;"></span>
-</div>
-""",
-        unsafe_allow_html=True,
-    )
+            brokers_list = st.session_state.setdefault("atlas_brokers", [])
+            cur_acct_mode = st.session_state.get("broker_acct_mode", "DEMO")
+            c_bm1, c_bm2 = st.columns([0.55, 0.45])
+            with c_bm1:
+                new_mode = st.radio("Modo de cuenta activo", ["DEMO", "REAL"], index=0 if cur_acct_mode == "DEMO" else 1, horizontal=True, key="cfg_broker_mode_radio")
+                st.session_state["broker_acct_mode"] = new_mode
+            with c_bm2:
+                st.caption("Recomendado operar y probar siempre en **DEMO** primero.")
 
-    new_voice_auto = st.toggle(
-        "Voz automática (ATLAS habla por sí sola en saludos, escaneos y chat)",
-        value=st.session_state.get("voice_auto", True),
-    )
-    st.session_state["voice_gender"] = st.radio(
-        "Voz de ATLAS",
-        options=["Mujer", "Hombre"],
-        index=0 if st.session_state.get("voice_gender", "Mujer") == "Mujer" else 1,
-        horizontal=True,
-        key="settings_voice_gender_radio",
-    )
-    st.session_state["web_knowledge"] = st.toggle(
-        "Conocimiento universal en vivo (libros del mundo y fuentes abiertas)",
-        value=st.session_state.get("web_knowledge", True),
-    )
+            if brokers_list:
+                for idx_b, br in enumerate(brokers_list):
+                    st_col = "#4ADE80" if br["status"] == "Conectada" else ("#FBBF24" if br["status"] == "Desconectada" else "#F87171")
+                    st.markdown(
+                        f"""<div style="padding:10px 14px;margin:6px 0;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.10);display:flex;justify-content:space-between;align-items:center;">
+                          <div><b>{br['alias']}</b> · <span style="color:#94A3B8;">{br['broker']}</span><br/><span style="font-size:0.78rem;color:#94A3B8;">{br['email_masked']} · Modo {br.get('mode','DEMO')}</span></div>
+                          <div style="font-size:0.80rem;font-weight:800;color:{st_col};">● {br['status']}{' · ' + br.get('reason','') if br.get('reason') else ''}</div>
+                        </div>""",
+                        unsafe_allow_html=True,
+                    )
+                    bc1, bc2 = st.columns(2)
+                    with bc1:
+                        if br["status"] == "Conectada":
+                            if st.button("Desconectar", key=f"br_disc_{idx_b}", use_container_width=True):
+                                br["status"] = "Desconectada"
+                                br["reason"] = ""
+                                br["ssid"] = ""
+                                st.rerun()
+                        else:
+                            if st.button("Conectar ahora", key=f"br_conn_{idx_b}", use_container_width=True):
+                                br["status"] = "Desconectada"
+                                br["reason"] = "Ingresa SSID o vuelve a añadir clave"
+                                st.rerun()
+                    with bc2:
+                        if st.button("Desvincular", key=f"br_del_{idx_b}", use_container_width=True):
+                            brokers_list.pop(idx_b)
+                            st.session_state["atlas_brokers"] = brokers_list
+                            st.rerun()
 
-    st.markdown("---")
-    st.markdown("### Brokers (IQ Option / ExNova / Quotex)")
-    st.caption("Conecta tu cuenta solo en memoria de sesión (nunca se guarda en texto plano en el repositorio). Si el broker rechaza tus datos, ATLAS lo intenta **1 sola vez** para evitar bloqueos.")
+            with st.expander("Añadir conexión de broker (IQ Option / ExNova / Quotex)", expanded=(len(brokers_list) == 0)):
+                ab1, ab2 = st.columns(2)
+                with ab1:
+                    br_name = st.selectbox("Broker", ["IQ Option", "ExNova", "Quotex"], key="add_br_name")
+                    br_email = st.text_input("Correo del broker", key="add_br_email")
+                with ab2:
+                    br_alias = st.text_input("Apodo (ej: Principal, Demo 1)", max_chars=40, key="add_br_alias")
+                    br_pass = st.text_input("SSID de sesión (Quotex)" if br_name == "Quotex" else "Contraseña (no se guarda ni se muestra)", type="password", key="add_br_pass")
+                if st.button("Guardar y conectar (1 intento seguro)", type="primary", use_container_width=True, key="add_br_save"):
+                    same_br = sum(1 for x in brokers_list if x["broker"] == br_name)
+                    if not br_alias.strip() or not br_email.strip() or not br_pass:
+                        st.warning("Completa apodo, correo y contraseña.")
+                    elif any(x["alias"].lower() == br_alias.strip().lower() for x in brokers_list):
+                        st.warning("Ese apodo ya existe. Elige otro.")
+                    elif same_br >= 5:
+                        st.warning(f"Límite de 5 conexiones alcanzado para {br_name}.")
+                    else:
+                        status_res, reason_res, ssid_got = "Error", "", ""
+                        if br_name == "Quotex":
+                            tok_q = br_pass.strip()
+                            if len(tok_q) >= 12:
+                                ssid_got = tok_q
+                                os.environ["QUOTEX_SSID"] = tok_q
+                                status_res = "Conectada"
+                                reason_res = f"Sesión Quotex ({new_mode})"
+                            else:
+                                status_res = "Error"
+                                reason_res = "SSID Quotex inválido"
+                        else:
+                            login_url = "https://auth.iqoption.com/api/v2/login" if br_name == "IQ Option" else "https://api.trade.exnova.com/v2/login"
+                        if br_name != "Quotex":
+                          try:
+                              rr = requests.post(login_url, json={"identifier": br_email.strip(), "password": br_pass}, timeout=10)
+                              if rr.status_code == 200:
+                                  data_j = rr.json()
+                                  ssid_got = str(data_j.get("ssid") or rr.cookies.get("ssid") or "").strip()
+                                  if ssid_got:
+                                      status_res = "Conectada"
+                                      reason_res = f"Sesión {new_mode}"
+                                      if br_name == "IQ Option":
+                                          os.environ["IQ_OPTION_SSID"] = ssid_got
+                                  else:
+                                      status_res = "Error"
+                                      reason_res = "2FA o sin SSID"
+                              elif rr.status_code in (401, 403):
+                                  status_res = "Error"
+                                  reason_res = "Credenciales rechazadas (1 intento)"
+                              else:
+                                  status_res = "Error"
+                                  reason_res = f"HTTP {rr.status_code}"
+                          except Exception as exc:
+                              status_res = "Error"
+                              reason_res = "Sin respuesta del broker"
+                        parts = br_email.strip().split("@")
+                        masked = (parts[0][:2] + "***@" + parts[1]) if len(parts) == 2 else "***"
+                        brokers_list.append({
+                            "broker": br_name,
+                            "alias": br_alias.strip(),
+                            "email_masked": masked,
+                            "mode": new_mode,
+                            "status": status_res,
+                            "reason": reason_res,
+                            "ssid": ssid_got,
+                        })
+                        st.session_state["atlas_brokers"] = brokers_list
+                        if status_res == "Conectada":
+                            st.success(f"{br_alias.strip()} ({br_name}) conectada en modo {new_mode}.")
+                        else:
+                            st.error(f"No se pudo conectar: {reason_res}")
+                        st.rerun()
 
-    brokers_list = st.session_state.setdefault("atlas_brokers", [])
-    cur_acct_mode = st.session_state.get("broker_acct_mode", "DEMO")
-    c_bm1, c_bm2 = st.columns([0.55, 0.45])
-    with c_bm1:
-        new_mode = st.radio("Modo de cuenta activo", ["DEMO", "REAL"], index=0 if cur_acct_mode == "DEMO" else 1, horizontal=True, key="cfg_broker_mode_radio")
-        st.session_state["broker_acct_mode"] = new_mode
-    with c_bm2:
-        st.caption("Recomendado operar y probar siempre en **DEMO** primero.")
+        elif cfg_section == "Trading":
+            st.markdown("### Preferencias de Trading")
+            pt1, pt2, pt3 = st.columns(3)
+            with pt1:
+                st.session_state["pref_trade_amount"] = st.number_input("Monto por defecto ($)", min_value=1.0, max_value=10000.0, value=float(st.session_state.get("pref_trade_amount", 10.0)), step=1.0, key="cfg_pref_amt")
+            with pt2:
+                st.session_state["pref_expiry"] = st.selectbox("Expiración por defecto", ["1m", "2m", "5m", "15m", "30m", "60m"], index=0, key="cfg_pref_exp")
+            with pt3:
+                st.session_state["pref_confirm_trade"] = st.toggle("Confirmar antes de operar", value=st.session_state.get("pref_confirm_trade", True), key="cfg_pref_conf")
 
-    if brokers_list:
-        for idx_b, br in enumerate(brokers_list):
-            st_col = "#4ADE80" if br["status"] == "Conectada" else ("#FBBF24" if br["status"] == "Desconectada" else "#F87171")
+            with st.expander("Conexiones avanzadas (opcional)", expanded=False):
+                st.session_state["elevenlabs_key"] = st.text_input(
+                    "ElevenLabs (voz personalizada)",
+                    value=st.session_state.get("elevenlabs_key", _get_secret("ELEVENLABS_API_KEY")),
+                    type="password",
+                )
+                st.session_state["gemini_key"] = st.text_input(
+                    "Gemini (IA multimodal)",
+                    value=st.session_state.get("gemini_key", _get_secret("GEMINI_API_KEY")),
+                    type="password",
+                )
+                st.session_state["perplexity_key"] = st.text_input(
+                    "Perplexity Sonar (investigación en vivo)",
+                    value=st.session_state.get("perplexity_key", _get_secret("PERPLEXITY_API_KEY")),
+                    type="password",
+                )
+
+        elif cfg_section == "Notificaciones":
+            st.markdown("### Notificaciones")
+            st.caption("Avisos dentro de la aplicación")
+            st.toggle("Señales de Bots", value=st.session_state.get("notif_signals", True), key="notif_signals")
+            st.toggle("Cierres de operaciones", value=st.session_state.get("notif_closes", True), key="notif_closes")
+            st.toggle("BOT necesita atención", value=st.session_state.get("notif_bots", True), key="notif_bots")
+            st.toggle("Movimientos de Wallet", value=st.session_state.get("notif_wallet", False), key="notif_wallet")
+            st.toggle("Accesos de seguridad", value=st.session_state.get("notif_security", True), key="notif_security")
+        elif cfg_section == "Apariencia":
+            st.markdown("### Apariencia")
+            st.caption("Tema, colores y voz de ATLAS")
+            theme_keys = list(ATLAS_THEMES.keys())
+            cur_t = st.session_state.get("atlas_theme", "glassy")
+            sel_theme = st.selectbox(
+                "Tema y colores de la interfaz",
+                options=theme_keys,
+                index=theme_keys.index(cur_t) if cur_t in theme_keys else 0,
+                format_func=lambda k: ATLAS_THEMES[k]["label"],
+            )
+
+            sw = ATLAS_THEMES[sel_theme]
             st.markdown(
-                f"""<div style="padding:10px 14px;margin:6px 0;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.10);display:flex;justify-content:space-between;align-items:center;">
-                  <div><b>{br['alias']}</b> · <span style="color:#94A3B8;">{br['broker']}</span><br/><span style="font-size:0.78rem;color:#94A3B8;">{br['email_masked']} · Modo {br.get('mode','DEMO')}</span></div>
-                  <div style="font-size:0.80rem;font-weight:800;color:{st_col};">● {br['status']}{' · ' + br.get('reason','') if br.get('reason') else ''}</div>
-                </div>""",
+                f"""
+        <div style="display:flex;gap:10px;align-items:center;margin:0.5rem 0 1rem 0;">
+        <span style="font-size:0.84rem;font-weight:600;">Vista previa:</span>
+        <span style="width:26px;height:26px;border-radius:50%;background:{sw['main_bg']};border:2px solid {sw['card_border']};display:inline-block;"></span>
+        <span style="width:26px;height:26px;border-radius:50%;background:{sw['sidebar_bg']};border:2px solid #999;display:inline-block;"></span>
+        <span style="width:26px;height:26px;border-radius:50%;background:{sw['accent']};display:inline-block;"></span>
+        </div>
+        """,
                 unsafe_allow_html=True,
             )
-            bc1, bc2 = st.columns(2)
-            with bc1:
-                if br["status"] == "Conectada":
-                    if st.button("Desconectar", key=f"br_disc_{idx_b}", use_container_width=True):
-                        br["status"] = "Desconectada"
-                        br["reason"] = ""
-                        br["ssid"] = ""
-                        st.rerun()
-                else:
-                    if st.button("Conectar ahora", key=f"br_conn_{idx_b}", use_container_width=True):
-                        br["status"] = "Desconectada"
-                        br["reason"] = "Ingresa SSID o vuelve a añadir clave"
-                        st.rerun()
-            with bc2:
-                if st.button("Desvincular", key=f"br_del_{idx_b}", use_container_width=True):
-                    brokers_list.pop(idx_b)
-                    st.session_state["atlas_brokers"] = brokers_list
+
+            new_voice_auto = st.toggle(
+                "Voz automática (ATLAS habla por sí sola en saludos, escaneos y chat)",
+                value=st.session_state.get("voice_auto", True),
+            )
+            st.session_state["voice_gender"] = st.radio(
+                "Voz de ATLAS",
+                options=["Mujer", "Hombre"],
+                index=0 if st.session_state.get("voice_gender", "Mujer") == "Mujer" else 1,
+                horizontal=True,
+                key="settings_voice_gender_radio",
+            )
+            st.session_state["web_knowledge"] = st.toggle(
+                "Conocimiento universal en vivo (libros del mundo y fuentes abiertas)",
+                value=st.session_state.get("web_knowledge", True),
+            )
+
+            c_s1, c_s2 = st.columns(2)
+            with c_s1:
+                if st.button("Guardar ajustes y tema", type="primary", use_container_width=True):
+                    st.session_state["atlas_theme"] = sel_theme
+                    st.session_state["theme_manually_picked"] = True
+                    st.session_state["voice_auto"] = new_voice_auto
+                    st.session_state["user"]["theme"] = sel_theme
+                    st.session_state["user"]["voice_auto"] = new_voice_auto
+                    update_user_preferences(user["email"], sel_theme, new_voice_auto)
+                    st.success("Personalización guardada.")
                     st.rerun()
-
-    with st.expander("Añadir conexión de broker (IQ Option / ExNova / Quotex)", expanded=(len(brokers_list) == 0)):
-        ab1, ab2 = st.columns(2)
-        with ab1:
-            br_name = st.selectbox("Broker", ["IQ Option", "ExNova", "Quotex"], key="add_br_name")
-            br_email = st.text_input("Correo del broker", key="add_br_email")
-        with ab2:
-            br_alias = st.text_input("Apodo (ej: Principal, Demo 1)", max_chars=40, key="add_br_alias")
-            br_pass = st.text_input("SSID de sesión (Quotex)" if br_name == "Quotex" else "Contraseña (no se guarda ni se muestra)", type="password", key="add_br_pass")
-        if st.button("Guardar y conectar (1 intento seguro)", type="primary", use_container_width=True, key="add_br_save"):
-            same_br = sum(1 for x in brokers_list if x["broker"] == br_name)
-            if not br_alias.strip() or not br_email.strip() or not br_pass:
-                st.warning("Completa apodo, correo y contraseña.")
-            elif any(x["alias"].lower() == br_alias.strip().lower() for x in brokers_list):
-                st.warning("Ese apodo ya existe. Elige otro.")
-            elif same_br >= 5:
-                st.warning(f"Límite de 5 conexiones alcanzado para {br_name}.")
-            else:
-                status_res, reason_res, ssid_got = "Error", "", ""
-                if br_name == "Quotex":
-                    tok_q = br_pass.strip()
-                    if len(tok_q) >= 12:
-                        ssid_got = tok_q
-                        os.environ["QUOTEX_SSID"] = tok_q
-                        status_res = "Conectada"
-                        reason_res = f"Sesión Quotex ({new_mode})"
-                    else:
-                        status_res = "Error"
-                        reason_res = "SSID Quotex inválido"
-                else:
-                    login_url = "https://auth.iqoption.com/api/v2/login" if br_name == "IQ Option" else "https://api.trade.exnova.com/v2/login"
-                if br_name != "Quotex":
-                  try:
-                      rr = requests.post(login_url, json={"identifier": br_email.strip(), "password": br_pass}, timeout=10)
-                      if rr.status_code == 200:
-                          data_j = rr.json()
-                          ssid_got = str(data_j.get("ssid") or rr.cookies.get("ssid") or "").strip()
-                          if ssid_got:
-                              status_res = "Conectada"
-                              reason_res = f"Sesión {new_mode}"
-                              if br_name == "IQ Option":
-                                  os.environ["IQ_OPTION_SSID"] = ssid_got
-                          else:
-                              status_res = "Error"
-                              reason_res = "2FA o sin SSID"
-                      elif rr.status_code in (401, 403):
-                          status_res = "Error"
-                          reason_res = "Credenciales rechazadas (1 intento)"
-                      else:
-                          status_res = "Error"
-                          reason_res = f"HTTP {rr.status_code}"
-                  except Exception as exc:
-                      status_res = "Error"
-                      reason_res = "Sin respuesta del broker"
-                parts = br_email.strip().split("@")
-                masked = (parts[0][:2] + "***@" + parts[1]) if len(parts) == 2 else "***"
-                brokers_list.append({
-                    "broker": br_name,
-                    "alias": br_alias.strip(),
-                    "email_masked": masked,
-                    "mode": new_mode,
-                    "status": status_res,
-                    "reason": reason_res,
-                    "ssid": ssid_got,
-                })
-                st.session_state["atlas_brokers"] = brokers_list
-                if status_res == "Conectada":
-                    st.success(f"{br_alias.strip()} ({br_name}) conectada en modo {new_mode}.")
-                else:
-                    st.error(f"No se pudo conectar: {reason_res}")
-                st.rerun()
-
-    st.markdown("### Preferencias de Trading")
-    pt1, pt2, pt3 = st.columns(3)
-    with pt1:
-        st.session_state["pref_trade_amount"] = st.number_input("Monto por defecto ($)", min_value=1.0, max_value=10000.0, value=float(st.session_state.get("pref_trade_amount", 10.0)), step=1.0, key="cfg_pref_amt")
-    with pt2:
-        st.session_state["pref_expiry"] = st.selectbox("Expiración por defecto", ["1m", "2m", "5m", "15m", "30m", "60m"], index=0, key="cfg_pref_exp")
-    with pt3:
-        st.session_state["pref_confirm_trade"] = st.toggle("Confirmar antes de operar", value=st.session_state.get("pref_confirm_trade", True), key="cfg_pref_conf")
-
-    with st.expander("Conexiones avanzadas (opcional)", expanded=False):
-        st.session_state["elevenlabs_key"] = st.text_input(
-            "ElevenLabs (voz personalizada)",
-            value=st.session_state.get("elevenlabs_key", _get_secret("ELEVENLABS_API_KEY")),
-            type="password",
-        )
-        st.session_state["gemini_key"] = st.text_input(
-            "Gemini (IA multimodal)",
-            value=st.session_state.get("gemini_key", _get_secret("GEMINI_API_KEY")),
-            type="password",
-        )
-        st.session_state["perplexity_key"] = st.text_input(
-            "Perplexity Sonar (investigación en vivo)",
-            value=st.session_state.get("perplexity_key", _get_secret("PERPLEXITY_API_KEY")),
-            type="password",
-        )
-
-    c_s1, c_s2 = st.columns(2)
-    with c_s1:
-        if st.button("Guardar ajustes y tema", type="primary", use_container_width=True):
-            st.session_state["atlas_theme"] = sel_theme
-            st.session_state["theme_manually_picked"] = True
-            st.session_state["voice_auto"] = new_voice_auto
-            st.session_state["user"]["theme"] = sel_theme
-            st.session_state["user"]["voice_auto"] = new_voice_auto
-            update_user_preferences(user["email"], sel_theme, new_voice_auto)
-            st.success("Personalización guardada.")
-            st.rerun()
-    with c_s2:
-        if st.button("Volver al Tablero", use_container_width=True):
+            with c_s2:
+                if st.button("Volver al Tablero", use_container_width=True):
+                    st.session_state["active_view"] = "dashboard"
+                    st.rerun()
+            st.markdown("</div>", unsafe_allow_html=True)
+    if cfg_section != "Apariencia":
+        if st.button("Volver al Tablero", key="cfg_back_btn2", use_container_width=True):
             st.session_state["active_view"] = "dashboard"
             st.rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
     st.stop()
 
 
