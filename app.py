@@ -2533,17 +2533,17 @@ if st.session_state["user"] is None:
   <section class="hero" id="inicio">
     <canvas id="fxCanvas"></canvas>
     <div class="hero-left">
-      <div class="pill-badge"><span class="dot"></span> Plataforma de Trading IA</div>
-      <h1 class="hero-title">Opera con IA<br/>y precisión real</h1>
-      <p class="hero-sub">Análisis en tiempo real para Spot, Futuros y OTC con datos públicos de Binance, motor multi-factor sobre velas cerradas y control total desde la nube.</p>
+      <div class="pill-badge"><span class="dot"></span> Atlas Cloud · Mercados en vivo</div>
+      <h1 class="hero-title">Opera claro,<br/>sin ruido.</h1>
+      <p class="hero-sub">Spot, Futuros y OTC en un solo lugar. Precios reales, lectura al cierre de vela y tus bots activos 24/7.</p>
       <div class="hero-ctas">
-        <a class="btn-primary" href="#como-funciona">Ver cómo funciona →</a>
-        <a class="btn-ghost" href="#comparativa">Comparativa</a>
+        <a class="btn-primary" href="#como-funciona">Cómo funciona →</a>
+        <a class="btn-ghost" href="#comparativa">Ver comparativa</a>
       </div>
       <div class="hero-kpis">
-        <div><div class="kpi-v">100%</div><div class="kpi-l">Datos en vivo</div></div>
-        <div><div class="kpi-v">3</div><div class="kpi-l">Mercados activos</div></div>
-        <div><div class="kpi-v">24/7</div><div class="kpi-l">Worker continuo</div></div>
+        <div><div class="kpi-v">En vivo</div><div class="kpi-l">Precios reales</div></div>
+        <div><div class="kpi-v">3</div><div class="kpi-l">Spot · Futuros · OTC</div></div>
+        <div><div class="kpi-v">24/7</div><div class="kpi-l">Bots activos</div></div>
       </div>
     </div>
 
@@ -2556,8 +2556,8 @@ if st.session_state["user"] is None:
           <span class="pc-pair">BTC / USDT</span>
           <span class="pc-live">● EN VIVO</span>
         </div>
-        <div class="pc-val" id="pcPrice">Atlas AI</div>
-        <div class="pc-sub">Confluencia multi-factor · Vela cerrada</div>
+        <div class="pc-val" id="pcPrice">En vivo</div>
+        <div class="pc-sub">Vela cerrada · sin repaint</div>
         <div class="pc-bars">
           <span style="height:34%;animation-delay:.0s"></span>
           <span style="height:48%;animation-delay:.15s"></span>
@@ -2570,7 +2570,7 @@ if st.session_state["user"] is None:
         </div>
         <div class="pc-foot">
           <span>Spot · Futuros · OTC</span>
-          <span style="color:#7DD3FC;">v156</span>
+          <span style="color:#7DD3FC;">v157</span>
         </div>
       </div>
     </div>
@@ -2578,8 +2578,8 @@ if st.session_state["user"] is None:
 
   <section class="sec reveal" id="como-funciona">
     <div class="sec-tag">Cómo funciona</div>
-    <h2 class="sec-title">El camino simple hacia<br/>una operativa disciplinada</h2>
-    <p class="sec-sub">Sin promesas irreales ni señales mágicas: cada decisión pasa por filtros de tendencia, momentum y régimen antes de mostrarse.</p>
+    <h2 class="sec-title">Tres pasos<br/>y a operar</h2>
+    <p class="sec-sub">Sin promesas raras ni señales mágicas: solo ves una entrada cuando el gráfico de verdad acompaña.</p>
     <div class="curve-wrap">
       <svg class="curve-svg" viewBox="0 0 1000 130" fill="none" preserveAspectRatio="none">
         <defs>
@@ -2596,19 +2596,19 @@ if st.session_state["user"] is None:
       </svg>
       <div class="steps-grid">
         <div class="step-card">
-          <div class="step-num">PASO 01</div>
-          <div class="step-h">Elige tu mercado</div>
-          <div class="step-p">Spot, Futuros o pares OTC. Selecciona activos en vivo y tu perfil de riesgo desde una sola interfaz.</div>
+          <div class="step-num">01</div>
+          <div class="step-h">Elige el par</div>
+          <div class="step-p">Entra a Spot, Futuros u OTC y escoge el activo que quieres seguir en tiempo real.</div>
         </div>
         <div class="step-card">
-          <div class="step-num">PASO 02</div>
-          <div class="step-h">Confluencia IA sin repaint</div>
-          <div class="step-p">El motor analiza velas cerradas con EMA, ADX, MACD, RSI y Bollinger; si no hay acuerdo, indica ESPERAR.</div>
+          <div class="step-num">02</div>
+          <div class="step-h">Mira la señal</div>
+          <div class="step-p">Cada lectura se confirma al cierre de vela. Si el mercado está trabado, te dice esperar.</div>
         </div>
         <div class="step-card">
-          <div class="step-num">PASO 03</div>
-          <div class="step-h">Audita y mejora</div>
-          <div class="step-p">Cada operación queda registrada en Rendimiento, Wallet y Perfil con métricas reales de Win Rate y P/L.</div>
+          <div class="step-num">03</div>
+          <div class="step-h">Lleva tu registro</div>
+          <div class="step-p">Tus resultados reales quedan guardados en Wallet, Rendimiento y Perfil para que veas qué te funciona.</div>
         </div>
       </div>
     </div>
@@ -2616,39 +2616,39 @@ if st.session_state["user"] is None:
 
   <section class="sec reveal" id="ventajas">
     <div class="sec-tag">Ventajas</div>
-    <h2 class="sec-title">Lo que diferencia<br/>a Atlas Cloud</h2>
+    <h2 class="sec-title">Por qué usar<br/>Atlas Cloud</h2>
     <div class="bento">
       <div class="bcard wide">
         <div class="bico">⚡</div>
-        <div class="bh">Datos reales sin inventar números</div>
-        <div class="bp">Precios en vivo desde Binance y feeds verificados. Tu Wallet, Rendimiento y Perfil reflejan únicamente operaciones reales y simulaciones DEMO trazables.</div>
+        <div class="bh">Tus números, sin maquillaje</div>
+        <div class="bp">Precios directos de Binance y otros feeds públicos. Tu Wallet y tu Perfil solo muestran lo que de verdad has operado.</div>
       </div>
       <div class="bcard">
         <div class="bico">🛡️</div>
-        <div class="bh">Filtros de régimen</div>
-        <div class="bp">Detecta lateralidad y baja volatilidad para evitar entradas forzadas y cuidar tu gestión de riesgo.</div>
+        <div class="bh">Cuando no da, te lo dice</div>
+        <div class="bp">Si el gráfico está lateral o sin fuerza, no fuerza entradas para no quemar operaciones por gusto.</div>
       </div>
       <div class="bcard">
         <div class="bico">🎙️</div>
-        <div class="bh">Voz integrada ATLAS</div>
-        <div class="bp">Saludo automático al entrar en tu mesa de análisis (Inicio, Spot y Futuros) con orbe reactivo 3D.</div>
+        <div class="bh">Te saluda al entrar</div>
+        <div class="bp">Voz natural integrada con el orbe en Inicio, Spot y Futuros sin tener que darle clic.</div>
       </div>
       <div class="bcard">
         <div class="bico">🤖</div>
-        <div class="bh">Worker 24/7</div>
-        <div class="bp">Tus BOTs en DEMO o solo señales analizan cada vela cerrada aunque cierres la pestaña del navegador.</div>
+        <div class="bh">Sigue andando sin ti</div>
+        <div class="bp">Tus bots en DEMO o en modo alerta revisan cada cierre de vela aunque cierres la pestaña.</div>
       </div>
       <div class="bcard">
         <div class="bico">📊</div>
-        <div class="bh">Todo en un solo panel</div>
-        <div class="bp">Spot, Futuros, Wallet, Rendimiento, Mis BOTs y Perfil sincronizados con estética Obsidian Glass.</div>
+        <div class="bh">Todo en una pantalla</div>
+        <div class="bp">Spot, Futuros, Wallet, Bots, Rendimiento y Perfil juntos sin andar saltando entre cinco apps.</div>
       </div>
     </div>
   </section>
 
   <section class="sec reveal" id="comparativa">
     <div class="sec-tag">Comparativa</div>
-    <h2 class="sec-title">¿Cómo se compara<br/>Atlas Cloud?</h2>
+    <h2 class="sec-title">Atlas Cloud<br/>frente al resto</h2>
     <div class="cmp-box" id="cmpBox">
       <div class="cmp-spot"></div>
       <table class="cmp-table">
@@ -2660,35 +2660,35 @@ if st.session_state["user"] is None:
           </tr>
         </thead>
         <tbody>
-          <tr><td>Evaluación de señales</td><td class="hi">Velas cerradas (sin repaint)</td><td>Indicadores que repintan</td></tr>
-          <tr><td>Métricas de rendimiento</td><td class="hi">100% reales y auditables</td><td>Capturas o promedios inflados</td></tr>
-          <tr><td>Spot + Futuros + OTC</td><td class="hi">Integrados en un panel</td><td>Herramientas separadas</td></tr>
-          <tr><td>Ejecución y seguimiento</td><td class="hi">Worker 24/7 + Extensión</td><td>Solo alertas manuales</td></tr>
-          <tr><td>Asistente de voz IA</td><td class="hi">Incluido con orbe 3D</td><td>No disponible</td></tr>
+          <tr><td>Cuándo sale la señal</td><td class="hi">Al cierre de vela</td><td>Antes de cerrar (cambia)</td></tr>
+          <tr><td>Resultados que ves</td><td class="hi">Solo tus operaciones reales</td><td>Promedios inflados</td></tr>
+          <tr><td>Mercados</td><td class="hi">Spot, Futuros y OTC juntos</td><td>Todo por separado</td></tr>
+          <tr><td>Seguimiento</td><td class="hi">Bots 24/7 + Extensión</td><td>Alertas sueltas</td></tr>
+          <tr><td>Voz integrada</td><td class="hi">Sí, con orbe animado</td><td>No tiene</td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
   <section class="sec reveal" id="faq">
-    <div class="sec-tag">Preguntas frecuentes</div>
-    <h2 class="sec-title">Resuelve tus dudas</h2>
+    <div class="sec-tag">Dudas</div>
+    <h2 class="sec-title">Preguntas rápidas</h2>
     <div class="faq-item"><div class="faq-q"><span>¿Cómo entro a mi cuenta?</span><span>+</span></div><div class="faq-a">Usa los botones <strong>INICIAR SESIÓN</strong> o <strong>REGISTRARSE</strong> fijos en la esquina superior derecha.</div></div>
-    <div class="faq-item"><div class="faq-q"><span>¿Los datos y resultados son reales?</span><span>+</span></div><div class="faq-a">Sí. Los precios se consumen en tiempo real y el historial de Wallet, Rendimiento y Perfil parte de cero hasta que registras operaciones.</div></div>
-    <div class="faq-item"><div class="faq-q"><span>¿Qué brokers puedo conectar?</span><span>+</span></div><div class="faq-a">Puedes vincular IQ Option, ExNova o Quotex desde la sección Configuración → Brokers.</div></div>
+    <div class="faq-item"><div class="faq-q"><span>¿Los datos y resultados son reales?</span><span>+</span></div><div class="faq-a">Sí. Los precios vienen en vivo y tu Wallet, Rendimiento y Perfil arrancan en cero hasta que registras tus propias operaciones.</div></div>
+    <div class="faq-item"><div class="faq-q"><span>¿Qué brokers puedo conectar?</span><span>+</span></div><div class="faq-a">IQ Option, ExNova y Quotex. Los conectas desde Configuración → Brokers.</div></div>
   </section>
 
   <section class="sec reveal">
     <div class="cta-box">
-      <h2>Empieza hoy con Atlas Cloud</h2>
-      <p>Crea tu cuenta gratis o inicia sesión arriba a la derecha para abrir tu mesa de análisis en vivo.</p>
+      <h2>Pruébalo hoy</h2>
+      <p>Crea tu cuenta gratis o entra arriba a la derecha para abrir tu panel.</p>
       <a class="btn-primary" href="#inicio">Volver arriba ↑</a>
     </div>
   </section>
 
   <footer>
     <span>© Atlas Cloud · Rojas Corporation</span>
-    <span id="waFoot">Operativa basada en datos reales. No constituye asesoría financiera.</span>
+    <span id="waFoot">Datos reales en vivo. No es asesoría financiera.</span>
   </footer>
 
   <script>
