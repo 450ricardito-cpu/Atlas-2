@@ -2201,447 +2201,592 @@ if st.session_state["user"] is None:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    :root {
+      --bg: #040614;
+      --bg-2: #070B1E;
+      --card: rgba(11, 16, 36, 0.72);
+      --border: rgba(148, 163, 255, 0.14);
+      --border-hi: rgba(129, 140, 248, 0.42);
+      --orange: #FF8A3D;
+      --violet: #6D5CFF;
+      --indigo: #4F46E5;
+      --cyan: #38BDF8;
+      --text: #F5F7FF;
+      --muted: #8E97B8;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
     html, body {
-      width: 100%; height: 100%; overflow-x: hidden; overflow-y: auto;
-      background: #040611; color: #F4F6FB;
+      width: 100%; min-height: 100%; overflow-x: hidden; overflow-y: auto;
+      background: var(--bg); color: var(--text);
       scroll-behavior: smooth;
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
 
-    /* Top bar — leaves space on right for Streamlit floating auth buttons */
+    /* Loading Curtain (fast 0.85s, never blocks interaction) */
+    #loader {
+      position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at 50% 45%, #0D1233 0%, #040614 68%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      transition: opacity 0.55s var(--ease), visibility 0.55s var(--ease);
+    }
+    #loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
+    .ld-row { display: flex; align-items: center; gap: 12px; }
+    .ld-mark {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--violet), var(--cyan));
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 28px rgba(109,92,255,0.55);
+    }
+    .ld-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .ld-pct { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, #fff, #93C5FD); -webkit-background-clip: text; color: transparent; }
+    .ld-bar { width: 220px; height: 3px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+    .ld-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--orange), var(--violet), var(--cyan)); border-radius: 999px; transition: width 0.08s linear; }
+
+    /* Top Nav — leaves right space clear for parent Streamlit auth buttons */
     .topbar {
-      position: sticky; top: 0; z-index: 40;
+      position: fixed; top: 0; left: 0; right: 0; height: 70px; z-index: 100;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 16px 260px 16px 36px;
-      background: rgba(4, 6, 17, 0.72);
+      padding: 0 320px 0 36px;
+      background: rgba(4, 6, 20, 0.56);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+      border-bottom: 1px solid rgba(148,163,255,0.09);
+      transition: background 0.3s var(--ease);
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; letter-spacing: 0.06em; color: #FFFFFF; }
-    .brand-mark {
-      width: 28px; height: 28px; border-radius: 7px; background: #0E1325;
-      border: 1px solid rgba(148,163,184,0.22); display: inline-flex; align-items: center; justify-content: center;
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.02rem; letter-spacing: -0.02em; }
+    .brand-dot {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #0E132B, #1D2554);
+      border: 1px solid rgba(148,163,255,0.28);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 18px rgba(109,92,255,0.32);
     }
-    .nav-links { display: flex; align-items: center; gap: 22px; }
-    .nav-link {
-      font-size: 12.5px; font-weight: 500; color: #9BA6BF; cursor: pointer;
-      transition: color 0.15s ease;
+    .nav-links { display: flex; align-items: center; gap: 26px; font-size: 0.84rem; color: var(--muted); font-weight: 500; }
+    .nav-links a { position: relative; transition: color 0.2s var(--ease); padding: 4px 0; }
+    .nav-links a:hover { color: #fff; }
+    .nav-links a::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 1.5px;
+      background: linear-gradient(90deg, var(--orange), var(--violet));
+      transform: scaleX(0); transform-origin: left; transition: transform 0.25s var(--ease);
     }
-    .nav-link:hover, .nav-link.active { color: #FFFFFF; }
+    .nav-links a:hover::after { transform: scaleX(1); }
 
-    /* Hero section — deep midnight + luminous warm/indigo orbital sphere */
+    /* Hero Section */
     .hero {
-      position: relative; min-height: calc(100dvh - 64px);
-      display: flex; flex-direction: column; justify-content: space-between;
-      padding: 58px 56px 46px 56px;
+      position: relative; min-height: 100vh; width: 100%;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 108px 56px 56px 56px;
       overflow: hidden;
       background:
-        radial-gradient(ellipse 60% 55% at 52% 48%, rgba(79, 70, 229, 0.22) 0%, transparent 65%),
-        radial-gradient(ellipse 40% 42% at 50% 46%, rgba(251, 146, 60, 0.12) 0%, transparent 68%),
-        linear-gradient(180deg, #040611 0%, #070B1E 58%, #040611 100%);
+        radial-gradient(640px 640px at 66% 42%, rgba(255,138,61,0.32) 0%, rgba(109,92,255,0.26) 40%, rgba(4,6,20,0) 72%),
+        radial-gradient(880px 520px at 18% 82%, rgba(79,70,229,0.22) 0%, rgba(4,6,20,0) 70%),
+        linear-gradient(180deg, #040614 0%, #06091C 100%);
     }
-    .sphere-wrap {
-      position: absolute; top: 50%; left: 52%; transform: translate(-50%, -48%);
-      width: min(560px, 68vw); height: min(560px, 68vw); pointer-events: none; z-index: 0;
+    #fxCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
     }
-    .sphere-core {
-      position: absolute; inset: 14%; border-radius: 50%;
-      background:
-        radial-gradient(circle at 38% 30%, #FDBA74 0%, #EA580C 24%, #4338CA 60%, rgba(15, 23, 56, 0.15) 86%, transparent 100%);
-      filter: blur(2px); opacity: 0.88;
-      box-shadow: 0 0 110px rgba(99, 102, 241, 0.35), inset -28px -32px 68px rgba(4, 6, 17, 0.85);
-      animation: sphereFloat 7s ease-in-out infinite;
+    .hero-left {
+      position: relative; z-index: 3; max-width: 520px; display: flex; flex-direction: column; gap: 22px;
     }
-    .orbit {
-      position: absolute; inset: 2%; border-radius: 50%;
-      border: 1px solid rgba(199, 210, 254, 0.16);
-      transform: rotateX(70deg) rotateZ(-14deg);
+    .pill-badge {
+      display: inline-flex; align-items: center; gap: 8px; width: fit-content;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(109,92,255,0.14); border: 1px solid rgba(148,163,255,0.28);
+      font-size: 0.74rem; font-weight: 600; color: #C7D2FE; letter-spacing: 0.03em;
     }
-    .orbit-2 {
-      position: absolute; inset: -6%; border-radius: 50%;
-      border: 1px solid rgba(251, 191, 36, 0.14);
-      transform: rotateX(76deg) rotateZ(22deg);
-    }
-    .orbit-dot {
-      position: absolute; top: 10%; left: 26%; width: 7px; height: 7px; border-radius: 50%;
-      background: #FDE68A; box-shadow: 0 0 14px rgba(253, 230, 138, 0.9);
-      animation: dotPulse 3.2s ease-in-out infinite;
-    }
-    @keyframes sphereFloat { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
-    @keyframes dotPulse { 0%,100% { opacity: 0.65; } 50% { opacity: 1; } }
-
-    .hero-top { position: relative; z-index: 2; max-width: 580px; margin-top: 22px; }
-    .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 5px 12px; border-radius: 6px;
-      background: rgba(99, 102, 241, 0.14); border: 1px solid rgba(129, 140, 248, 0.28);
-      font-size: 11px; font-weight: 600; color: #C7D2FE; letter-spacing: 0.04em;
-      margin-bottom: 18px;
-    }
+    .pill-badge .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--orange); box-shadow: 0 0 10px var(--orange); animation: pulseDot 1.8s infinite; }
+    @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.55; } }
     .hero-title {
-      font-size: clamp(36px, 5vw, 62px); font-weight: 600; line-height: 1.06;
-      letter-spacing: -0.03em; color: #FFFFFF;
+      font-size: clamp(2.55rem, 5.1vw, 4.15rem);
+      font-weight: 800; line-height: 1.04; letter-spacing: -0.04em;
+      background: linear-gradient(180deg, #FFFFFF 22%, #C9D2F5 100%);
+      -webkit-background-clip: text; color: transparent;
     }
-    .hero-title span { color: #CBD5E1; font-weight: 300; }
-
-    .hero-bottom {
-      position: relative; z-index: 2;
-      display: flex; align-items: flex-end; justify-content: space-between; gap: 36px;
-      flex-wrap: wrap; margin-top: 64px;
+    .hero-sub {
+      font-size: 0.98rem; line-height: 1.6; color: var(--muted); max-width: 440px;
     }
-    .hero-kpis { display: flex; gap: 36px; flex-wrap: wrap; }
-    .kpi-num { font-size: 28px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-    .kpi-lbl { font-size: 11.5px; color: #94A3B8; margin-top: 3px; }
-
-    .hero-cta-box { max-width: 390px; }
-    .hero-desc { font-size: 13.5px; line-height: 1.58; color: #CBD5E1; margin-bottom: 18px; }
-    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .hero-ctas { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
     .btn-primary {
-      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      padding: 10px 18px; border-radius: 8px;
-      background: #0284C7; border: 1px solid #0369A1;
-      color: #FFFFFF; font-size: 13px; font-weight: 600; cursor: pointer;
-      transition: background 0.14s ease;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 24px; border-radius: 10px; border: none; cursor: pointer;
+      background: linear-gradient(135deg, #6D5CFF 0%, #3B82F6 100%);
+      color: #fff; font-size: 0.88rem; font-weight: 600;
+      box-shadow: 0 10px 30px rgba(79,70,229,0.42), inset 0 1px 0 rgba(255,255,255,0.28);
+      transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), filter 0.2s var(--ease);
     }
-    .btn-primary:hover { background: #0369A1; }
+    .btn-primary:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 14px 36px rgba(79,70,229,0.58); }
+    .btn-primary:active { transform: scale(0.96); }
     .btn-ghost {
-      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      padding: 10px 18px; border-radius: 8px;
-      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.24);
-      color: #E2E8F0; font-size: 13px; font-weight: 600; cursor: pointer;
-      transition: background 0.14s ease, border-color 0.14s ease;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px; border-radius: 10px; cursor: pointer;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      color: #E2E8F0; font-size: 0.88rem; font-weight: 500;
+      transition: all 0.2s var(--ease);
     }
-    .btn-ghost:hover { background: rgba(30, 41, 59, 0.85); border-color: rgba(148, 163, 184, 0.42); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.09); border-color: var(--border-hi); transform: translateY(-1px); }
 
-    /* Content sections */
-    .section {
-      max-width: 1140px; margin: 0 auto; padding: 84px 40px;
+    .hero-kpis {
+      display: flex; align-items: center; gap: 32px; margin-top: 18px;
+      padding-top: 22px; border-top: 1px solid rgba(148,163,255,0.12);
     }
-    .sec-head { text-align: center; max-width: 620px; margin: 0 auto 48px auto; }
-    .sec-pill {
-      display: inline-block; padding: 4px 12px; border-radius: 6px;
-      background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.24);
-      font-size: 11px; font-weight: 600; color: #BAE6FD; letter-spacing: 0.05em; text-transform: uppercase;
+    .kpi-v { font-size: 1.55rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: #fff; }
+    .kpi-l { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    /* Hero Right — Glowing Orbital Sphere + Floating Phone Terminal */
+    .hero-right {
+      position: relative; z-index: 3; width: 460px; height: 460px;
+      display: flex; align-items: center; justify-content: center;
+      perspective: 900px; flex-shrink: 0;
+    }
+    .orb-sphere {
+      position: absolute; width: 340px; height: 340px; border-radius: 50%;
+      background: radial-gradient(circle at 36% 32%, #FFD2A6 0%, #FF8A3D 26%, #7C3AED 62%, #1E1B4B 90%);
+      box-shadow: 0 0 90px rgba(255,138,61,0.42), 0 0 140px rgba(109,92,255,0.44);
+      animation: orbBreath 6.5s ease-in-out infinite;
+    }
+    @keyframes orbBreath {
+      0%, 100% { transform: scale(1) translateY(0px); }
+      50% { transform: scale(1.04) translateY(-8px); }
+    }
+    .orb-ring {
+      position: absolute; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16);
+      transform-style: preserve-3d;
+    }
+    .orb-ring.r1 { width: 430px; height: 150px; border-color: rgba(255,179,112,0.34); transform: rotate(-22deg); animation: spinR1 14s linear infinite; }
+    .orb-ring.r2 { width: 400px; height: 190px; border-color: rgba(125,211,252,0.28); transform: rotate(28deg); animation: spinR2 19s linear infinite reverse; }
+    @keyframes spinR1 { from { transform: rotate(-22deg) rotateZ(0deg); } to { transform: rotate(-22deg) rotateZ(360deg); } }
+    @keyframes spinR2 { from { transform: rotate(28deg) rotateZ(0deg); } to { transform: rotate(28deg) rotateZ(360deg); } }
+
+    .phone-card {
+      position: relative; width: 224px; padding: 18px 16px; border-radius: 26px;
+      background: linear-gradient(160deg, rgba(10,14,34,0.88), rgba(7,10,26,0.92));
+      border: 1px solid rgba(255,255,255,0.22);
+      backdrop-filter: blur(22px);
+      box-shadow: 0 28px 70px rgba(0,0,0,0.68), 0 0 42px rgba(109,92,255,0.28), inset 0 1px 0 rgba(255,255,255,0.24);
+      transform: rotateY(-10deg) rotateX(6deg);
+      transition: transform 0.35s var(--ease);
+    }
+    .phone-card:hover { transform: rotateY(0deg) rotateX(0deg) translateY(-4px); }
+    .pc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .pc-pair { font-size: 0.78rem; font-weight: 700; color: #fff; }
+    .pc-live { font-size: 0.62rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(16,185,129,0.18); color: #34D399; border: 1px solid rgba(16,185,129,0.38); }
+    .pc-val { font-size: 1.32rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+    .pc-sub { font-size: 0.66rem; color: var(--muted); margin-bottom: 14px; }
+    .pc-bars { display: flex; align-items: flex-end; gap: 5px; height: 74px; margin-bottom: 12px; }
+    .pc-bars span {
+      flex: 1; border-radius: 3px;
+      background: linear-gradient(180deg, #7DD3FC 0%, #6D5CFF 100%);
+      animation: barWave 2.4s ease-in-out infinite;
+    }
+    .pc-bars span.down { background: linear-gradient(180deg, #FB7185 0%, #9333EA 100%); }
+    @keyframes barWave { 0%,100% { opacity: 0.78; transform: scaleY(0.92); transform-origin: bottom; } 50% { opacity: 1; transform: scaleY(1.06); transform-origin: bottom; } }
+    .pc-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; border-radius: 10px;
+      background: rgba(109,92,255,0.14); border: 1px solid rgba(129,140,248,0.28);
+      font-size: 0.68rem; font-weight: 600; color: #E0E7FF;
+    }
+
+    /* Sections */
+    .sec {
+      position: relative; max-width: 1120px; margin: 0 auto; padding: 86px 28px;
+    }
+    .sec-tag {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      background: rgba(109,92,255,0.12); border: 1px solid rgba(148,163,255,0.22);
+      font-size: 0.70rem; font-weight: 600; color: #A5B4FC; letter-spacing: 0.04em; text-transform: uppercase;
       margin-bottom: 14px;
     }
-    .sec-h2 { font-size: clamp(26px, 3.4vw, 40px); font-weight: 600; letter-spacing: -0.025em; color: #FFFFFF; line-height: 1.15; }
-    .sec-p { font-size: 14px; color: #94A3B8; line-height: 1.55; margin-top: 12px; }
+    .sec-title {
+      font-size: clamp(1.85rem, 3.2vw, 2.65rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; margin-bottom: 12px;
+    }
+    .sec-sub { font-size: 0.94rem; color: var(--muted); max-width: 540px; line-height: 1.6; }
 
-    /* Curved roadmap (3 steps) */
-    .steps-stage {
-      position: relative; background: linear-gradient(180deg, rgba(12,17,34,0.82), rgba(7,10,22,0.92));
-      border: 1px solid rgba(148,163,184,0.14); border-radius: 16px;
-      padding: 40px 32px; overflow: hidden;
-    }
-    .steps-grid { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-    .step-card { padding: 14px 10px; }
-    .step-num {
-      width: 30px; height: 30px; border-radius: 8px;
-      background: #111936; border: 1px solid rgba(129,140,248,0.34);
-      color: #C7D2FE; font-size: 12px; font-weight: 700;
-      display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;
-    }
-    .step-t { font-size: 16px; font-weight: 600; color: #FFFFFF; margin-bottom: 8px; }
-    .step-d { font-size: 13px; color: #94A3B8; line-height: 1.55; }
-    .steps-arc { position: absolute; inset: auto 0 0 0; width: 100%; height: 120px; pointer-events: none; opacity: 0.72; }
+    /* Reveal animation */
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.65s var(--ease), transform 0.65s var(--ease); }
+    .reveal.in { opacity: 1; transform: translateY(0); }
 
-    /* Benefits grid */
-    .ben-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .ben-card {
-      background: #0B1020; border: 1px solid rgba(148, 163, 184, 0.13);
-      border-radius: 14px; padding: 24px 22px;
-      transition: border-color 0.16s ease;
+    /* Curved Journey Path */
+    .curve-wrap { position: relative; margin-top: 38px; }
+    .curve-svg { width: 100%; height: 150px; overflow: visible; }
+    .curve-dot { filter: drop-shadow(0 0 10px #7DD3FC); }
+    .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 8px; }
+    .step-card {
+      padding: 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--border);
+      transition: transform 0.25s var(--ease), border-color 0.25s var(--ease);
     }
-    .ben-card:hover { border-color: rgba(148, 163, 184, 0.30); }
-    .ben-ico {
-      width: 36px; height: 36px; border-radius: 9px;
-      background: rgba(14, 165, 233, 0.10); border: 1px solid rgba(56, 189, 248, 0.24);
-      display: flex; align-items: center; justify-content: center; margin-bottom: 16px; color: #7DD3FC; font-size: 15px; font-weight: 700;
-    }
-    .ben-t { font-size: 15.5px; font-weight: 600; color: #F8FAFC; margin-bottom: 7px; }
-    .ben-d { font-size: 13px; color: #94A3B8; line-height: 1.55; }
+    .step-card:hover { transform: translateY(-4px); border-color: var(--border-hi); }
+    .step-num { font-size: 0.72rem; font-weight: 700; color: var(--orange); letter-spacing: 0.06em; margin-bottom: 6px; }
+    .step-h { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; }
+    .step-p { font-size: 0.82rem; color: var(--muted); line-height: 1.55; }
 
-    /* Comparison table */
-    .cmp-wrap {
-      background: #0A0E1C; border: 1px solid rgba(148, 163, 184, 0.14);
-      border-radius: 16px; overflow: hidden;
+    /* Benefits Bento Grid */
+    .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 34px; }
+    .bcard {
+      position: relative; padding: 24px; border-radius: 18px;
+      background: linear-gradient(180deg, rgba(14,20,44,0.82), rgba(8,12,28,0.88));
+      border: 1px solid var(--border); overflow: hidden;
+      transition: transform 0.26s var(--ease), border-color 0.26s var(--ease), box-shadow 0.26s var(--ease);
     }
-    table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    table.cmp th, table.cmp td { padding: 15px 22px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.08); }
-    table.cmp th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #94A3B8; font-weight: 600; background: rgba(15, 23, 42, 0.55); }
-    table.cmp th.hi, table.cmp td.hi {
-      background: rgba(30, 58, 138, 0.24); color: #F8FAFC; font-weight: 600;
-      border-left: 1px solid rgba(96, 165, 250, 0.22); border-right: 1px solid rgba(96, 165, 250, 0.22);
+    .bcard:hover { transform: translateY(-4px); border-color: var(--border-hi); box-shadow: 0 20px 44px rgba(0,0,0,0.45); }
+    .bcard.wide { grid-column: span 2; }
+    .bico {
+      width: 40px; height: 40px; border-radius: 11px; margin-bottom: 16px;
+      background: linear-gradient(135deg, rgba(109,92,255,0.22), rgba(56,189,248,0.14));
+      border: 1px solid rgba(129,140,248,0.34);
+      display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
     }
-    table.cmp tr:last-child td { border-bottom: none; }
-    .yes { color: #4ADE80; font-weight: 600; }
-    .no { color: #94A3B8; }
+    .bh { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .bp { font-size: 0.84rem; color: var(--muted); line-height: 1.58; }
 
-    /* Dashboard Preview CTA */
-    .preview-cta {
-      background: radial-gradient(ellipse 65% 55% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 70%), #080C18;
-      border: 1px solid rgba(148, 163, 184, 0.15); border-radius: 18px;
-      padding: 46px 36px 0 36px; text-align: center; overflow: hidden;
+    /* Spotlight Comparison Table */
+    .cmp-box {
+      position: relative; margin-top: 34px; border-radius: 22px; overflow: hidden;
+      background: rgba(9, 13, 30, 0.88); border: 1px solid var(--border);
+      padding: 26px;
     }
-    .mock-frame {
-      margin: 34px auto 0 auto; max-width: 860px;
-      background: #060911; border: 1px solid rgba(148, 163, 184, 0.18); border-bottom: none;
-      border-radius: 14px 14px 0 0; padding: 18px 20px; text-align: left;
-      box-shadow: 0 -10px 44px rgba(0, 0, 0, 0.55);
+    .cmp-spot {
+      position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(360px circle at var(--mx, 30%) var(--my, 40%), rgba(109,92,255,0.22), transparent 65%);
+      transition: opacity 0.25s ease;
     }
-    .mock-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 12px; color: #94A3B8; }
-    .mock-grid { display: grid; grid-template-columns: 0.34fr 0.66fr; gap: 14px; }
-    .mock-box { background: #0C1222; border: 1px solid rgba(148,163,184,0.10); border-radius: 10px; padding: 14px; }
+    .cmp-table { position: relative; z-index: 2; width: 100%; border-collapse: collapse; }
+    .cmp-table th { text-align: left; padding: 14px 16px; font-size: 0.90rem; font-weight: 700; border-bottom: 1px solid var(--border); }
+    .cmp-table th.hi { color: #C7D2FE; background: rgba(109,92,255,0.12); border-radius: 12px 12px 0 0; }
+    .cmp-table td { padding: 13px 16px; font-size: 0.84rem; border-bottom: 1px solid rgba(148,163,255,0.08); color: var(--muted); }
+    .cmp-table td.hi { color: #fff; font-weight: 600; background: rgba(109,92,255,0.08); }
+    .cmp-table tr:last-child td { border-bottom: none; }
+
+    /* Bottom CTA */
+    .cta-box {
+      text-align: center; padding: 62px 32px; border-radius: 24px;
+      background:
+        radial-gradient(520px 260px at 50% 0%, rgba(109,92,255,0.34), transparent 72%),
+        linear-gradient(180deg, rgba(11,16,38,0.92), rgba(6,9,22,0.96));
+      border: 1px solid rgba(129,140,248,0.28);
+      box-shadow: 0 30px 70px rgba(0,0,0,0.52);
+    }
+    .cta-box h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); font-weight: 800; letter-spacing: -0.035em; margin-bottom: 12px; }
+    .cta-box p { color: var(--muted); font-size: 0.95rem; max-width: 480px; margin: 0 auto 24px auto; line-height: 1.55; }
 
     /* FAQ */
-    .faq-list { display: flex; flex-direction: column; gap: 10px; max-width: 820px; margin: 0 auto; }
-    .faq-item { background: #0B1020; border: 1px solid rgba(148,163,184,0.14); border-radius: 10px; overflow: hidden; }
-    .faq-q {
-      width: 100%; background: transparent; border: none; color: #F8FAFC;
-      font-size: 14px; font-weight: 600; padding: 16px 20px; text-align: left;
-      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    .faq-item {
+      border-bottom: 1px solid rgba(148,163,255,0.12); padding: 16px 0; cursor: pointer;
     }
-    .faq-a { display: none; padding: 0 20px 16px 20px; font-size: 13px; color: #94A3B8; line-height: 1.58; }
-    .faq-item.open .faq-a { display: block; }
+    .faq-q { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.95rem; }
+    .faq-a { max-height: 0; overflow: hidden; transition: max-height 0.35s var(--ease), margin-top 0.25s var(--ease); color: var(--muted); font-size: 0.86rem; line-height: 1.6; }
+    .faq-item.open .faq-a { max-height: 180px; margin-top: 10px; }
 
     footer {
-      max-width: 1140px; margin: 0 auto; padding: 28px 40px 44px 40px;
-      border-top: 1px solid rgba(148, 163, 184, 0.10);
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-      font-size: 12px; color: #64748B;
+      max-width: 1120px; margin: 0 auto; padding: 34px 28px 56px 28px;
+      border-top: 1px solid rgba(148,163,255,0.10);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      font-size: 0.80rem; color: var(--muted);
     }
 
-    @media (max-width: 860px) {
-      .topbar { padding: 14px 16px; }
+    @media (max-width: 960px) {
+      .topbar { padding: 0 20px; }
       .nav-links { display: none; }
-      .hero { padding: 36px 22px 32px 22px; }
-      .section { padding: 56px 20px; }
-      .steps-grid, .ben-grid, .mock-grid { grid-template-columns: 1fr; }
-      .cmp-wrap { overflow-x: auto; }
+      .hero { flex-direction: column; padding: 104px 24px 48px 24px; gap: 40px; text-align: left; }
+      .hero-right { width: 100%; height: 340px; }
+      .orb-sphere { width: 250px; height: 250px; }
+      .orb-ring.r1 { width: 310px; height: 110px; }
+      .orb-ring.r2 { width: 290px; height: 140px; }
+      .steps-grid, .bento { grid-template-columns: 1fr; }
+      .bcard.wide { grid-column: span 1; }
     }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark">
-        <svg viewBox="0 0 120 120" width="18" height="18"><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="4" stroke-linecap="round"/><circle cx="46" cy="90" r="4" fill="#F4F1EA"/></svg>
-      </span>
-      ATLAS CLOUD
+  <div id="loader">
+    <div class="ld-row">
+      <div class="ld-mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 20H16.2L12 10.6L7.8 20H4L12 3Z" fill="#fff"/></svg>
+      </div>
+      <div class="ld-title">Atlas Cloud</div>
     </div>
+    <div class="ld-pct" id="ldPct">0%</div>
+    <div class="ld-bar"><div class="ld-fill" id="ldFill"></div></div>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="#inicio">
+      <span class="brand-dot">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 20H16.2L12 10.6L7.8 20H4L12 3Z" fill="#E0E7FF"/></svg>
+      </span>
+      <span>Atlas Cloud</span>
+    </a>
     <nav class="nav-links">
-      <a class="nav-link active" href="#inicio">Inicio</a>
-      <a class="nav-link" href="#como-funciona">Cómo funciona</a>
-      <a class="nav-link" href="#beneficios">Beneficios</a>
-      <a class="nav-link" href="#comparativa">Comparativa</a>
-      <a class="nav-link" href="#faq">FAQ</a>
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#ventajas">Ventajas</a>
+      <a href="#comparativa">Comparativa</a>
+      <a href="#faq">FAQ</a>
     </nav>
   </header>
 
   <section class="hero" id="inicio">
-    <div class="sphere-wrap" aria-hidden="true">
-      <div class="orbit"></div>
-      <div class="orbit-2"><span class="orbit-dot"></span></div>
-      <div class="sphere-core"></div>
-    </div>
-
-    <div class="hero-top">
-      <div class="eyebrow">Atlas Cloud · Trading Quant &amp; IA</div>
-      <h1 class="hero-title">Gestiona tus estrategias<br><span>con disciplina real</span></h1>
-    </div>
-
-    <div class="hero-bottom">
-      <div class="hero-kpis">
-        <div><div class="kpi-num">100%</div><div class="kpi-lbl">Datos reales en vivo</div></div>
-        <div><div class="kpi-num">3</div><div class="kpi-lbl">Spot · Futuros · OTC</div></div>
-        <div><div class="kpi-num">24/7</div><div class="kpi-lbl">Worker independiente</div></div>
+    <canvas id="fxCanvas"></canvas>
+    <div class="hero-left">
+      <div class="pill-badge"><span class="dot"></span> Plataforma de Trading IA</div>
+      <h1 class="hero-title">Opera con IA<br/>y precisión real</h1>
+      <p class="hero-sub">Análisis en tiempo real para Spot, Futuros y OTC con datos públicos de Binance, motor multi-factor sobre velas cerradas y control total desde la nube.</p>
+      <div class="hero-ctas">
+        <a class="btn-primary" href="#como-funciona">Ver cómo funciona →</a>
+        <a class="btn-ghost" href="#comparativa">Comparativa</a>
       </div>
-      <div class="hero-cta-box">
-        <p class="hero-desc">
-          Analiza velas cerradas en tiempo real, valida confluencia multi-factor y supervisa BOTs en modo DEMO o señales REAL sin métricas inventadas.
-        </p>
-        <div class="btn-row">
-          <a class="btn-primary" href="#como-funciona">Ver cómo funciona →</a>
-          <a class="btn-ghost" href="#comparativa">Comparativa</a>
+      <div class="hero-kpis">
+        <div><div class="kpi-v">100%</div><div class="kpi-l">Datos en vivo</div></div>
+        <div><div class="kpi-v">3</div><div class="kpi-l">Mercados activos</div></div>
+        <div><div class="kpi-v">24/7</div><div class="kpi-l">Worker continuo</div></div>
+      </div>
+    </div>
+
+    <div class="hero-right" id="heroOrb">
+      <div class="orb-sphere"></div>
+      <div class="orb-ring r1"></div>
+      <div class="orb-ring r2"></div>
+      <div class="phone-card">
+        <div class="pc-top">
+          <span class="pc-pair">BTC / USDT</span>
+          <span class="pc-live">● EN VIVO</span>
+        </div>
+        <div class="pc-val" id="pcPrice">Atlas AI</div>
+        <div class="pc-sub">Confluencia multi-factor · Vela cerrada</div>
+        <div class="pc-bars">
+          <span style="height:34%;animation-delay:.0s"></span>
+          <span style="height:48%;animation-delay:.15s"></span>
+          <span class="down" style="height:30%;animation-delay:.3s"></span>
+          <span style="height:62%;animation-delay:.45s"></span>
+          <span style="height:56%;animation-delay:.6s"></span>
+          <span class="down" style="height:40%;animation-delay:.75s"></span>
+          <span style="height:78%;animation-delay:.9s"></span>
+          <span style="height:92%;animation-delay:1.05s"></span>
+        </div>
+        <div class="pc-foot">
+          <span>Spot · Futuros · OTC</span>
+          <span style="color:#7DD3FC;">v156</span>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="section" id="como-funciona">
-    <div class="sec-head">
-      <div class="sec-pill">Paso a paso</div>
-      <h2 class="sec-h2">Una forma clara de operar con ATLAS</h2>
-      <p class="sec-p">Sin promesas irreales ni configuraciones oscuras: tres pasos directos para empezar en DEMO y auditar cada decisión.</p>
-    </div>
-    <div class="steps-stage">
+  <section class="sec reveal" id="como-funciona">
+    <div class="sec-tag">Cómo funciona</div>
+    <h2 class="sec-title">El camino simple hacia<br/>una operativa disciplinada</h2>
+    <p class="sec-sub">Sin promesas irreales ni señales mágicas: cada decisión pasa por filtros de tendencia, momentum y régimen antes de mostrarse.</p>
+    <div class="curve-wrap">
+      <svg class="curve-svg" viewBox="0 0 1000 130" fill="none" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="cg" x1="0" y1="0" x2="1000" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.35"/>
+            <stop offset="50%" stop-color="#6D5CFF" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#38BDF8" stop-opacity="1"/>
+          </linearGradient>
+        </defs>
+        <path id="cPath" d="M 10 118 Q 520 96 990 14" stroke="url(#cg)" stroke-width="2.5" stroke-linecap="round"/>
+        <circle r="7" fill="#7DD3FC" class="curve-dot">
+          <animateMotion dur="4.2s" repeatCount="indefinite" path="M 10 118 Q 520 96 990 14"/>
+        </circle>
+      </svg>
       <div class="steps-grid">
         <div class="step-card">
-          <div class="step-num">01</div>
-          <div class="step-t">Crea tu cuenta</div>
-          <div class="step-d">Regístrate arriba a la derecha. Tu sesión, memoria y preferencias quedan aisladas en SQLite/Supabase con RLS.</div>
+          <div class="step-num">PASO 01</div>
+          <div class="step-h">Elige tu mercado</div>
+          <div class="step-p">Spot, Futuros o pares OTC. Selecciona activos en vivo y tu perfil de riesgo desde una sola interfaz.</div>
         </div>
         <div class="step-card">
-          <div class="step-num">02</div>
-          <div class="step-t">Configura tu BOT o análisis</div>
-          <div class="step-d">Elige par, temporalidad, vencimiento y gestión de riesgo. El motor evalúa únicamente velas cerradas.</div>
+          <div class="step-num">PASO 02</div>
+          <div class="step-h">Confluencia IA sin repaint</div>
+          <div class="step-p">El motor analiza velas cerradas con EMA, ADX, MACD, RSI y Bollinger; si no hay acuerdo, indica ESPERAR.</div>
         </div>
         <div class="step-card">
-          <div class="step-num">03</div>
-          <div class="step-t">Audita cada señal</div>
-          <div class="step-d">Revisa puntaje, acuerdo entre factores, régimen de mercado y resultado en Wallet y Perfil.</div>
+          <div class="step-num">PASO 03</div>
+          <div class="step-h">Audita y mejora</div>
+          <div class="step-p">Cada operación queda registrada en Rendimiento, Wallet y Perfil con métricas reales de Win Rate y P/L.</div>
         </div>
-      </div>
-      <svg class="steps-arc" viewBox="0 0 1100 120" preserveAspectRatio="none">
-        <path d="M 0 100 Q 520 12 1100 84" fill="none" stroke="rgba(129,140,248,0.42)" stroke-width="1.6"/>
-        <circle cx="340" cy="54" r="4" fill="#93C5FD"/>
-        <circle cx="720" cy="52" r="4" fill="#FDBA74"/>
-      </svg>
-    </div>
-  </section>
-
-  <section class="section" id="beneficios">
-    <div class="sec-head">
-      <div class="sec-pill">Beneficios</div>
-      <h2 class="sec-h2">Lo que nos diferencia</h2>
-      <p class="sec-p">Arquitectura enfocada en claridad, verificación y control del riesgo desde el primer día.</p>
-    </div>
-    <div class="ben-grid">
-      <div class="ben-card">
-        <div class="ben-ico">01</div>
-        <div class="ben-t">Motor multi-factor sin repaint</div>
-        <div class="ben-d">Tendencia EMA/ADX, MACD, RSI, Bollinger, estocástico, ROC y rechazo de vela evaluados solo al cierre.</div>
-      </div>
-      <div class="ben-card">
-        <div class="ben-ico">02</div>
-        <div class="ben-t">Filtro de mercado lateral</div>
-        <div class="ben-d">Detecta rangos sucios con ADX y Choppiness Index real para evitar entradas en serrucho.</div>
-      </div>
-      <div class="ben-card">
-        <div class="ben-ico">03</div>
-        <div class="ben-t">Cero P/L inventado</div>
-        <div class="ben-d">Cada operación en Wallet, Perfil y Rendimiento sale exclusivamente de registros reales o simulaciones DEMO etiquetadas.</div>
-      </div>
-      <div class="ben-card">
-        <div class="ben-ico">04</div>
-        <div class="ben-t">Guardarraíles de riesgo</div>
-        <div class="ben-d">Pérdida máxima diaria, una simulación abierta por bot, pausa automática a Atención y control de martingala.</div>
-      </div>
-      <div class="ben-card">
-        <div class="ben-ico">05</div>
-        <div class="ben-t">Voz natural de ATLAS</div>
-        <div class="ben-d">Asistente hablado con ritmo calmado ajustable (Pausada, Natural, Ágil) y limpieza fonética para términos de trading.</div>
-      </div>
-      <div class="ben-card">
-        <div class="ben-ico">06</div>
-        <div class="ben-t">Seguridad en memoria</div>
-        <div class="ben-d">Contraseñas con PBKDF2-HMAC-SHA256, tokens SSID solo en memoria y sin almacenamiento de claves compartidas en disco.</div>
       </div>
     </div>
   </section>
 
-  <section class="section" id="comparativa">
-    <div class="sec-head">
-      <div class="sec-pill">Comparativa</div>
-      <h2 class="sec-h2">¿Cómo se compara ATLAS?</h2>
+  <section class="sec reveal" id="ventajas">
+    <div class="sec-tag">Ventajas</div>
+    <h2 class="sec-title">Lo que diferencia<br/>a Atlas Cloud</h2>
+    <div class="bento">
+      <div class="bcard wide">
+        <div class="bico">⚡</div>
+        <div class="bh">Datos reales sin inventar números</div>
+        <div class="bp">Precios en vivo desde Binance y feeds verificados. Tu Wallet, Rendimiento y Perfil reflejan únicamente operaciones reales y simulaciones DEMO trazables.</div>
+      </div>
+      <div class="bcard">
+        <div class="bico">🛡️</div>
+        <div class="bh">Filtros de régimen</div>
+        <div class="bp">Detecta lateralidad y baja volatilidad para evitar entradas forzadas y cuidar tu gestión de riesgo.</div>
+      </div>
+      <div class="bcard">
+        <div class="bico">🎙️</div>
+        <div class="bh">Voz integrada ATLAS</div>
+        <div class="bp">Saludo automático al entrar en tu mesa de análisis (Inicio, Spot y Futuros) con orbe reactivo 3D.</div>
+      </div>
+      <div class="bcard">
+        <div class="bico">🤖</div>
+        <div class="bh">Worker 24/7</div>
+        <div class="bp">Tus BOTs en DEMO o solo señales analizan cada vela cerrada aunque cierres la pestaña del navegador.</div>
+      </div>
+      <div class="bcard">
+        <div class="bico">📊</div>
+        <div class="bh">Todo en un solo panel</div>
+        <div class="bp">Spot, Futuros, Wallet, Rendimiento, Mis BOTs y Perfil sincronizados con estética Obsidian Glass.</div>
+      </div>
     </div>
-    <div class="cmp-wrap">
-      <table class="cmp">
+  </section>
+
+  <section class="sec reveal" id="comparativa">
+    <div class="sec-tag">Comparativa</div>
+    <h2 class="sec-title">¿Cómo se compara<br/>Atlas Cloud?</h2>
+    <div class="cmp-box" id="cmpBox">
+      <div class="cmp-spot"></div>
+      <table class="cmp-table">
         <thead>
           <tr>
             <th>Característica</th>
-            <th class="hi">Cuando operas con ATLAS</th>
-            <th>Operando sin sistema</th>
+            <th class="hi">Atlas Cloud</th>
+            <th>Otras plataformas</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>Evaluación en velas cerradas</td><td class="hi"><span class="yes">Sí · Anti-repaint</span></td><td class="no">Entradas impulsivas</td></tr>
-          <tr><td>Filtro de mercado lateral (Choppiness/ADX)</td><td class="hi"><span class="yes">Automático</span></td><td class="no">Manual / subjetivo</td></tr>
-          <tr><td>Desglose auditable por señal</td><td class="hi"><span class="yes">Score, factores y régimen</span></td><td class="no">Sin registro</td></tr>
-          <tr><td>Límite diario de pérdida</td><td class="hi"><span class="yes">Pausa a Atención</span></td><td class="no">Depende del ánimo</td></tr>
-          <tr><td>Simulación DEMO separada de REAL</td><td class="hi"><span class="yes">Siempre etiquetada</span></td><td class="no">Mezclada</td></tr>
-          <tr><td>Watchlist y heatmap en vivo</td><td class="hi"><span class="yes">Integrado en Inicio</span></td><td class="no">Varias pestañas</td></tr>
+          <tr><td>Evaluación de señales</td><td class="hi">Velas cerradas (sin repaint)</td><td>Indicadores que repintan</td></tr>
+          <tr><td>Métricas de rendimiento</td><td class="hi">100% reales y auditables</td><td>Capturas o promedios inflados</td></tr>
+          <tr><td>Spot + Futuros + OTC</td><td class="hi">Integrados en un panel</td><td>Herramientas separadas</td></tr>
+          <tr><td>Ejecución y seguimiento</td><td class="hi">Worker 24/7 + Extensión</td><td>Solo alertas manuales</td></tr>
+          <tr><td>Asistente de voz IA</td><td class="hi">Incluido con orbe 3D</td><td>No disponible</td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
-  <section class="section">
-    <div class="preview-cta">
-      <div class="sec-pill">Panel en vivo</div>
-      <h2 class="sec-h2">Comienza hoy con ATLAS</h2>
-      <p class="sec-p" style="max-width:520px;margin:10px auto 0 auto;">Haz clic en <b>Iniciar Sesión</b> o <b>Registrarse</b> en la esquina superior derecha para abrir tu panel.</p>
-      <div class="mock-frame">
-        <div class="mock-top">
-          <span>ATLAS · Vista de Inicio y Analítica</span>
-          <span style="color:#4ADE80;">● Binance Live Feed</span>
-        </div>
-        <div class="mock-grid">
-          <div class="mock-box">
-            <div style="font-size:11px;color:#64748B;">Estado del motor</div>
-            <div style="font-size:20px;font-weight:700;color:#F8FAFC;margin:4px 0 12px 0;">Multi-Factor</div>
-            <div style="font-size:11.5px;color:#94A3B8;line-height:1.7;">
-              <div>• Spot &amp; Futuros</div>
-              <div>• Escáner visual OTC</div>
-              <div>• Wallet &amp; Perfil Radar</div>
-            </div>
-          </div>
-          <div class="mock-box">
-            <svg viewBox="0 0 420 96" width="100%" height="96" style="display:block;">
-              <defs><linearGradient id="mG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22C55E" stop-opacity="0.28"/><stop offset="100%" stop-color="#22C55E" stop-opacity="0"/></linearGradient></defs>
-              <line x1="0" y1="24" x2="420" y2="24" stroke="rgba(148,163,184,0.10)"/>
-              <line x1="0" y1="56" x2="420" y2="56" stroke="rgba(148,163,184,0.10)"/>
-              <path d="M 0 78 L 40 66 L 80 70 L 125 48 L 165 54 L 210 34 L 255 40 L 300 22 L 350 28 L 420 12 L 420 96 L 0 96 Z" fill="url(#mG)"/>
-              <path d="M 0 78 L 40 66 L 80 70 L 125 48 L 165 54 L 210 34 L 255 40 L 300 22 L 350 28 L 420 12" fill="none" stroke="#22C55E" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-          </div>
-        </div>
-      </div>
-    </div>
+  <section class="sec reveal" id="faq">
+    <div class="sec-tag">Preguntas frecuentes</div>
+    <h2 class="sec-title">Resuelve tus dudas</h2>
+    <div class="faq-item"><div class="faq-q"><span>¿Cómo entro a mi cuenta?</span><span>+</span></div><div class="faq-a">Usa los botones <strong>INICIAR SESIÓN</strong> o <strong>REGISTRARSE</strong> fijos en la esquina superior derecha.</div></div>
+    <div class="faq-item"><div class="faq-q"><span>¿Los datos y resultados son reales?</span><span>+</span></div><div class="faq-a">Sí. Los precios se consumen en tiempo real y el historial de Wallet, Rendimiento y Perfil parte de cero hasta que registras operaciones.</div></div>
+    <div class="faq-item"><div class="faq-q"><span>¿Qué brokers puedo conectar?</span><span>+</span></div><div class="faq-a">Puedes vincular IQ Option, ExNova o Quotex desde la sección Configuración → Brokers.</div></div>
   </section>
 
-  <section class="section" id="faq">
-    <div class="sec-head">
-      <div class="sec-pill">FAQ</div>
-      <h2 class="sec-h2">Preguntas frecuentes</h2>
-    </div>
-    <div class="faq-list">
-      <div class="faq-item open">
-        <button class="faq-q">¿El motor garantiza ganancias? <span class="ico">−</span></button>
-        <div class="faq-a">No. Ningún sistema puede prometer aciertos constantes. ATLAS prioriza confluencia, filtros de régimen y gestión del riesgo para operar menos y con criterio verificable.</div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-q">¿Qué diferencia hay entre DEMO y REAL? <span class="ico">+</span></button>
-        <div class="faq-a">En DEMO el worker abre y liquida operaciones simuladas usando precios reales de mercado. En REAL solo registra señales; la ejecución en bróker requiere sesión web conectada.</div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-q">¿Cómo funciona el worker 24/7? <span class="ico">+</span></button>
-        <div class="faq-a">Los BOTs se guardan en SQLite (`data/atlas_bots.db`) y un hilo en segundo plano los evalúa al cierre de cada vela mientras el servidor permanezca encendido.</div>
-      </div>
+  <section class="sec reveal">
+    <div class="cta-box">
+      <h2>Empieza hoy con Atlas Cloud</h2>
+      <p>Crea tu cuenta gratis o inicia sesión arriba a la derecha para abrir tu mesa de análisis en vivo.</p>
+      <a class="btn-primary" href="#inicio">Volver arriba ↑</a>
     </div>
   </section>
 
   <footer>
-    <span>© ATLAS Cloud · Rojas Corporation</span>
-    <span id="supportWaFoot">Herramienta de análisis y automatización. El trading conlleva riesgo financiero.</span>
+    <span>© Atlas Cloud · Rojas Corporation</span>
+    <span id="waFoot">Operativa basada en datos reales. No constituye asesoría financiera.</span>
   </footer>
 
   <script>
+    // Fast loading curtain (0 -> 100%)
     (function(){
-      document.querySelectorAll('.faq-q').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = btn.parentElement;
-          const isOpen = item.classList.toggle('open');
-          btn.querySelector('.ico').textContent = isOpen ? '−' : '+';
-        });
+      let p = 0;
+      const pct = document.getElementById('ldPct');
+      const fill = document.getElementById('ldFill');
+      const ld = document.getElementById('loader');
+      const t = setInterval(() => {
+        p = Math.min(100, p + Math.floor(Math.random()*14 + 10));
+        if (pct) pct.textContent = p + '%';
+        if (fill) fill.style.width = p + '%';
+        if (p >= 100) {
+          clearInterval(t);
+          setTimeout(() => ld && ld.classList.add('done'), 180);
+        }
+      }, 45);
+    })();
+
+    // Ambient starfield + floating sparks canvas (capped DPR <= 1.5)
+    (function(){
+      const c = document.getElementById('fxCanvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      let w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const pts = Array.from({length: 54}, () => ({
+        x: Math.random(), y: Math.random(), r: Math.random()*1.6 + 0.4,
+        vx: (Math.random()-0.5)*0.00018, vy: -Math.random()*0.00028 - 0.00008,
+        a: Math.random()*0.6 + 0.2, warm: Math.random() > 0.65
+      }));
+      function resize(){
+        w = c.clientWidth; h = c.clientHeight;
+        c.width = Math.floor(w*dpr); c.height = Math.floor(h*dpr);
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+      }
+      resize(); window.addEventListener('resize', resize);
+      function tick(){
+        ctx.clearRect(0,0,w,h);
+        for (const p of pts){
+          p.x += p.vx; p.y += p.vy;
+          if (p.y < -0.02){ p.y = 1.02; p.x = Math.random(); }
+          if (p.x < -0.02) p.x = 1.02;
+          if (p.x > 1.02) p.x = -0.02;
+          ctx.beginPath();
+          ctx.arc(p.x*w, p.y*h, p.r, 0, Math.PI*2);
+          ctx.fillStyle = p.warm ? `rgba(255,178,107,${p.a})` : `rgba(147,197,253,${p.a})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    // Subtle mouse parallax on orbital hero
+    (function(){
+      const orb = document.getElementById('heroOrb');
+      if (!orb) return;
+      window.addEventListener('mousemove', (e) => {
+        const dx = (e.clientX / window.innerWidth - 0.5) * 14;
+        const dy = (e.clientY / window.innerHeight - 0.5) * 14;
+        orb.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      }, {passive: true});
+    })();
+
+    // Comparison spotlight follows cursor
+    (function(){
+      const box = document.getElementById('cmpBox');
+      if (!box) return;
+      box.addEventListener('mousemove', (e) => {
+        const r = box.getBoundingClientRect();
+        box.style.setProperty('--mx', ((e.clientX - r.left)/r.width*100) + '%');
+        box.style.setProperty('--my', ((e.clientY - r.top)/r.height*100) + '%');
       });
+    })();
+
+    // Scroll reveal
+    (function(){
+      const io = new IntersectionObserver((ents) => {
+        for (const en of ents) if (en.isIntersecting) en.target.classList.add('in');
+      }, {threshold: 0.12});
+      document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+    })();
+
+    // FAQ accordion
+    document.querySelectorAll('.faq-item').forEach(it => {
+      it.addEventListener('click', () => {
+        it.classList.toggle('open');
+        const sp = it.querySelector('.faq-q span:last-child');
+        if (sp) sp.textContent = it.classList.contains('open') ? '−' : '+';
+      });
+    });
+
+    // Optional WhatsApp link injection
+    (function(){
       const waHref = "__WA_HREF__";
       if (waHref) {
-        const f = document.getElementById('supportWaFoot');
+        const f = document.getElementById('waFoot');
         if (f) {
           const a = document.createElement('a');
           a.href = waHref; a.target = '_blank';
@@ -6346,8 +6491,8 @@ if st.session_state["active_view"] == "settings":
         unsafe_allow_html=True,
     )
 
-    if "cfg_active_tab" not in st.session_state:
-        st.session_state["cfg_active_tab"] = "Perfil"
+    if "cfg_active_tab" not in st.session_state or st.session_state.get("cfg_active_tab") == "Perfil":
+        st.session_state["cfg_active_tab"] = "Idioma y formatos"
     cfg_section = st.session_state["cfg_active_tab"]
 
     _hc1, _hc2 = st.columns([0.78, 0.22], vertical_alignment="center")
@@ -6365,7 +6510,7 @@ if st.session_state["active_view"] == "settings":
             st.rerun()
 
     _cfg_groups = [
-        ("CUENTA", ["Perfil", "Idioma y formatos", "Seguridad"]),
+        ("CUENTA", ["Idioma y formatos", "Seguridad"]),
         ("OPERAR", ["Cuenta", "Brokers", "Trading"]),
         ("LA APLICACIÓN", ["Notificaciones", "Apariencia"]),
     ]
@@ -6387,36 +6532,7 @@ if st.session_state["active_view"] == "settings":
 
     with _col_body:
         with st.container(key="bs_cfg_body"):
-            if cfg_section == "Perfil":
-                _u_name = user.get("name") or "Operador"
-                _u_email = user.get("email") or "—"
-                _u_created = user.get("created_at") or "—"
-                _ini_cfg = "".join(w[0].upper() for w in _u_name.split()[:2]) or "A"
-                st.markdown('<div style="font-size:1.15rem;font-weight:700;color:#F8FAFC;">Perfil</div><div style="font-size:0.8rem;color:#7C8CA3;margin-bottom:12px;">Cómo te ve la plataforma</div>', unsafe_allow_html=True)
-                st.markdown(
-                    f"""<div class="bs-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
-                      <div style="display:flex;align-items:center;gap:14px;">
-                        <div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#1E3A5F,#2563EB);color:#FFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1rem;">{_ini_cfg}</div>
-                        <div>
-                          <div style="font-size:0.98rem;font-weight:700;color:#F8FAFC;">{_u_name}</div>
-                          <div style="font-size:0.78rem;color:#7C8CA3;">Operador independiente · Atlas Cloud</div>
-                        </div>
-                      </div>
-                      <span class="bs-badge-blue">Cuenta activa</span>
-                    </div>""",
-                    unsafe_allow_html=True,
-                )
-                st.markdown(
-                    f"""<div class="bs-card">
-                      <div style="font-size:0.82rem;font-weight:700;color:#F8FAFC;margin-bottom:8px;">Datos de la cuenta</div>
-                      <div class="bs-row"><div><div class="bs-row-k">Nombre</div><div class="bs-row-d">Visible dentro de tu workspace</div></div><div class="bs-row-v">{_u_name}</div></div>
-                      <div class="bs-row"><div><div class="bs-row-k">Correo</div><div class="bs-row-d">Usado para iniciar sesión</div></div><div class="bs-row-v">{_u_email}</div></div>
-                      <div class="bs-row"><div><div class="bs-row-k">Miembro desde</div></div><div class="bs-row-v">{_u_created}</div></div>
-                    </div>""",
-                    unsafe_allow_html=True,
-                )
-
-            elif cfg_section == "Idioma y formatos":
+            if cfg_section == "Idioma y formatos":
                 st.markdown('<div style="font-size:1.15rem;font-weight:700;color:#F8FAFC;">Idioma y formatos</div><div style="font-size:0.8rem;color:#7C8CA3;margin-bottom:12px;">Zona horaria, fechas y números</div>', unsafe_allow_html=True)
                 st.markdown('<div class="bs-card">', unsafe_allow_html=True)
                 c1, c2 = st.columns(2)
