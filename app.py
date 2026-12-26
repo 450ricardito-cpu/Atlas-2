@@ -61,8 +61,8 @@ st.set_page_config(
 st.markdown(
     """
     <!-- ATLAS_SEO_LOCAL_SCHEMA -->
-    <meta name="description" content="ATLAS Trading de Rojas Corporation: Plataforma de análisis inteligente para trading Spot, Futuros y OTC con más de 107 pares, señales claras de compra/venta y escáner visual en vivo." />
-    <meta name="keywords" content="trading IA, señales OTC, análisis Spot Futuros, ATLAS Trading, Rojas Corporation, plataforma de trading Venezuela, señales compra venta EUR/USD OTC" />
+    <meta name="description" content="ATLAS Trading de Rojas Capital: Plataforma de análisis inteligente para trading Spot, Futuros y OTC con más de 107 pares, señales claras de compra/venta y escáner visual en vivo." />
+    <meta name="keywords" content="trading IA, señales OTC, análisis Spot Futuros, ATLAS Trading, Rojas Capital, plataforma de trading Venezuela, señales compra venta EUR/USD OTC" />
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="ATLAS Trading | IA para Trading Spot, Futuros y OTC" />
     <meta property="og:description" content="Análisis cuantitativo y visual en tiempo real con más de 107 pares OTC, señales claras de compra/venta y seguimiento en la nube." />
@@ -71,7 +71,7 @@ st.markdown(
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
-      "name": "ATLAS Trading - Rojas Corporation",
+      "name": "ATLAS Trading - Rojas Capital",
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "Web",
       "description": "Inteligencia artificial de análisis técnico y visual para trading Spot, Futuros y OTC con más de 107 pares y alertas en tiempo real.",
@@ -79,7 +79,7 @@ st.markdown(
       "url": "https://atlas-2-qfphrrr5pbib9uubspqfs5.streamlit.app",
       "publisher": {
         "@type": "Organization",
-        "name": "Rojas Corporation",
+        "name": "Rojas Capital",
         "address": {
           "@type": "PostalAddress",
           "addressLocality": "Punta de Mata",
@@ -952,11 +952,11 @@ def send_reset_email(to_email: str, code: str) -> tuple[bool, str]:
     try:
         msg = EmailMessage()
         msg["Subject"] = "ATLAS | Código de recuperación de contraseña"
-        msg["From"] = f"ATLAS - Rojas Corporation <{smtp_email}>"
+        msg["From"] = f"ATLAS - Rojas Capital <{smtp_email}>"
         msg["To"] = to_email
         msg.set_content(
             f"Hola,\n\nTu código de recuperación para ATLAS es: {code}\n\n"
-            "Este código vence en 15 minutos.\n\n— Rojas Corporation"
+            "Este código vence en 15 minutos.\n\n— Rojas Capital"
         )
         context = ssl.create_default_context()
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=15) as server:
@@ -2474,7 +2474,7 @@ if st.session_state["user"] is None:
   </section>
 
   <footer>
-    <span>© Atlas Cloud · Rojas Corporation · v158</span>
+    <span style="display:inline-flex;align-items:center;gap:10px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 84" height="24" style="vertical-align:middle;opacity:0.88;"><g fill="#B8BEC9"><path d="M8 10 H102 C112 10 116 17 112 27 L86 76 H70 L93 30 C95 26 93 23 88 23 H32 L8 10 Z"/><path d="M36 33 H78 C84 33 87 38 84 44 L66 76 H52 L67 47 C69 44 67 42 64 42 H49 L36 33 Z"/></g><text x="132" y="45" fill="#DCE1E8" font-family="Inter,Arial,sans-serif" font-size="38" font-weight="700" letter-spacing="5">ROJAS</text><text x="134" y="70" fill="#9AA3B2" font-family="Inter,Arial,sans-serif" font-size="14.5" font-weight="500" letter-spacing="11.5">CAPITAL</text></svg> <span style="color:#64748B;">· Atlas Cloud · v164</span></span>
     <span id="waFoot">Datos reales en vivo. No es asesoría financiera.</span>
   </footer>
 
@@ -3075,7 +3075,7 @@ if st.session_state["user"] is None:
                 unsafe_allow_html=True,
             )
             st.markdown(
-                '<div style="text-align:center;color:#475569;font-size:0.78rem;margin-top:0.5rem;">© Rojas Corporation · Atlas Cloud</div>',
+                '<div style="text-align:center;margin-top:0.9rem;display:flex;align-items:center;justify-content:center;gap:10px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 84" height="24" style="vertical-align:middle;opacity:0.88;"><g fill="#B8BEC9"><path d="M8 10 H102 C112 10 116 17 112 27 L86 76 H70 L93 30 C95 26 93 23 88 23 H32 L8 10 Z"/><path d="M36 33 H78 C84 33 87 38 84 44 L66 76 H52 L67 47 C69 44 67 42 64 42 H49 L36 33 Z"/></g><text x="132" y="45" fill="#DCE1E8" font-family="Inter,Arial,sans-serif" font-size="38" font-weight="700" letter-spacing="5">ROJAS</text><text x="134" y="70" fill="#9AA3B2" font-family="Inter,Arial,sans-serif" font-size="14.5" font-weight="500" letter-spacing="11.5">CAPITAL</text></svg></div>',
                 unsafe_allow_html=True,
             )
 
@@ -3355,9 +3355,9 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-a_logo_64 = '<svg viewBox="0 0 120 120" width="64" height="64" xmlns="http://www.w3.org/2000/svg" style="border-radius:16px;flex-shrink:0;box-shadow:0 6px 18px rgba(0,0,0,0.18);"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/><text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="5.2" font-weight="600" letter-spacing="1.8" fill="#F4F1EA">ROJAS CORPORATION</text></svg>'
+a_logo_64 = '<svg viewBox="0 0 120 120" width="64" height="64" xmlns="http://www.w3.org/2000/svg" style="border-radius:16px;flex-shrink:0;box-shadow:0 6px 18px rgba(0,0,0,0.18);"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/><text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="5.2" font-weight="600" letter-spacing="1.8" fill="#F4F1EA">ROJAS CAPITAL</text></svg>'
 
-a_logo_44 = '<svg viewBox="0 0 120 120" width="46" height="46" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto 0.6rem auto;border-radius:12px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/><text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="5.2" font-weight="600" letter-spacing="1.8" fill="#F4F1EA">ROJAS CORPORATION</text></svg>'
+a_logo_44 = '<svg viewBox="0 0 120 120" width="46" height="46" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto 0.6rem auto;border-radius:12px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/><text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="5.2" font-weight="600" letter-spacing="1.8" fill="#F4F1EA">ROJAS CAPITAL</text></svg>'
 
 # --- GLASSY SIDEBAR V10 (ESTILO VIDEO EXACTO) + TOGGLE 3 ESTADOS SIN BOTÓN EXTRA ---
 st.markdown(
@@ -3782,7 +3782,7 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
           <div style="min-width:0;">
             <div class="eyebrow">Mesa de Análisis · {active_tab}</div>
             <div class="title">Bienvenido, {first_name}</div>
-            <div class="sub">Rojas Corporation · Operativa disciplinada basada en datos reales</div>
+            <div class="sub" style="display:flex;align-items:center;gap:8px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 84" height="15" style="vertical-align:middle;opacity:0.88;"><g fill="#B8BEC9"><path d="M8 10 H102 C112 10 116 17 112 27 L86 76 H70 L93 30 C95 26 93 23 88 23 H32 L8 10 Z"/><path d="M36 33 H78 C84 33 87 38 84 44 L66 76 H52 L67 47 C69 44 67 42 64 42 H49 L36 33 Z"/></g><text x="132" y="45" fill="#DCE1E8" font-family="Inter,Arial,sans-serif" font-size="38" font-weight="700" letter-spacing="5">ROJAS</text><text x="134" y="70" fill="#9AA3B2" font-family="Inter,Arial,sans-serif" font-size="14.5" font-weight="500" letter-spacing="11.5">CAPITAL</text></svg> <span>· Operativa basada en datos reales</span></div>
           </div>
         </div>
 
