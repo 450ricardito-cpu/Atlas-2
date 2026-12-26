@@ -3015,6 +3015,130 @@ if st.session_state["user"] is None:
         overflow: hidden !important;
         font-variant-numeric: tabular-nums !important;
     }}
+    
+                /* === ATLAS v159 · GLASSY LOGIN FORM v3 === */
+                @keyframes glv3BgShift {
+                    0%, 100% { background-position: 0% 50%, 100% 50%, center center; }
+                    50% { background-position: 100% 50%, 0% 50%, center center; }
+                }
+                @keyframes glv3Morph {
+                    0% { opacity: 0; transform: perspective(1000px) rotateY(-8deg) scale(0.965) translateY(14px); filter: blur(4px); }
+                    100% { opacity: 1; transform: perspective(1000px) rotateY(0deg) scale(1) translateY(0); filter: blur(0px); }
+                }
+                @keyframes glv3Sweep {
+                    0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+                    22% { opacity: 0.35; }
+                    55% { opacity: 0; }
+                    100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+                }
+                html, body, [data-testid="stAppViewContainer"], .stApp {
+                    background-color: #02050C !important;
+                    background-image:
+                        radial-gradient(62% 55% at 18% 24%, rgba(56, 189, 248, 0.24) 0%, rgba(2, 132, 199, 0.10) 38%, transparent 70%),
+                        radial-gradient(58% 58% at 84% 76%, rgba(14, 165, 233, 0.26) 0%, rgba(3, 105, 161, 0.12) 42%, transparent 72%),
+                        linear-gradient(140deg, #02040A 0%, #050C1B 48%, #02060F 100%) !important;
+                    background-size: 130% 130%, 130% 130%, cover !important;
+                    animation: glv3BgShift 12s ease-in-out infinite !important;
+                }
+                /* Chamfered cyber-glass card with glowing cyan edge */
+                .st-key-gv2_card {
+                    position: relative !important;
+                    max-width: 860px !important;
+                    margin: 2.6rem auto 0 auto !important;
+                    padding: 6px !important;
+                    background: linear-gradient(155deg, rgba(10, 22, 42, 0.84) 0%, rgba(5, 11, 22, 0.90) 100%) !important;
+                    backdrop-filter: blur(28px) saturate(165%) !important;
+                    -webkit-backdrop-filter: blur(28px) saturate(165%) !important;
+                    border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+                    border-radius: 18px !important;
+                    clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% calc(100% - 22px), calc(100% - 22px) 100%, 22px 100%, 0 calc(100% - 22px), 0 22px) !important;
+                    box-shadow:
+                        0 0 0 1px rgba(56, 189, 248, 0.18),
+                        0 0 42px rgba(14, 165, 233, 0.24),
+                        0 28px 72px rgba(0, 0, 0, 0.72),
+                        inset 0 1px 0 rgba(186, 230, 253, 0.30) !important;
+                    animation: glv3Morph 0.62s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+                    overflow: hidden !important;
+                }
+                .st-key-gv2_card::after {
+                    content: "" !important;
+                    position: absolute !important;
+                    top: 0; bottom: 0; left: 0; width: 42%;
+                    background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.22), transparent);
+                    pointer-events: none !important;
+                    animation: glv3Sweep 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite !important;
+                    z-index: 5 !important;
+                }
+                .st-key-gv2_panel_L, .st-key-gv2_panel_R {
+                    background: radial-gradient(circle at 30% 22%, rgba(56, 189, 248, 0.24) 0%, rgba(2, 132, 199, 0.10) 46%, rgba(4, 10, 22, 0.65) 100%) !important;
+                    border: 1px solid rgba(56, 189, 248, 0.20) !important;
+                    border-radius: 14px !important;
+                }
+                .gv2-title, .gv2-ftitle {
+                    letter-spacing: -0.03em !important;
+                    color: #F8FAFC !important;
+                    text-shadow: 0 0 24px rgba(56, 189, 248, 0.26) !important;
+                }
+                .gv2-title span.cy, .gv2-ftitle span.cy {
+                    color: #38BDF8 !important;
+                }
+                /* Inputs with dark frosted glass & cyan focus halo */
+                .st-key-gv2_card .stTextInput input {
+                    background: rgba(4, 10, 20, 0.78) !important;
+                    border: 1px solid rgba(56, 189, 248, 0.26) !important;
+                    border-radius: 9px !important;
+                    color: #F8FAFC !important;
+                    padding: 0.62rem 0.85rem !important;
+                    transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+                }
+                .st-key-gv2_card .stTextInput input:focus {
+                    border-color: #38BDF8 !important;
+                    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28), 0 0 20px rgba(56, 189, 248, 0.18) !important;
+                    background: rgba(6, 15, 30, 0.92) !important;
+                }
+                /* Primary glowing cyan submit button */
+                .st-key-btn_reg_submit button,
+                .st-key-btn_login_submit button,
+                .st-key-gv2_card button[kind="primary"] {
+                    background: linear-gradient(90deg, #0284C7 0%, #38BDF8 50%, #0EA5E9 100%) !important;
+                    border: 1px solid rgba(186, 230, 253, 0.55) !important;
+                    border-radius: 9px !important;
+                    color: #030A14 !important;
+                    font-weight: 700 !important;
+                    letter-spacing: 0.01em !important;
+                    box-shadow: 0 10px 28px rgba(14, 165, 233, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+                    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.22s ease !important;
+                }
+                .st-key-btn_reg_submit button *,
+                .st-key-btn_login_submit button *,
+                .st-key-gv2_card button[kind="primary"] * {
+                    color: #030A14 !important;
+                }
+                .st-key-btn_reg_submit button:hover,
+                .st-key-btn_login_submit button:hover,
+                .st-key-gv2_card button[kind="primary"]:hover {
+                    filter: brightness(1.09) !important;
+                    transform: translateY(-2px) !important;
+                    box-shadow: 0 14px 34px rgba(56, 189, 248, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+                }
+                .st-key-btn_reg_submit button:active,
+                .st-key-btn_login_submit button:active {
+                    transform: scale(0.96) !important;
+                }
+                /* Switch buttons */
+                .st-key-gv2_to_login button, .st-key-gv2_to_reg button {
+                    background: rgba(56, 189, 248, 0.10) !important;
+                    border: 1px solid rgba(56, 189, 248, 0.42) !important;
+                    color: #E0F2FE !important;
+                    border-radius: 999px !important;
+                    font-weight: 600 !important;
+                    transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+                }
+                .st-key-gv2_to_login button:hover, .st-key-gv2_to_reg button:hover {
+                    background: rgba(56, 189, 248, 0.22) !important;
+                    box-shadow: 0 0 22px rgba(56, 189, 248, 0.32) !important;
+                    transform: translateY(-1px) !important;
+                }
     </style>
                 """,
                 unsafe_allow_html=True,
@@ -3028,7 +3152,7 @@ if st.session_state["user"] is None:
                     with col_l:
                         with st.container(key="gv2_panel_L"):
                             st.markdown(
-                                '<div class="gv2-title">¡BIENVENIDO<br>DE VUELTA!</div>'
+                                '<div class="gv2-title">¡BIENVENIDO<br><span class="cy">DE VUELTA!</span></div>'
                                 '<div class="gv2-sub">¿Ya eres miembro? Inicia sesión con tus credenciales para entrar a ATLAS.</div>',
                                 unsafe_allow_html=True,
                             )
@@ -3038,7 +3162,7 @@ if st.session_state["user"] is None:
 
                     with col_r:
                         with st.container(key="gv2_form_R"):
-                            st.markdown('<div class="gv2-ftitle">Crear Cuenta</div>', unsafe_allow_html=True)
+                            st.markdown('<div class="gv2-ftitle">Crear <span class="cy">Cuenta</span></div>', unsafe_allow_html=True)
                             name = st.text_input("Nombre", key="reg_name", placeholder="👤 Nombre completo", label_visibility="collapsed")
                             email = st.text_input("Correo", key="reg_email", placeholder="✉️ Correo electrónico", label_visibility="collapsed")
                             password = st.text_input("Contraseña", type="password", key="reg_pw", placeholder="🔒 Crea tu contraseña (mín. 8)", label_visibility="collapsed")
@@ -3079,7 +3203,7 @@ if st.session_state["user"] is None:
                 else:
                     with col_l:
                         with st.container(key="gv2_form_L"):
-                            st.markdown('<div class="gv2-ftitle">Iniciar Sesión</div>', unsafe_allow_html=True)
+                            st.markdown('<div class="gv2-ftitle">Iniciar <span class="cy">Sesión</span></div>', unsafe_allow_html=True)
                             saved_creds = _load_saved_login()
                             if "login_email" not in st.session_state and saved_creds.get("email"):
                                 st.session_state["login_email"] = saved_creds["email"]
