@@ -2474,7 +2474,7 @@ if st.session_state["user"] is None:
   </section>
 
   <footer>
-    <span style="display:inline-flex;align-items:center;gap:10px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 84" height="24" style="vertical-align:middle;opacity:0.88;"><g fill="#B8BEC9"><path d="M8 10 H102 C112 10 116 17 112 27 L86 76 H70 L93 30 C95 26 93 23 88 23 H32 L8 10 Z"/><path d="M36 33 H78 C84 33 87 38 84 44 L66 76 H52 L67 47 C69 44 67 42 64 42 H49 L36 33 Z"/></g><text x="132" y="45" fill="#DCE1E8" font-family="Inter,Arial,sans-serif" font-size="38" font-weight="700" letter-spacing="5">ROJAS</text><text x="134" y="70" fill="#9AA3B2" font-family="Inter,Arial,sans-serif" font-size="14.5" font-weight="500" letter-spacing="11.5">CAPITAL</text></svg> <span style="color:#64748B;">· Atlas Cloud · v164</span></span>
+    <span style="display:inline-flex;align-items:center;gap:10px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 84" height="24" style="vertical-align:middle;opacity:0.88;"><g fill="#B8BEC9"><path d="M8 10 H102 C112 10 116 17 112 27 L86 76 H70 L93 30 C95 26 93 23 88 23 H32 L8 10 Z"/><path d="M36 33 H78 C84 33 87 38 84 44 L66 76 H52 L67 47 C69 44 67 42 64 42 H49 L36 33 Z"/></g><text x="132" y="45" fill="#DCE1E8" font-family="Inter,Arial,sans-serif" font-size="38" font-weight="700" letter-spacing="5">ROJAS</text><text x="134" y="70" fill="#9AA3B2" font-family="Inter,Arial,sans-serif" font-size="14.5" font-weight="500" letter-spacing="11.5">CAPITAL</text></svg> <span style="color:#64748B;">· Atlas Cloud · v1.4</span></span>
     <span id="waFoot">Datos reales en vivo. No es asesoría financiera.</span>
   </footer>
 
@@ -4298,7 +4298,7 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
         {_sess_pills}
       </div>
       <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-        🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v134 / Ext v15
+        🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v1.4 / Ext v15
       </div>
     </div>
     """,
