@@ -992,7 +992,7 @@ def reset_password_with_code(email: str, code: str, new_password: str) -> tuple[
 
 
 ELEVENLABS_VOICE_FEMALE = "ByzPpv6d6pT90CCpgb7k"
-ELEVENLABS_VOICE_MALE = "5IVIDaJ9euE4sYMwKwGA"
+ELEVENLABS_VOICE_MALE = "uVQJkJyDYtxfcjY6IpMj"
 ELEVENLABS_VOICE_ID = ELEVENLABS_VOICE_FEMALE
 
 
@@ -1412,7 +1412,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
         from concurrent.futures import ThreadPoolExecutor
 
         async def _gen_edge_voice(voice_name: str) -> bytes:
-            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+4%", pitch="-1Hz")
+            communicate = edge_tts.Communicate(speech_text, voice_name, rate="-4%", pitch="-1Hz")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -3664,601 +3664,606 @@ else:
     top_av = f'<div class="avatar-circle" style="width:34px;height:34px;font-size:1rem;">{user.get("avatar", "🦊")}</div>'
 
 _pending_welcome = bool(st.session_state.get("voice_auto", True) and not st.session_state.get("welcome_spoken", False))
-if _pending_welcome and active_tab == "Nube":
+if _pending_welcome:
     st.session_state["welcome_spoken"] = True
     st.session_state["_play_banner_greet"] = True
 
-from datetime import timezone as _tz_v, timedelta as _td_v
-_vh = datetime.now(_tz_v(_td_v(hours=-4))).hour
-_vg = "buenos días" if _vh < 12 else ("buenas tardes" if _vh < 19 else "buenas noches")
-_banner_greet_txt = f"Épale {first_name} {_vg} soy ATLAS todo listo por aquí para operar"
-_el_key_b = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
-_banner_audio_bytes, _ = _cached_tts_audio(_banner_greet_txt, "Hombre", _el_key_b, ELEVENLABS_VOICE_MALE)
-_banner_b64 = base64.b64encode(_banner_audio_bytes).decode("ascii") if _banner_audio_bytes else ""
-_banner_autoplay = "true" if (st.session_state.pop("_play_banner_greet", False) and st.session_state.get("voice_auto", True) and _banner_b64) else "false"
+if st.session_state.get("active_view") in ("home_ui", "dashboard"):
+    from datetime import timezone as _tz_v, timedelta as _td_v
+    _vh = datetime.now(_tz_v(_td_v(hours=-4))).hour
+    _vg = "buenos días" if _vh < 12 else ("buenas tardes" if _vh < 19 else "buenas noches")
+    _banner_greet_txt = f"Épale {first_name} {_vg} soy ATLAS todo listo por aquí para operar"
+    _el_key_b = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
+    _banner_audio_bytes, _ = _cached_tts_audio(_banner_greet_txt, "Hombre", _el_key_b, ELEVENLABS_VOICE_MALE)
+    _banner_b64 = base64.b64encode(_banner_audio_bytes).decode("ascii") if _banner_audio_bytes else ""
+    _banner_autoplay = "true" if (st.session_state.pop("_play_banner_greet", False) and st.session_state.get("voice_auto", True) and _banner_b64) else "false"
 
-_banner_html = f"""<!doctype html>
-<html>
-<head><meta charset="utf-8"/>
-<style>
-  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }}
-  html, body {{ background: transparent; overflow: hidden; }}
-  .bar {{
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 16px;
-    padding: 12px 22px;
-    height: 108px;
-    border-radius: 18px;
-    background: linear-gradient(115deg, #07101E 0%, #0D1B2A 48%, #0B2823 100%);
-    border: 1px solid rgba(148,163,184,0.18);
-    box-shadow: 0 14px 34px rgba(0,0,0,0.28);
-  }}
-  .left {{ display: flex; align-items: center; gap: 14px; min-width: 0; }}
-  .eyebrow {{ font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #7DD3FC; text-transform: uppercase; }}
-  .title {{ font-size: 24px; font-weight: 800; color: #F8FAFC; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-  .sub {{ font-size: 12.5px; color: #94A3B8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-  .center {{ position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; }}
-  .orb-btn {{
-    background: transparent; border: none; padding: 0; margin: 0; cursor: pointer;
-    width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; outline: none;
-  }}
-  .orb-status {{
-    position: absolute; bottom: -2px; display: flex; align-items: center; gap: 4px;
-    font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8;
-    white-space: nowrap; pointer-events: none;
-  }}
-  .orb-dot {{ width: 5px; height: 5px; border-radius: 50%; background: #10E88A; box-shadow: 0 0 6px #10E88A; }}
-  .right {{ display: flex; flex-direction: column; align-items: flex-end; gap: 7px; min-width: 0; }}
-  .pills {{ display: flex; align-items: center; gap: 8px; }}
-  .live-pill {{
-    display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
-    font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.14); color: #34D399;
-    border: 1px solid rgba(16,185,129,0.38); white-space: nowrap;
-  }}
-  .user-pill {{
-    display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px 3px 5px; border-radius: 999px;
-    background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.22);
-    color: #F8FAFC; font-size: 12.5px; font-weight: 600; white-space: nowrap;
-  }}
-  .quote {{ font-size: 11.5px; font-style: italic; color: #CBD5E1; text-align: right; line-height: 1.25; max-width: 310px; }}
-  @media (max-width: 820px) {{
-    .bar {{ grid-template-columns: 1fr auto; height: auto; }}
-    .right {{ display: none; }}
-  }}
-</style>
-</head>
-<body>
-  <div class="bar">
-    <div class="left">
-      <div style="flex-shrink:0;">{a_logo_64}</div>
-      <div style="min-width:0;">
-        <div class="eyebrow">Mesa de Análisis · {active_tab}</div>
-        <div class="title">Bienvenido, {first_name}</div>
-        <div class="sub">Rojas Corporation · Operativa disciplinada basada en datos reales</div>
+    _banner_html = f"""<!doctype html>
+    <html>
+    <head><meta charset="utf-8"/>
+    <style>
+      * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }}
+      html, body {{ background: transparent; overflow: hidden; }}
+      .bar {{
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 22px;
+        height: 108px;
+        border-radius: 18px;
+        background: linear-gradient(115deg, #07101E 0%, #0D1B2A 48%, #0B2823 100%);
+        border: 1px solid rgba(148,163,184,0.18);
+        box-shadow: 0 14px 34px rgba(0,0,0,0.28);
+      }}
+      .left {{ display: flex; align-items: center; gap: 14px; min-width: 0; }}
+      .eyebrow {{ font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #7DD3FC; text-transform: uppercase; }}
+      .title {{ font-size: 24px; font-weight: 800; color: #F8FAFC; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+      .sub {{ font-size: 12.5px; color: #94A3B8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+      .center {{ position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; }}
+      .orb-btn {{
+        background: transparent; border: none; padding: 0; margin: 0; cursor: pointer;
+        width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; outline: none;
+      }}
+      .orb-status {{
+        position: absolute; bottom: -2px; display: flex; align-items: center; gap: 4px;
+        font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8;
+        white-space: nowrap; pointer-events: none;
+      }}
+      .orb-dot {{ width: 5px; height: 5px; border-radius: 50%; background: #10E88A; box-shadow: 0 0 6px #10E88A; }}
+      .right {{ display: flex; flex-direction: column; align-items: flex-end; gap: 7px; min-width: 0; }}
+      .pills {{ display: flex; align-items: center; gap: 8px; }}
+      .live-pill {{
+        display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+        font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.14); color: #34D399;
+        border: 1px solid rgba(16,185,129,0.38); white-space: nowrap;
+      }}
+      .user-pill {{
+        display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px 3px 5px; border-radius: 999px;
+        background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.22);
+        color: #F8FAFC; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+      }}
+      .quote {{ font-size: 11.5px; font-style: italic; color: #CBD5E1; text-align: right; line-height: 1.25; max-width: 310px; }}
+      @media (max-width: 820px) {{
+        .bar {{ grid-template-columns: 1fr auto; height: auto; }}
+        .right {{ display: none; }}
+      }}
+    </style>
+    </head>
+    <body>
+      <div class="bar">
+        <div class="left">
+          <div style="flex-shrink:0;">{a_logo_64}</div>
+          <div style="min-width:0;">
+            <div class="eyebrow">Mesa de Análisis · {active_tab}</div>
+            <div class="title">Bienvenido, {first_name}</div>
+            <div class="sub">Rojas Corporation · Operativa disciplinada basada en datos reales</div>
+          </div>
+        </div>
+
+        <div class="center">
+          <button class="orb-btn" id="bOrbBtn" title="Toca para oír o repetir a ATLAS">
+            <canvas id="bOrbCv" width="220" height="220" style="width:84px;height:84px;display:block;"></canvas>
+          </button>
+          <div class="orb-status"><span class="orb-dot" id="bOrbDot"></span><span id="bOrbSt">ATLAS</span></div>
+          <audio id="bOrbAu" autoplay playsinline style="display:none;">
+            {"<source src='data:audio/mp3;base64," + _banner_b64 + "' type='audio/mpeg'>" if _banner_b64 else ""}
+          </audio>
+        </div>
+
+        <div class="right">
+          <div class="pills">
+            <span class="live-pill">● Web + Extensión en vivo · v12</span>
+            <div class="user-pill">{top_av}<span>{user['name']}</span></div>
+          </div>
+          <div class="quote">"El éxito en el trading no se trata de predecir, sino de estar preparado."</div>
+        </div>
       </div>
-    </div>
 
-    <div class="center">
-      <button class="orb-btn" id="bOrbBtn" title="Toca para oír o repetir a ATLAS">
-        <canvas id="bOrbCv" width="220" height="220" style="width:84px;height:84px;display:block;"></canvas>
-      </button>
-      <div class="orb-status"><span class="orb-dot" id="bOrbDot"></span><span id="bOrbSt">ATLAS</span></div>
-      <audio id="bOrbAu" playsinline style="display:none;">
-        {"<source src='data:audio/mp3;base64," + _banner_b64 + "' type='audio/mpeg'>" if _banner_b64 else ""}
-      </audio>
-    </div>
+      <script>
+      (function(){{
+        const audio = document.getElementById("bOrbAu");
+        const cv = document.getElementById("bOrbCv");
+        const ctx = cv.getContext("2d");
+        const btn = document.getElementById("bOrbBtn");
+        const stEl = document.getElementById("bOrbSt");
+        const dotEl = document.getElementById("bOrbDot");
 
-    <div class="right">
-      <div class="pills">
-        <span class="live-pill">● Web + Extensión en vivo · v12</span>
-        <div class="user-pill">{top_av}<span>{user['name']}</span></div>
-      </div>
-      <div class="quote">"El éxito en el trading no se trata de predecir, sino de estar preparado."</div>
-    </div>
-  </div>
+        // EXACT 3D Fibonacci Particle Sphere Orb (same as original Futuros orb!)
+        const N = 160;
+        const pts = [];
+        const ga = Math.PI * (3 - Math.sqrt(5));
+        for (let i = 0; i < N; i++) {{
+          const y = 1 - (i / (N - 1)) * 2;
+          const r = Math.sqrt(Math.max(0, 1 - y * y));
+          const th = ga * i;
+          pts.push({{ x: Math.cos(th) * r, y, z: Math.sin(th) * r }});
+        }}
 
-  <script>
-  (function(){{
-    const audio = document.getElementById("bOrbAu");
-    const cv = document.getElementById("bOrbCv");
-    const ctx = cv.getContext("2d");
-    const btn = document.getElementById("bOrbBtn");
-    const stEl = document.getElementById("bOrbSt");
-    const dotEl = document.getElementById("bOrbDot");
+        let actx = null, analyser = null, data = null, wired = false;
+        function wire(){{
+          if (wired || !audio) return;
+          try {{
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            actx = new AC();
+            const src = actx.createMediaElementSource(audio);
+            analyser = actx.createAnalyser();
+            analyser.fftSize = 64;
+            src.connect(analyser);
+            analyser.connect(actx.destination);
+            data = new Uint8Array(analyser.frequencyBinCount);
+            wired = true;
+          }} catch(e) {{}}
+        }}
 
-    // EXACT 3D Fibonacci Particle Sphere Orb (same as original Futuros orb!)
-    const N = 160;
-    const pts = [];
-    const ga = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < N; i++) {{
-      const y = 1 - (i / (N - 1)) * 2;
-      const r = Math.sqrt(Math.max(0, 1 - y * y));
-      const th = ga * i;
-      pts.push({{ x: Math.cos(th) * r, y, z: Math.sin(th) * r }});
+        function tryPlay(){{
+          if (!audio || !audio.querySelector("source")) return;
+          wire();
+          if (actx && actx.state === "suspended") actx.resume().catch(()=>{{}});
+          audio.play().then(() => {{
+            stEl.textContent = "HABLANDO";
+            dotEl.style.background = "#10E88A";
+            dotEl.style.boxShadow = "0 0 8px #10E88A";
+          }}).catch(() => {{
+            stEl.textContent = "TOCA";
+            dotEl.style.background = "#FBBF24";
+            dotEl.style.boxShadow = "0 0 8px #FBBF24";
+          }});
+        }}
+
+        btn.addEventListener("click", () => {{
+          if (!audio) return;
+          if (!audio.paused && !audio.ended) {{
+            audio.pause();
+            stEl.textContent = "ATLAS";
+          }} else {{
+            try {{ audio.currentTime = 0; }} catch(e) {{}}
+            tryPlay();
+          }}
+        }});
+
+        if (audio) {{
+          audio.addEventListener("ended", () => {{
+            stEl.textContent = "ATLAS";
+            dotEl.style.background = "#10E88A";
+          }});
+          audio.addEventListener("playing", () => {{
+            stEl.textContent = "HABLANDO";
+            dotEl.style.background = "#10E88A";
+          }});
+        }}
+
+        let t = 0;
+        function draw(){{
+          requestAnimationFrame(draw);
+          t += 0.018;
+          const w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
+          ctx.clearRect(0, 0, w, h);
+
+          let amp = 0;
+          const playing = audio && !audio.paused && !audio.ended;
+          if (playing && analyser && data) {{
+            analyser.getByteFrequencyData(data);
+            let s = 0;
+            for (let i = 0; i < data.length; i++) s += data[i];
+            amp = (s / (data.length * 255));
+          }} else if (playing) {{
+            amp = 0.25 + 0.2 * Math.sin(t * 7);
+          }}
+
+          // Subtle inner halo
+          const rad = 64 + amp * 16;
+          const halo = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad + 26);
+          halo.addColorStop(0, playing ? "rgba(56,189,248,0.28)" : "rgba(56,189,248,0.16)");
+          halo.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath(); ctx.arc(cx, cy, rad + 26, 0, Math.PI * 2); ctx.fill();
+
+          // Orbiting rings with luminous satellites
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.55);
+          ctx.strokeStyle = "rgba(186,230,253,0.28)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.ellipse(0, 0, rad + 18, (rad + 18) * 0.36, 0.35, 0, Math.PI * 2); ctx.stroke();
+          const sx1 = Math.cos(t * 1.9) * (rad + 18);
+          const sy1 = Math.sin(t * 1.9) * (rad + 18) * 0.36;
+          ctx.fillStyle = "#E0F2FE";
+          ctx.beginPath(); ctx.arc(sx1, sy1, 3.6, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          // 3D Fibonacci Particle Sphere
+          const cosY = Math.cos(t * 0.7), sinY = Math.sin(t * 0.7);
+          const cosX = Math.cos(0.32), sinX = Math.sin(0.32);
+          for (const p of pts) {{
+            const x1 = p.x * cosY - p.z * sinY;
+            const z1 = p.x * sinY + p.z * cosY;
+            const y2 = p.y * cosX - z1 * sinX;
+            const z2 = p.y * sinX + z1 * cosX;
+            const depth = (z2 + 1.2) / 2.2;
+            const px = cx + x1 * rad;
+            const py = cy + y2 * rad;
+            const sz = 1.2 + depth * 1.9;
+            const op = (0.16 + depth * 0.80) * (playing ? 1.0 : 0.88);
+            ctx.fillStyle = `rgba(248,250,252,${{op.toFixed(2)}})`;
+            ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
+          }}
+        }}
+        draw();
+
+        if ({_banner_autoplay}) {{
+          tryPlay();
+          setTimeout(tryPlay, 180);
+          // Fallback on first user click anywhere on page if browser blocked autoplay
+          try {{
+            window.parent.document.addEventListener("pointerdown", () => {{
+              if (audio && audio.paused) tryPlay();
+            }}, {{ once: true }});
+          }} catch(e) {{}}
+        }}
+      }})();
+      </script>
+    </body>
+    </html>
+    """
+    components.html(_banner_html, height=116, scrolling=False)
+
+
+if st.session_state.get("active_view") in ("home_ui", "dashboard"):
+    # --- BARRA DE SESIONES INSTITUCIONALES EN VIVO + ESTILO GLASS PRO ---
+    _utc_now = datetime.utcnow()
+    _uh = _utc_now.hour
+    _sessions = [
+        ("🗽 Nueva York", 13 <= _uh < 22),
+        ("🇬🇧 Londres", 8 <= _uh < 17),
+        ("🇯🇵 Tokio", 0 <= _uh < 9),
+        ("🇦🇺 Sídney", (_uh >= 22 or _uh < 7)),
+    ]
+    _sess_pills = "".join(
+        f'<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;'
+        f'background:{"rgba(16,232,138,0.16)" if open_f else "rgba(148,163,184,0.12)"};'
+        f'color:{"#10B981" if open_f else T["text_muted"]};'
+        f'border:1px solid {"rgba(16,232,138,0.4)" if open_f else "rgba(148,163,184,0.22)"};">'
+        f'{"●" if open_f else "○"} {lbl}</span>'
+        for lbl, open_f in _sessions
+    )
+    st.markdown(
+        f"""
+    <style>
+    /* === ATLAS v126 — GLOBAL OBSIDIAN + ACID LIME INNER THEME === */
+    :root {{
+        --atlas-bg: #050605;
+        --atlas-surface: #0B0D0A;
+        --atlas-surface-2: #10130E;
+        --atlas-border: rgba(255,255,255,0.075);
+        --atlas-lime: #B8FF3C;
+        --atlas-lime-soft: rgba(184,255,60,0.14);
+        --atlas-text: #F3F6EF;
+        --atlas-muted: #829078;
     }}
-
-    let actx = null, analyser = null, data = null, wired = false;
-    function wire(){{
-      if (wired || !audio) return;
-      try {{
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        actx = new AC();
-        const src = actx.createMediaElementSource(audio);
-        analyser = actx.createAnalyser();
-        analyser.fftSize = 64;
-        src.connect(analyser);
-        analyser.connect(actx.destination);
-        data = new Uint8Array(analyser.frequencyBinCount);
-        wired = true;
-      }} catch(e) {{}}
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stAppViewContainer"] > .main {{
+        background:
+            radial-gradient(ellipse at 52% -8%, rgba(184,255,60,0.075) 0%, transparent 45%),
+            radial-gradient(ellipse at 95% 88%, rgba(124,196,42,0.045) 0%, transparent 40%),
+            #050605 !important;
+        color: var(--atlas-text) !important;
     }}
-
-    function tryPlay(){{
-      if (!audio || !audio.querySelector("source")) return;
-      wire();
-      if (actx && actx.state === "suspended") actx.resume().catch(()=>{{}});
-      audio.play().then(() => {{
-        stEl.textContent = "HABLANDO";
-        dotEl.style.background = "#10E88A";
-        dotEl.style.boxShadow = "0 0 8px #10E88A";
-      }}).catch(() => {{
-        stEl.textContent = "TOCA";
-        dotEl.style.background = "#FBBF24";
-        dotEl.style.boxShadow = "0 0 8px #FBBF24";
-      }});
+    header[data-testid="stHeader"] {{
+        background: rgba(5,6,5,0.82) !important;
+        backdrop-filter: blur(12px) !important;
+        border-bottom: 1px solid rgba(255,255,255,0.05) !important;
     }}
-
-    btn.addEventListener("click", () => {{
-      if (!audio) return;
-      if (!audio.paused && !audio.ended) {{
-        audio.pause();
-        stEl.textContent = "ATLAS";
-      }} else {{
-        try {{ audio.currentTime = 0; }} catch(e) {{}}
-        tryPlay();
-      }}
-    }});
-
-    if (audio) {{
-      audio.addEventListener("ended", () => {{
-        stEl.textContent = "ATLAS";
-        dotEl.style.background = "#10E88A";
-      }});
-      audio.addEventListener("playing", () => {{
-        stEl.textContent = "HABLANDO";
-        dotEl.style.background = "#10E88A";
-      }});
-    }}
-
-    let t = 0;
-    function draw(){{
-      requestAnimationFrame(draw);
-      t += 0.018;
-      const w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
-      ctx.clearRect(0, 0, w, h);
-
-      let amp = 0;
-      const playing = audio && !audio.paused && !audio.ended;
-      if (playing && analyser && data) {{
-        analyser.getByteFrequencyData(data);
-        let s = 0;
-        for (let i = 0; i < data.length; i++) s += data[i];
-        amp = (s / (data.length * 255));
-      }} else if (playing) {{
-        amp = 0.25 + 0.2 * Math.sin(t * 7);
-      }}
-
-      // Subtle inner halo
-      const rad = 64 + amp * 16;
-      const halo = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad + 26);
-      halo.addColorStop(0, playing ? "rgba(56,189,248,0.28)" : "rgba(56,189,248,0.16)");
-      halo.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(cx, cy, rad + 26, 0, Math.PI * 2); ctx.fill();
-
-      // Orbiting rings with luminous satellites
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(t * 0.55);
-      ctx.strokeStyle = "rgba(186,230,253,0.28)";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.ellipse(0, 0, rad + 18, (rad + 18) * 0.36, 0.35, 0, Math.PI * 2); ctx.stroke();
-      const sx1 = Math.cos(t * 1.9) * (rad + 18);
-      const sy1 = Math.sin(t * 1.9) * (rad + 18) * 0.36;
-      ctx.fillStyle = "#E0F2FE";
-      ctx.beginPath(); ctx.arc(sx1, sy1, 3.6, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // 3D Fibonacci Particle Sphere
-      const cosY = Math.cos(t * 0.7), sinY = Math.sin(t * 0.7);
-      const cosX = Math.cos(0.32), sinX = Math.sin(0.32);
-      for (const p of pts) {{
-        const x1 = p.x * cosY - p.z * sinY;
-        const z1 = p.x * sinY + p.z * cosY;
-        const y2 = p.y * cosX - z1 * sinX;
-        const z2 = p.y * sinX + z1 * cosX;
-        const depth = (z2 + 1.2) / 2.2;
-        const px = cx + x1 * rad;
-        const py = cy + y2 * rad;
-        const sz = 1.2 + depth * 1.9;
-        const op = (0.16 + depth * 0.80) * (playing ? 1.0 : 0.88);
-        ctx.fillStyle = `rgba(248,250,252,${{op.toFixed(2)}})`;
-        ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
-      }}
-    }}
-    draw();
-
-    if ({_banner_autoplay}) {{
-      tryPlay();
-      // Fallback on first user click anywhere on page if browser blocked autoplay
-      try {{
-        window.parent.document.addEventListener("pointerdown", () => {{
-          if (audio && audio.paused) tryPlay();
-        }}, {{ once: true }});
-      }} catch(e) {{}}
-    }}
-  }})();
-  </script>
-</body>
-</html>
-"""
-components.html(_banner_html, height=116, scrolling=False)
-
-# --- BARRA DE SESIONES INSTITUCIONALES EN VIVO + ESTILO GLASS PRO ---
-_utc_now = datetime.utcnow()
-_uh = _utc_now.hour
-_sessions = [
-    ("🗽 Nueva York", 13 <= _uh < 22),
-    ("🇬🇧 Londres", 8 <= _uh < 17),
-    ("🇯🇵 Tokio", 0 <= _uh < 9),
-    ("🇦🇺 Sídney", (_uh >= 22 or _uh < 7)),
-]
-_sess_pills = "".join(
-    f'<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;'
-    f'background:{"rgba(16,232,138,0.16)" if open_f else "rgba(148,163,184,0.12)"};'
-    f'color:{"#10B981" if open_f else T["text_muted"]};'
-    f'border:1px solid {"rgba(16,232,138,0.4)" if open_f else "rgba(148,163,184,0.22)"};">'
-    f'{"●" if open_f else "○"} {lbl}</span>'
-    for lbl, open_f in _sessions
-)
-st.markdown(
-    f"""
-<style>
-/* === ATLAS v126 — GLOBAL OBSIDIAN + ACID LIME INNER THEME === */
-:root {{
-    --atlas-bg: #050605;
-    --atlas-surface: #0B0D0A;
-    --atlas-surface-2: #10130E;
-    --atlas-border: rgba(255,255,255,0.075);
-    --atlas-lime: #B8FF3C;
-    --atlas-lime-soft: rgba(184,255,60,0.14);
-    --atlas-text: #F3F6EF;
-    --atlas-muted: #829078;
-}}
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stAppViewContainer"] > .main {{
-    background:
-        radial-gradient(ellipse at 52% -8%, rgba(184,255,60,0.075) 0%, transparent 45%),
-        radial-gradient(ellipse at 95% 88%, rgba(124,196,42,0.045) 0%, transparent 40%),
-        #050605 !important;
-    color: var(--atlas-text) !important;
-}}
-header[data-testid="stHeader"] {{
-    background: rgba(5,6,5,0.82) !important;
-    backdrop-filter: blur(12px) !important;
-    border-bottom: 1px solid rgba(255,255,255,0.05) !important;
-}}
-/* === Floating Black Expandable Pill Dock (v129 · inspired by reference animation) === */
-html body section[data-testid="stSidebar"] {{
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    width: 236px !important;
-    min-width: 72px !important;
-    max-width: 236px !important;
-    padding: 12px 10px !important;
-    overflow: visible !important;
-}}
-@media (min-width: 900px) {{
+    /* === Floating Black Expandable Pill Dock (v129 · inspired by reference animation) === */
     html body section[data-testid="stSidebar"] {{
-        width: 76px !important;
-        min-width: 76px !important;
-        transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.34s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        width: 236px !important;
+        min-width: 72px !important;
+        max-width: 236px !important;
+        padding: 12px 10px !important;
+        overflow: visible !important;
     }}
-    html body section[data-testid="stSidebar"]:hover {{
-        width: 232px !important;
-        min-width: 232px !important;
+    @media (min-width: 900px) {{
+        html body section[data-testid="stSidebar"] {{
+            width: 76px !important;
+            min-width: 76px !important;
+            transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.34s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }}
+        html body section[data-testid="stSidebar"]:hover {{
+            width: 232px !important;
+            min-width: 232px !important;
+        }}
+        html body section[data-testid="stSidebar"]:not(:hover) .stButton > button p {{
+            font-size: 0.72rem !important;
+            font-weight: 600 !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: clip !important;
+            max-width: 44px !important;
+            margin: 0 auto !important;
+            text-align: center !important;
+        }}
+        html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stMarkdownContainer"] p,
+        html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stCaptionContainer"] {{
+            opacity: 0 !important;
+            max-height: 0 !important;
+            overflow: hidden !important;
+            transition: opacity 0.16s ease !important;
+        }}
+        html body section[data-testid="stSidebar"]:hover [data-testid="stMarkdownContainer"] p,
+        html body section[data-testid="stSidebar"]:hover [data-testid="stCaptionContainer"] {{
+            opacity: 1 !important;
+            max-height: 120px !important;
+            transition: opacity 0.28s ease 0.08s !important;
+        }}
     }}
-    html body section[data-testid="stSidebar"]:not(:hover) .stButton > button p {{
-        font-size: 0.72rem !important;
+    html body section[data-testid="stSidebar"] > div:first-child {{
+        background: linear-gradient(180deg, #0B0D0A 0%, #050605 100%) !important;
+        border: 1px solid rgba(255,255,255,0.09) !important;
+        border-radius: 26px !important;
+        box-shadow: 0 22px 54px rgba(0,0,0,0.88), inset 0 1px 0 rgba(255,255,255,0.06) !important;
+        padding: 12px 8px !important;
+        height: calc(100vh - 24px) !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+    }}
+    html body section[data-testid="stSidebar"] > div:first-child::-webkit-scrollbar {{
+        width: 0px !important;
+        height: 0px !important;
+        display: none !important;
+    }}
+    html body section[data-testid="stSidebar"] ::-webkit-scrollbar {{
+        width: 0px !important;
+        display: none !important;
+    }}
+    html body section[data-testid="stSidebar"] * {{
+        color: #D7E2CE !important;
+    }}
+    html body section[data-testid="stSidebar"] .stButton > button {{
+        background: rgba(255,255,255,0.025) !important;
+        border: 1px solid rgba(255,255,255,0.055) !important;
+        color: #C7D4BD !important;
+        border-radius: 14px !important;
         font-weight: 600 !important;
+        min-height: 38px !important;
+        padding: 0.35rem 0.55rem !important;
+        box-shadow: none !important;
+        justify-content: flex-start !important;
         white-space: nowrap !important;
         overflow: hidden !important;
-        text-overflow: clip !important;
-        max-width: 44px !important;
-        margin: 0 auto !important;
-        text-align: center !important;
+        transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
     }}
-    html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stMarkdownContainer"] p,
-    html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stCaptionContainer"] {{
-        opacity: 0 !important;
-        max-height: 0 !important;
-        overflow: hidden !important;
-        transition: opacity 0.16s ease !important;
+    html body section[data-testid="stSidebar"] .stButton > button:hover {{
+        background: rgba(184,255,60,0.10) !important;
+        border-color: rgba(184,255,60,0.38) !important;
+        color: #F3F6EF !important;
+        transform: translateX(2px);
     }}
-    html body section[data-testid="stSidebar"]:hover [data-testid="stMarkdownContainer"] p,
-    html body section[data-testid="stSidebar"]:hover [data-testid="stCaptionContainer"] {{
-        opacity: 1 !important;
-        max-height: 120px !important;
-        transition: opacity 0.28s ease 0.08s !important;
+    html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+        background: var(--atlas-lime) !important;
+        border-color: var(--atlas-lime) !important;
+        color: #050605 !important;
+        font-weight: 800 !important;
+        box-shadow: 0 8px 22px rgba(184,255,60,0.24) !important;
     }}
-}}
-html body section[data-testid="stSidebar"] > div:first-child {{
-    background: linear-gradient(180deg, #0B0D0A 0%, #050605 100%) !important;
-    border: 1px solid rgba(255,255,255,0.09) !important;
-    border-radius: 26px !important;
-    box-shadow: 0 22px 54px rgba(0,0,0,0.88), inset 0 1px 0 rgba(255,255,255,0.06) !important;
-    padding: 12px 8px !important;
-    height: calc(100vh - 24px) !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    scrollbar-width: none !important;
-    -ms-overflow-style: none !important;
-}}
-html body section[data-testid="stSidebar"] > div:first-child::-webkit-scrollbar {{
-    width: 0px !important;
-    height: 0px !important;
-    display: none !important;
-}}
-html body section[data-testid="stSidebar"] ::-webkit-scrollbar {{
-    width: 0px !important;
-    display: none !important;
-}}
-html body section[data-testid="stSidebar"] * {{
-    color: #D7E2CE !important;
-}}
-html body section[data-testid="stSidebar"] .stButton > button {{
-    background: rgba(255,255,255,0.025) !important;
-    border: 1px solid rgba(255,255,255,0.055) !important;
-    color: #C7D4BD !important;
-    border-radius: 14px !important;
-    font-weight: 600 !important;
-    min-height: 38px !important;
-    padding: 0.35rem 0.55rem !important;
-    box-shadow: none !important;
-    justify-content: flex-start !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
-}}
-html body section[data-testid="stSidebar"] .stButton > button:hover {{
-    background: rgba(184,255,60,0.10) !important;
-    border-color: rgba(184,255,60,0.38) !important;
-    color: #F3F6EF !important;
-    transform: translateX(2px);
-}}
-html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
-    background: var(--atlas-lime) !important;
-    border-color: var(--atlas-lime) !important;
-    color: #050605 !important;
-    font-weight: 800 !important;
-    box-shadow: 0 8px 22px rgba(184,255,60,0.24) !important;
-}}
-html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
-    color: #050605 !important;
-}}
-/* All Cards across Rendimiento, Spot, Futuros, Bot, Config, Wallet, Perfil */
-.bento-white-card, .bento-kpi-white, .bento-black-card, .bento-user-pill {{
-    background: var(--atlas-surface) !important;
-    color: var(--atlas-text) !important;
-    border: 1px solid var(--atlas-border) !important;
-    border-radius: 16px !important;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04) !important;
-    font-variant-numeric: tabular-nums;
-    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
-}}
-.bento-kpi-white:hover, .bento-white-card:hover, .bento-black-card:hover {{
-    transform: translateY(-2px);
-    border-color: rgba(184,255,60,0.32) !important;
-    box-shadow: 0 16px 36px rgba(0,0,0,0.6), 0 0 0 1px rgba(184,255,60,0.12) !important;
-}}
-.bento-kpi-num, .metric-val {{
-    color: var(--atlas-text) !important;
-    font-variant-numeric: tabular-nums !important;
-    letter-spacing: -0.025em !important;
-}}
-/* Session Strip */
-.session-strip {{
-    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
-    background: var(--atlas-surface) !important;
-    border: 1px solid var(--atlas-border) !important;
-    border-radius: 14px !important;
-    padding: 0.48rem 0.9rem;
-    margin: -0.25rem 0 0.85rem 0;
-}}
-/* Main Content Typography */
-.main h1, .main h2, .main h3, .main h4, [data-testid="stAppViewContainer"] h1, [data-testid="stAppViewContainer"] h2, [data-testid="stAppViewContainer"] h3 {{
-    color: var(--atlas-text) !important;
-    letter-spacing: -0.02em !important;
-}}
-[data-testid="stMetric"] {{
-    background: var(--atlas-surface-2) !important;
-    border: 1px solid var(--atlas-border) !important;
-    border-radius: 13px !important;
-    padding: 10px 14px !important;
-}}
-[data-testid="stMetricLabel"] * {{
-    color: var(--atlas-muted) !important;
-    font-weight: 600 !important;
-}}
-[data-testid="stMetricValue"] {{
-    color: var(--atlas-text) !important;
-    font-variant-numeric: tabular-nums !important;
-}}
-/* Global Buttons inside Workspace */
-.main .stButton > button[kind="primary"], [data-testid="stAppViewContainer"] .stDownloadButton > button {{
-    background: #B8FF3C !important;
-    border: 1px solid rgba(184,255,60,0.85) !important;
-    color: #070907 !important;
-    font-weight: 600 !important;
-    font-size: 0.84rem !important;
-    letter-spacing: -0.01em !important;
-    border-radius: 9px !important;
-    padding: 0.42rem 0.9rem !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 1px 2px rgba(0,0,0,0.45) !important;
-    transition: background 0.14s ease, opacity 0.14s ease !important;
-}}
-.main .stButton > button[kind="primary"] *, [data-testid="stAppViewContainer"] .stDownloadButton > button * {{
-    color: #070907 !important;
-}}
-.main .stButton > button[kind="primary"]:hover {{
-    background: #C6FF5C !important;
-}}
-.main .stButton > button[kind="secondary"], .main .stButton > button:not([kind="primary"]) {{
-    background: #10130F !important;
-    border: 1px solid rgba(255,255,255,0.09) !important;
-    color: #E2E8DC !important;
-    font-weight: 500 !important;
-    font-size: 0.84rem !important;
-    border-radius: 9px !important;
-    padding: 0.42rem 0.85rem !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04) !important;
-    transition: background 0.14s ease, border-color 0.14s ease !important;
-}}
-.main .stButton > button:hover {{
-    background: #151913 !important;
-    border-color: rgba(255,255,255,0.20) !important;
-}}
-.main .stButton > button:disabled {{
-    opacity: 0.38 !important;
-    cursor: not-allowed !important;
-}}
-/* Inputs, Selects, Tabs & Expanders */
-.stTextInput input, .stNumberInput input, .stTextArea textarea, [data-baseweb="select"] > div {{
-    background: #0D100C !important;
-    border: 1px solid rgba(255,255,255,0.10) !important;
-    color: var(--atlas-text) !important;
-    border-radius: 10px !important;
-}}
-.stTabs [data-baseweb="tab-list"] {{
-    gap: 6px;
-    background: transparent !important;
-    border-bottom: 1px solid rgba(255,255,255,0.07) !important;
-}}
-.stTabs [data-baseweb="tab"] {{
-    background: rgba(255,255,255,0.025) !important;
-    border: 1px solid rgba(255,255,255,0.06) !important;
-    border-radius: 10px 10px 0 0 !important;
-    color: #9AA690 !important;
-    font-weight: 600 !important;
-}}
-.stTabs [aria-selected="true"] {{
-    background: var(--atlas-lime-soft) !important;
-    border-color: rgba(184,255,60,0.42) !important;
-    color: var(--atlas-lime) !important;
-}}
-div[data-testid="stExpander"] {{
-    background: var(--atlas-surface) !important;
-    border: 1px solid var(--atlas-border) !important;
-    border-radius: 13px !important;
-}}
-/* === ATLAS v132 — Botones y menú estilo plano oscuro (patrón tipo BotsStrike) ===
-   Filas planas sin brillo ni bordes; opción activa en azul grisáceo;
-   botones secundarios en pizarra oscura, radio 10px. Se mantiene
-   el verde lima de Atlas solo como acento del botón primario. */
-html body section[data-testid="stSidebar"] .stButton > button {{
-    background: transparent !important;
-    border: 1px solid transparent !important;
-    border-radius: 10px !important;
-    box-shadow: none !important;
-    color: #A7B0BE !important;
-    font-weight: 500 !important;
-    font-size: 0.85rem !important;
-    min-height: 38px !important;
-    padding: 0.42rem 0.7rem !important;
-    transform: none !important;
-}}
-html body section[data-testid="stSidebar"] .stButton > button:hover {{
-    background: rgba(255,255,255,0.06) !important;
-    border-color: transparent !important;
-    color: #FFFFFF !important;
-    transform: none !important;
-}}
-html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
-    background: #26334D !important;
-    border: 1px solid transparent !important;
-    border-radius: 10px !important;
-    width: 100% !important;
-    box-shadow: none !important;
-    color: #FFFFFF !important;
-    font-weight: 600 !important;
-    transform: none !important;
-}}
-html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
-    color: #FFFFFF !important;
-}}
-html body section[data-testid="stSidebar"] .gsb-lbl {{
-    color: rgba(255,255,255,0.36) !important;
-}}
-html body section[data-testid="stSidebar"] .gsb-user-card {{
-    background: #141C2B !important;
-    border: 1px solid #26334D !important;
-    border-radius: 10px !important;
-    box-shadow: none !important;
-}}
-.main .stButton > button[kind="secondary"], .main .stButton > button:not([kind="primary"]) {{
-    background: #161E2A !important;
-    border: 1px solid #273449 !important;
-    border-radius: 10px !important;
-    box-shadow: none !important;
-    color: #E6EDF7 !important;
-}}
-.main .stButton > button[kind="secondary"]:hover, .main .stButton > button:not([kind="primary"]):hover {{
-    background: #1D2839 !important;
-    border-color: #34465F !important;
-}}
-.main .stButton > button[kind="primary"] {{
-    border-radius: 10px !important;
-    box-shadow: none !important;
-}}
-.stTabs [data-baseweb="tab-list"] {{
-    background: transparent !important;
-    border-bottom: 1px solid rgba(255,255,255,0.07) !important;
-    gap: 18px !important;
-}}
-.stTabs [data-baseweb="tab"] {{
-    background: transparent !important;
-    border: none !important;
-    border-bottom: 2px solid transparent !important;
-    border-radius: 0 !important;
-    color: #8A94A6 !important;
-    padding: 8px 2px !important;
-}}
-.stTabs [aria-selected="true"] {{
-    background: transparent !important;
-    border-bottom: 2px solid var(--atlas-lime) !important;
-    color: #FFFFFF !important;
-}}
-/* === FIN ATLAS v132 === */
-</style>
-<div class="session-strip">
-  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-    <span style="font-size:0.75rem;font-weight:800;color:{T['text_muted']};margin-right:4px;">SESIONES EN VIVO:</span>
-    {_sess_pills}
-  </div>
-  <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-    🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v134 / Ext v15
-  </div>
-</div>
-""",
-    unsafe_allow_html=True,
-)
-render_live_market_tape(dark_mode=(st.session_state.get("theme_mode", "Oscuro") == "Oscuro"))
+    html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
+        color: #050605 !important;
+    }}
+    /* All Cards across Rendimiento, Spot, Futuros, Bot, Config, Wallet, Perfil */
+    .bento-white-card, .bento-kpi-white, .bento-black-card, .bento-user-pill {{
+        background: var(--atlas-surface) !important;
+        color: var(--atlas-text) !important;
+        border: 1px solid var(--atlas-border) !important;
+        border-radius: 16px !important;
+        box-shadow: 0 12px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04) !important;
+        font-variant-numeric: tabular-nums;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+    }}
+    .bento-kpi-white:hover, .bento-white-card:hover, .bento-black-card:hover {{
+        transform: translateY(-2px);
+        border-color: rgba(184,255,60,0.32) !important;
+        box-shadow: 0 16px 36px rgba(0,0,0,0.6), 0 0 0 1px rgba(184,255,60,0.12) !important;
+    }}
+    .bento-kpi-num, .metric-val {{
+        color: var(--atlas-text) !important;
+        font-variant-numeric: tabular-nums !important;
+        letter-spacing: -0.025em !important;
+    }}
+    /* Session Strip */
+    .session-strip {{
+        display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+        background: var(--atlas-surface) !important;
+        border: 1px solid var(--atlas-border) !important;
+        border-radius: 14px !important;
+        padding: 0.48rem 0.9rem;
+        margin: -0.25rem 0 0.85rem 0;
+    }}
+    /* Main Content Typography */
+    .main h1, .main h2, .main h3, .main h4, [data-testid="stAppViewContainer"] h1, [data-testid="stAppViewContainer"] h2, [data-testid="stAppViewContainer"] h3 {{
+        color: var(--atlas-text) !important;
+        letter-spacing: -0.02em !important;
+    }}
+    [data-testid="stMetric"] {{
+        background: var(--atlas-surface-2) !important;
+        border: 1px solid var(--atlas-border) !important;
+        border-radius: 13px !important;
+        padding: 10px 14px !important;
+    }}
+    [data-testid="stMetricLabel"] * {{
+        color: var(--atlas-muted) !important;
+        font-weight: 600 !important;
+    }}
+    [data-testid="stMetricValue"] {{
+        color: var(--atlas-text) !important;
+        font-variant-numeric: tabular-nums !important;
+    }}
+    /* Global Buttons inside Workspace */
+    .main .stButton > button[kind="primary"], [data-testid="stAppViewContainer"] .stDownloadButton > button {{
+        background: #B8FF3C !important;
+        border: 1px solid rgba(184,255,60,0.85) !important;
+        color: #070907 !important;
+        font-weight: 600 !important;
+        font-size: 0.84rem !important;
+        letter-spacing: -0.01em !important;
+        border-radius: 9px !important;
+        padding: 0.42rem 0.9rem !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 1px 2px rgba(0,0,0,0.45) !important;
+        transition: background 0.14s ease, opacity 0.14s ease !important;
+    }}
+    .main .stButton > button[kind="primary"] *, [data-testid="stAppViewContainer"] .stDownloadButton > button * {{
+        color: #070907 !important;
+    }}
+    .main .stButton > button[kind="primary"]:hover {{
+        background: #C6FF5C !important;
+    }}
+    .main .stButton > button[kind="secondary"], .main .stButton > button:not([kind="primary"]) {{
+        background: #10130F !important;
+        border: 1px solid rgba(255,255,255,0.09) !important;
+        color: #E2E8DC !important;
+        font-weight: 500 !important;
+        font-size: 0.84rem !important;
+        border-radius: 9px !important;
+        padding: 0.42rem 0.85rem !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.04) !important;
+        transition: background 0.14s ease, border-color 0.14s ease !important;
+    }}
+    .main .stButton > button:hover {{
+        background: #151913 !important;
+        border-color: rgba(255,255,255,0.20) !important;
+    }}
+    .main .stButton > button:disabled {{
+        opacity: 0.38 !important;
+        cursor: not-allowed !important;
+    }}
+    /* Inputs, Selects, Tabs & Expanders */
+    .stTextInput input, .stNumberInput input, .stTextArea textarea, [data-baseweb="select"] > div {{
+        background: #0D100C !important;
+        border: 1px solid rgba(255,255,255,0.10) !important;
+        color: var(--atlas-text) !important;
+        border-radius: 10px !important;
+    }}
+    .stTabs [data-baseweb="tab-list"] {{
+        gap: 6px;
+        background: transparent !important;
+        border-bottom: 1px solid rgba(255,255,255,0.07) !important;
+    }}
+    .stTabs [data-baseweb="tab"] {{
+        background: rgba(255,255,255,0.025) !important;
+        border: 1px solid rgba(255,255,255,0.06) !important;
+        border-radius: 10px 10px 0 0 !important;
+        color: #9AA690 !important;
+        font-weight: 600 !important;
+    }}
+    .stTabs [aria-selected="true"] {{
+        background: var(--atlas-lime-soft) !important;
+        border-color: rgba(184,255,60,0.42) !important;
+        color: var(--atlas-lime) !important;
+    }}
+    div[data-testid="stExpander"] {{
+        background: var(--atlas-surface) !important;
+        border: 1px solid var(--atlas-border) !important;
+        border-radius: 13px !important;
+    }}
+    /* === ATLAS v132 — Botones y menú estilo plano oscuro (patrón tipo BotsStrike) ===
+       Filas planas sin brillo ni bordes; opción activa en azul grisáceo;
+       botones secundarios en pizarra oscura, radio 10px. Se mantiene
+       el verde lima de Atlas solo como acento del botón primario. */
+    html body section[data-testid="stSidebar"] .stButton > button {{
+        background: transparent !important;
+        border: 1px solid transparent !important;
+        border-radius: 10px !important;
+        box-shadow: none !important;
+        color: #A7B0BE !important;
+        font-weight: 500 !important;
+        font-size: 0.85rem !important;
+        min-height: 38px !important;
+        padding: 0.42rem 0.7rem !important;
+        transform: none !important;
+    }}
+    html body section[data-testid="stSidebar"] .stButton > button:hover {{
+        background: rgba(255,255,255,0.06) !important;
+        border-color: transparent !important;
+        color: #FFFFFF !important;
+        transform: none !important;
+    }}
+    html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+        background: #26334D !important;
+        border: 1px solid transparent !important;
+        border-radius: 10px !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
+        transform: none !important;
+    }}
+    html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
+        color: #FFFFFF !important;
+    }}
+    html body section[data-testid="stSidebar"] .gsb-lbl {{
+        color: rgba(255,255,255,0.36) !important;
+    }}
+    html body section[data-testid="stSidebar"] .gsb-user-card {{
+        background: #141C2B !important;
+        border: 1px solid #26334D !important;
+        border-radius: 10px !important;
+        box-shadow: none !important;
+    }}
+    .main .stButton > button[kind="secondary"], .main .stButton > button:not([kind="primary"]) {{
+        background: #161E2A !important;
+        border: 1px solid #273449 !important;
+        border-radius: 10px !important;
+        box-shadow: none !important;
+        color: #E6EDF7 !important;
+    }}
+    .main .stButton > button[kind="secondary"]:hover, .main .stButton > button:not([kind="primary"]):hover {{
+        background: #1D2839 !important;
+        border-color: #34465F !important;
+    }}
+    .main .stButton > button[kind="primary"] {{
+        border-radius: 10px !important;
+        box-shadow: none !important;
+    }}
+    .stTabs [data-baseweb="tab-list"] {{
+        background: transparent !important;
+        border-bottom: 1px solid rgba(255,255,255,0.07) !important;
+        gap: 18px !important;
+    }}
+    .stTabs [data-baseweb="tab"] {{
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 2px solid transparent !important;
+        border-radius: 0 !important;
+        color: #8A94A6 !important;
+        padding: 8px 2px !important;
+    }}
+    .stTabs [aria-selected="true"] {{
+        background: transparent !important;
+        border-bottom: 2px solid var(--atlas-lime) !important;
+        color: #FFFFFF !important;
+    }}
+    /* === FIN ATLAS v132 === */
+    </style>
+    <div class="session-strip">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span style="font-size:0.75rem;font-weight:800;color:{T['text_muted']};margin-right:4px;">SESIONES EN VIVO:</span>
+        {_sess_pills}
+      </div>
+      <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
+        🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v134 / Ext v15
+      </div>
+    </div>
+    """,
+        unsafe_allow_html=True,
+    )
+    render_live_market_tape(dark_mode=(st.session_state.get("theme_mode", "Oscuro") == "Oscuro"))
 
 
-# --- VISTA DE PERFIL ---
+    # --- VISTA DE PERFIL ---
+
 if st.session_state["active_view"] == "profile":
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
     st.subheader("👤 Mi Perfil y Personalización de Avatar")
