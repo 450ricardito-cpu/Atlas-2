@@ -2002,7 +2002,7 @@ if st.session_state["user"] is None:
         if cur_lt in {"habla", "capturas"}:
             cur_lt = "inicio"
             st.session_state["landing_tab"] = "inicio"
-        if cur_lt != "inicio":
+        if cur_lt not in {"inicio", "login", "register"}:
             with st.container(key="glassy_navbar"):
                 nav_c = st.columns([1.45, 0.95, 1.15, 1.2, 1.25], vertical_alignment="center")
                 with nav_c[0]:
@@ -2993,6 +2993,26 @@ if st.session_state["user"] is None:
                     st.markdown('<div class="glv3-lbl">Contraseña</div>', unsafe_allow_html=True)
                     pw_in = st.text_input("Contraseña", type="password", key="login_pw", placeholder="••••••••", label_visibility="collapsed")
                     remember_me = False
+                    with st.expander("¿Olvidaste tu contraseña?"):
+                        rst_email = st.text_input("Tu correo registrado", key="rst_email", placeholder="tu@correo.com")
+                        if st.button("Enviar código", key="btn_send_rst", use_container_width=True):
+                            if "@" not in rst_email:
+                                _show_auth_alert("Escribe un correo válido.", "error")
+                            else:
+                                ok_code, res_code = create_password_reset_code(rst_email)
+                                if not ok_code:
+                                    _show_auth_alert(res_code, "error")
+                                else:
+                                    sent_ok, sent_msg = send_reset_email(rst_email.strip().lower(), res_code)
+                                    _show_auth_alert(sent_msg, "success" if sent_ok else "error")
+                        rst_code = st.text_input("Código de 6 dígitos", key="rst_code", placeholder="123456")
+                        rst_new_pw = st.text_input("Nueva contraseña", type="password", key="rst_new_pw", placeholder="Mínimo 8 caracteres")
+                        if st.button("Cambiar contraseña", key="btn_apply_rst", use_container_width=True):
+                            if len(rst_new_pw) < 8 or not rst_code.strip():
+                                _show_auth_alert("Ingresa el código de 6 dígitos y una nueva contraseña (mínimo 8 caracteres).", "error")
+                            else:
+                                ok_r, msg_r = reset_password_with_code(rst_email, rst_code, rst_new_pw)
+                                _show_auth_alert(msg_r, "success" if ok_r else "error")
 
                     if st.button("Entrar", key="btn_login_submit", use_container_width=True):
                         if not email_in.strip() or not pw_in:
@@ -3016,26 +3036,7 @@ if st.session_state["user"] is None:
                         st.session_state["landing_tab"] = "register"
                         st.rerun()
 
-                    with st.expander("¿Olvidaste tu contraseña?"):
-                        rst_email = st.text_input("Tu correo registrado", key="rst_email", placeholder="tu@correo.com")
-                        if st.button("Enviar código", key="btn_send_rst", use_container_width=True):
-                            if "@" not in rst_email:
-                                _show_auth_alert("Escribe un correo válido.", "error")
-                            else:
-                                ok_code, res_code = create_password_reset_code(rst_email)
-                                if not ok_code:
-                                    _show_auth_alert(res_code, "error")
-                                else:
-                                    sent_ok, sent_msg = send_reset_email(rst_email.strip().lower(), res_code)
-                                    _show_auth_alert(sent_msg, "success" if sent_ok else "error")
-                        rst_code = st.text_input("Código de 6 dígitos", key="rst_code", placeholder="123456")
-                        rst_new_pw = st.text_input("Nueva contraseña", type="password", key="rst_new_pw", placeholder="Mínimo 8 caracteres")
-                        if st.button("Cambiar contraseña", key="btn_apply_rst", use_container_width=True):
-                            if len(rst_new_pw) < 8 or not rst_code.strip():
-                                _show_auth_alert("Ingresa el código de 6 dígitos y una nueva contraseña (mínimo 8 caracteres).", "error")
-                            else:
-                                ok_r, msg_r = reset_password_with_code(rst_email, rst_code, rst_new_pw)
-                                _show_auth_alert(msg_r, "success" if ok_r else "error")
+
 
             st.markdown(
                 f'<div style="text-align:center;color:#64748B;font-size:0.75rem;margin-top:1.1rem;">🟢 {online_cnt} conectados · {total_cnt} registrados</div>',
