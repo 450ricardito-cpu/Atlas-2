@@ -1558,6 +1558,13 @@ if "_sid" not in st.session_state:
 auth_shell = st.empty()
 if "landing_tab" not in st.session_state:
     st.session_state["landing_tab"] = "inicio"
+_qp_lt = (st.query_params.get("lt") or "").strip().lower()
+if _qp_lt in {"inicio", "login", "register"}:
+    st.session_state["landing_tab"] = _qp_lt
+    try:
+        del st.query_params["lt"]
+    except Exception:
+        pass
 
 # --- MANEJO DE CALLBACK OAUTH (Google / Facebook / X) ---
 def _handle_oauth_callback():
@@ -1912,316 +1919,79 @@ if st.session_state["user"] is None:
         if cur_lt in {"habla", "capturas"}:
             cur_lt = "inicio"
             st.session_state["landing_tab"] = "inicio"
-        with st.container(key="glassy_navbar"):
-            nav_c = st.columns([1.45, 0.95, 1.15, 1.2, 1.25], vertical_alignment="center")
-            with nav_c[0]:
-                st.markdown(
-                    '<div style="display:flex;align-items:center;gap:9px;padding-left:8px;">'
-                    '<svg viewBox="0 0 120 120" width="26" height="26" xmlns="http://www.w3.org/2000/svg" style="border-radius:7px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>'
-                    '<span style="font-weight:800;font-size:0.98rem;letter-spacing:0.6px;color:#FFFFFF;">ATLAS</span></div>',
-                    unsafe_allow_html=True,
-                )
-            with nav_c[1]:
-                if st.button("Inicio", key="top_nav_inicio", use_container_width=True, type="primary" if cur_lt == "inicio" else "secondary"):
-                    st.session_state["landing_tab"] = "inicio"
-                    st.rerun()
-            with nav_c[2]:
-                if st.button("Crear Cuenta", key="top_nav_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
-                    st.session_state["landing_tab"] = "register"
-                    st.rerun()
-            with nav_c[4]:
-                if st.button("Iniciar Sesión →", key="top_nav_login", use_container_width=True, type="secondary"):
-                    st.session_state["landing_tab"] = "login"
-                    st.rerun()
+        if cur_lt != "inicio":
+            with st.container(key="glassy_navbar"):
+                nav_c = st.columns([1.45, 0.95, 1.15, 1.2, 1.25], vertical_alignment="center")
+                with nav_c[0]:
+                    st.markdown(
+                        '<div style="display:flex;align-items:center;gap:9px;padding-left:8px;">'
+                        '<svg viewBox="0 0 120 120" width="26" height="26" xmlns="http://www.w3.org/2000/svg" style="border-radius:7px;"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>'
+                        '<span style="font-weight:800;font-size:0.98rem;letter-spacing:0.6px;color:#FFFFFF;">ATLAS</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                with nav_c[1]:
+                    if st.button("Inicio", key="top_nav_inicio", use_container_width=True, type="primary" if cur_lt == "inicio" else "secondary"):
+                        st.session_state["landing_tab"] = "inicio"
+                        st.rerun()
+                with nav_c[2]:
+                    if st.button("Crear Cuenta", key="top_nav_reg", use_container_width=True, type="primary" if cur_lt == "register" else "secondary"):
+                        st.session_state["landing_tab"] = "register"
+                        st.rerun()
+                with nav_c[4]:
+                    if st.button("Iniciar Sesión →", key="top_nav_login", use_container_width=True, type="secondary"):
+                        st.session_state["landing_tab"] = "login"
+                        st.rerun()
+
+            
 
         # --- VISTA 1: PORTADA EDITORIAL (ESTILO ELOQWNT DEL VIDEO) + CÁPSULA ATLAS ---
         if cur_lt == "inicio":
             st.markdown(
                 """
                 <style>
-                [data-testid="stAppViewContainer"], .stApp, body {
-                    background: #02050A !important;
-                    background-color: #02050A !important;
-                }
-                html body [data-testid="stMainBlockContainer"], html body .block-container { max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; } iframe { border: none !important; display: block !important; }
-                .eq-eyebrow {
-                    font-size: 0.72rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
-                    color: #D9FF00; margin-bottom: 0.9rem;
-                }
-                .eq-hero-title {
-                    font-size: clamp(2.5rem, 5.2vw, 4.25rem); font-weight: 800; line-height: 1.03;
-                    letter-spacing: -2px; color: #FFFFFF; margin: 0 0 1.1rem 0;
-                    text-shadow: 0 10px 40px rgba(16, 232, 138, 0.12);
-                }
-                .eq-hero-sub {
-                    font-size: 1.05rem; color: #94A3B8; line-height: 1.6; max-width: 560px; margin-bottom: 1.5rem;
-                }
-                .eq-div {
-                    height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0.14), rgba(16,232,138,0.18), transparent);
-                    margin: 2.8rem 0 2.3rem 0;
-                }
-                .eq-big-stmt {
-                    font-size: clamp(2.0rem, 4.2vw, 3.3rem); font-weight: 800; line-height: 1.05;
-                    letter-spacing: -1.4px; text-transform: uppercase; color: #FFFFFF; margin-bottom: 1.8rem;
-                }
-                .eq-big-stmt span { color: #D9FF00; }
-                .eq-split { display: grid; grid-template-columns: 0.85fr 1.35fr; gap: 2.2rem; align-items: start; }
-                .eq-bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.2rem; }
-                .eq-bento-c {
-                    background: #0B0C10; border: 1px solid rgba(255,255,255,0.08);
-                    border-radius: 20px; padding: 1.45rem; min-height: 185px;
-                    display: flex; flex-direction: column; justify-content: space-between;
-                    transition: transform 0.22s ease, border-color 0.22s ease;
-                }
-                .eq-bento-c:hover { transform: translateY(-4px); border-color: rgba(217, 255, 0, 0.55); box-shadow: 0 18px 42px rgba(217, 255, 0, 0.06); }
-                .eq-bento-c.tall {
-                    grid-row: span 2;
-                    background: linear-gradient(160deg, rgba(16,232,138,0.14) 0%, rgba(14,18,26,0.94) 68%);
-                    border-color: rgba(16,232,138,0.32);
-                }
-                .eq-work-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1.2rem; }
-                .eq-work-c {
-                    background: rgba(16, 20, 29, 0.88); border: 1px solid rgba(255,255,255,0.10);
-                    border-radius: 20px; padding: 1.45rem; display: flex; justify-content: space-between; align-items: flex-end;
-                }
-                .eq-work-val { font-size: 2.0rem; font-weight: 800; color: #10E88A; line-height: 1; }
-                .eq-two-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1.2rem; }
-                .eq-two-c {
-                    background: rgba(16, 20, 29, 0.88); border: 1px solid rgba(255,255,255,0.10);
-                    border-radius: 20px; padding: 1.55rem;
-                }
-                .eq-footer {
-                    margin-top: 3.2rem; padding: 2.2rem 0 1rem 0; border-top: 1px solid rgba(255,255,255,0.10);
-                    display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 1.5rem;
-                    font-size: 0.84rem; color: #94A3B8;
-                }
-                @keyframes agAuroraPulse {
-                    0%, 100% { opacity: 0.68; transform: translateY(0px) scale(1); }
-                    50% { opacity: 1.0; transform: translateY(-4px) scale(1.03); }
-                }
-                @keyframes agTextReveal {
-                    0% { opacity: 0; filter: blur(8px); transform: translateY(6px); }
-                    100% { opacity: 1; filter: blur(0px); transform: translateY(0px); }
-                }
-                @keyframes agCometFly {
-                    0% { transform: translate(-20%, 15px) scale(0.8); opacity: 0; }
-                    20% { opacity: 0.95; }
-                    80% { opacity: 0.85; }
-                    100% { transform: translate(115%, -18px) scale(1.1); opacity: 0; }
-                }
-                .ag-stage {
-                    position: relative;
-                    padding: 1.15rem 1.05rem 1.35rem 1.05rem;
-                    border-radius: 26px;
-                    background: radial-gradient(120% 85% at 35% 110%, rgba(37, 99, 235, 0.48) 0%, rgba(14, 165, 233, 0.16) 38%, rgba(5, 7, 13, 0.96) 76%);
-                    overflow: hidden;
-                    border: 1px solid rgba(56, 189, 248, 0.16);
-                }
-                .ag-stage::before {
-                    content: "";
-                    position: absolute;
-                    left: -10%; right: -10%; bottom: -45px; height: 130px;
-                    background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.62) 0%, rgba(37, 99, 235, 0.22) 48%, transparent 75%);
-                    filter: blur(22px);
-                    pointer-events: none;
-                    animation: agAuroraPulse 4.6s ease-in-out infinite;
-                }
-                .ag-comet {
-                    position: absolute;
-                    top: 32%; left: 0; width: 120px; height: 2px;
-                    background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.95), #FFFFFF);
-                    box-shadow: 0 0 14px rgba(56, 189, 248, 0.95), 0 0 28px rgba(59, 130, 246, 0.7);
-                    border-radius: 999px;
-                    pointer-events: none;
-                    animation: agCometFly 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-                    z-index: 2;
-                }
-                .ag-greeting {
-                    position: relative; z-index: 3;
-                    display:flex;align-items:center;justify-content:center;gap:12px;
-                    margin:0.15rem 0 1.05rem 0;
-                    animation: agTextReveal 0.85s ease-out both;
-                }
-                .ag-greeting-mark {
-                    width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;
-                    filter: drop-shadow(0 0 12px rgba(56,189,248,0.65));
-                }
-                .ag-greeting-txt {
-                    font-family: 'Georgia', 'Times New Roman', serif;
-                    font-size:clamp(1.75rem, 2.7vw, 2.35rem);
-                    font-weight:400;
-                    letter-spacing:-0.02em;
-                    color:#F8FAFC;
-                    line-height:1.1;
-                    text-shadow: 0 0 26px rgba(56, 189, 248, 0.28);
-                }
-                .ag-side-reply {
-                    background:linear-gradient(160deg,rgba(13,17,28,0.95),rgba(7,9,15,0.97));
-                    border:1px solid rgba(56,189,248,0.26);
-                    border-radius:20px;padding:1rem 1.15rem;margin-top:0.55rem;
-                    box-shadow:0 18px 46px rgba(0,0,0,0.55), 0 0 28px rgba(37,99,235,0.12);
-                    color:#E2E8F0;font-size:0.90rem;line-height:1.55;
-                    animation: agTextReveal 0.65s ease-out both;
-                }
-                .ag-side-reply-hdr {
-                    display:flex;justify-content:space-between;align-items:center;
-                    font-size:0.72rem;font-weight:700;letter-spacing:1.3px;
-                    color:#38BDF8;text-transform:uppercase;margin-bottom:0.45rem;
-                }
-                .st-key-gemini_prompt_box {
-                    position: relative; z-index: 3;
-                    background: rgba(12, 14, 18, 0.96) !important;
-                    backdrop-filter: blur(22px) !important;
-                    -webkit-backdrop-filter: blur(22px) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.13) !important;
-                    border-radius: 18px !important;
-                    padding: 0.78rem 0.95rem 0.62rem 1.05rem !important;
-                    width: 100% !important;
-                    margin: 0.65rem auto 0 auto !important;
-                    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255,255,255,0.05) !important;
-                    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
-                }
-                .st-key-gemini_prompt_box:focus-within {
-                    border-color: rgba(74, 222, 128, 0.45) !important;
-                    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(74, 222, 128, 0.18) !important;
-                }
-                .st-key-gemini_prompt_box [data-baseweb="input"],
-                .st-key-gemini_prompt_box [data-baseweb="input"] > div,
-                .st-key-gemini_prompt_box [data-baseweb="base-input"],
-                .st-key-gemini_prompt_box [data-testid="stTextInput"] > div,
-                .st-key-gemini_prompt_box [data-testid="stTextInput"] > div > div {
-                    background: transparent !important;
-                    background-color: transparent !important;
-                    border: none !important;
-                    box-shadow: none !important;
-                    outline: none !important;
-                    padding-left: 0 !important;
-                }
-                .st-key-gemini_prompt_box input {
-                    color: #F8FAFC !important;
-                    font-size: 0.98rem !important;
-                    font-weight: 400 !important;
-                    padding: 0.28rem 0.1rem 0.62rem 0.1rem !important;
-                    border: none !important;
-                    box-shadow: none !important;
-                }
-                .st-key-gemini_prompt_box input::placeholder {
-                    color: #7C8494 !important;
-                    opacity: 1 !important;
-                }
-                .st-key-gemini_prompt_box [data-testid="stPopover"] > button {
-                    background: transparent !important;
-                    border: none !important;
-                    border-radius: 999px !important;
-                    color: #CBD5E1 !important;
-                    min-height: 30px !important;
-                    height: 30px !important;
-                    padding: 0 0.48rem !important;
-                    white-space: nowrap !important;
-                    font-size: 0.83rem !important;
-                    font-weight: 600 !important;
-                    box-shadow: none !important;
-                }
-                .st-key-gemini_prompt_box [data-testid="stPopover"] > button:hover {
-                    background: rgba(255, 255, 255, 0.08) !important;
-                    color: #FFFFFF !important;
-                }
-                .st-key-ag_plus_pop [data-testid="stPopover"] > button {
-                    font-size: 1.25rem !important;
-                    font-weight: 400 !important;
-                    color: #94A3B8 !important;
-                    padding: 0 0.35rem !important;
-                }
-                .st-key-ag_plus_pop [data-testid="stPopover"] > button svg {
+                header[data-testid="stHeader"],
+                [data-testid="stToolbar"],
+                [data-testid="stDecoration"],
+                [data-testid="stStatusWidget"],
+                #MainMenu,
+                footer {
                     display: none !important;
+                    visibility: hidden !important;
+                    height: 0 !important;
+                    min-height: 0 !important;
                 }
-                .st-key-hero_mic_inline button {
-                    background: transparent !important;
-                    border: none !important;
-                    color: #94A3B8 !important;
-                    min-height: 30px !important;
-                    height: 30px !important;
-                    padding: 0 0.3rem !important;
-                    font-size: 0.95rem !important;
-                    box-shadow: none !important;
-                }
-                .st-key-hero_mic_inline button:hover {
-                    color: #4ADE80 !important;
-                    background: rgba(255,255,255,0.06) !important;
-                    border-radius: 999px !important;
-                }
-                .st-key-hero_send_btn button,
-                .st-key-hero_send_btn button[kind="primary"] {
-                    background: #FFFFFF !important;
-                    background-color: #FFFFFF !important;
-                    border: none !important;
-                    border-radius: 999px !important;
-                    color: #090A0D !important;
-                    min-height: 32px !important;
-                    height: 32px !important;
-                    width: 32px !important;
-                    min-width: 32px !important;
+                html, body, [data-testid="stAppViewContainer"], .stApp, section.main {
+                    background: #010408 !important;
+                    background-color: #010408 !important;
+                    overflow: hidden !important;
+                    height: 100vh !important;
+                    width: 100vw !important;
+                    margin: 0 !important;
                     padding: 0 !important;
-                    font-size: 1rem !important;
-                    font-weight: 900 !important;
-                    box-shadow: 0 4px 14px rgba(255,255,255,0.22) !important;
                 }
-                .st-key-hero_send_btn button:hover,
-                .st-key-hero_send_btn button[kind="primary"]:hover {
-                    background: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%) !important;
-                    filter: brightness(1.08) !important;
-                    transform: scale(1.04) !important;
+                html body [data-testid="stMainBlockContainer"],
+                html body .block-container {
+                    max-width: 100% !important;
+                    width: 100% !important;
+                    padding: 0 !important;
+                    margin: 0 !important;
                 }
-                .st-key-ag_pills_row .stButton > button {
-                    background: rgba(16, 20, 30, 0.85) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-                    border-radius: 999px !important;
-                    color: #CBD5E1 !important;
-                    font-size: 0.79rem !important;
-                    font-weight: 600 !important;
-                    min-height: 34px !important;
-                    height: 34px !important;
-                    padding: 0 0.75rem !important;
-                }
-                .st-key-ag_pills_row .stButton > button:hover {
-                    border-color: rgba(56, 189, 248, 0.50) !important;
-                    color: #FFFFFF !important;
-                    background: rgba(30, 41, 59, 0.90) !important;
-                }
-
-                .st-key-gemini_prompt_box [data-testid="stCheckbox"] label p {
-                    color: #E2E8F0 !important;
-                    font-size: 0.80rem !important;
-                    font-weight: 600 !important;
-                    white-space: nowrap !important;
-                }
-                .prompt-chip {
-                    display:inline-flex;align-items:center;gap:6px;
-                    background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);
-                    border-radius:999px;padding:0.30rem 0.78rem;font-size:0.78rem;font-weight:600;color:#CBD5E1 !important;margin-top:3px;
-                }
-                @media (max-width: 768px) {
-                    .eq-split, .eq-bento, .eq-work-grid, .eq-two-grid, .eq-footer { grid-template-columns: 1fr; }
-                    .eq-bento-c.tall { grid-row: span 1; }
+                iframe[height="900"] {
+                    position: fixed !important;
+                    inset: 0 !important;
+                    width: 100vw !important;
+                    height: 100vh !important;
+                    border: none !important;
+                    display: block !important;
+                    z-index: 9999 !important;
+                    background: #010408 !important;
                 }
                 </style>
                 """,
                 unsafe_allow_html=True,
             )
 
-            if st.session_state.pop("_clear_hero_q", False):
-                st.session_state["hero_atlas_q"] = ""
-
-            def _queue_hero_submit():
-                txt_q = (st.session_state.get("hero_atlas_q") or "").strip()
-                if txt_q:
-                    st.session_state["_pending_hero_q"] = txt_q
-                    st.session_state["_clear_hero_q"] = True
-
-            hr_now = datetime.now().hour
-            greet_lbl = "Buenos días" if hr_now < 12 else ("Buenas tardes" if hr_now < 19 else "Buenas noches")
-
-            # SEO semántico + Google Analytics / WhatsApp opcionales desde secrets
+            # Optional Google Analytics (zero height)
             _ga_id = (_get_secret("GA_MEASUREMENT_ID") or "").strip()
             if _ga_id and _ga_id.startswith("G-"):
                 components.html(
@@ -2230,423 +2000,752 @@ if st.session_state["user"] is None:
                     gtag('js',new Date());gtag('config','{_ga_id}');</script>""",
                     height=0,
                 )
+
             _wa_num = re.sub(r"\D", "", _get_secret("WHATSAPP_NUMBER") or "")
-            if _wa_num:
-                st.markdown(
-                    f'<a href="https://wa.me/{_wa_num}?text=Hola%2C%20vengo%20de%20ATLAS%20Trading" target="_blank" '
-                    f'style="position:fixed;bottom:22px;right:22px;z-index:9999;background:#22C55E;color:#FFFFFF;'
-                    f'padding:0.68rem 1.05rem;border-radius:999px;font-weight:800;font-size:0.86rem;'
-                    f'text-decoration:none;box-shadow:0 10px 28px rgba(34,197,94,0.42);">💬 WhatsApp</a>',
-                    unsafe_allow_html=True,
-                )
+            _wa_href = f"https://wa.me/{_wa_num}?text=Hola%2C%20vengo%20de%20ATLAS%20Trading" if _wa_num else ""
 
-            # 1. "Buenas noches," centrado arriba en la web de afuera + H1 SEO
-            st.markdown(
-                f"""
-                <div class="ag-greeting" style="margin:0.25rem 0 0.7rem 0;">
-                  <span class="ag-greeting-mark">
-                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
-                      <defs>
-                        <linearGradient id="agLg" x1="0%" y1="100%" x2="100%" y2="0%">
-                          <stop offset="0%" stop-color="#3B82F6"/>
-                          <stop offset="45%" stop-color="#38BDF8"/>
-                          <stop offset="75%" stop-color="#F59E0B"/>
-                          <stop offset="100%" stop-color="#EF4444"/>
-                        </linearGradient>
-                      </defs>
-                      <path d="M4 19C7.5 19 9.5 5 12 5C14.5 5 16.5 19 20 19" stroke="url(#agLg)" stroke-width="3.2" stroke-linecap="round"/>
-                    </svg>
-                  </span>
-                  <h1 style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">ATLAS Trading — Inteligencia Artificial para Spot, Futuros y OTC | Rojas Corporation</h1><span class="ag-greeting-txt">{greet_lbl},</span>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            _hero_html = """<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #010408; color: #F8FAFC;
+      -webkit-font-smoothing: antialiased;
+    }
+    .stage {
+      position: relative; width: 100vw; height: 100vh; overflow: hidden;
+      background:
+        radial-gradient(ellipse 56% 58% at 62% 52%, rgba(14,165,233,0.14) 0%, rgba(3,18,36,0.38) 44%, #010408 100%),
+        radial-gradient(ellipse 36% 46% at 14% 60%, rgba(34,211,238,0.06) 0%, transparent 60%),
+        #010408;
+    }
+    canvas#scene {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      display: block; pointer-events: none;
+      transform: translateZ(0);
+    }
 
-            # Procesar pregunta pendiente antes de renderizar la esfera única y la respuesta
-            pending_hero_q = st.session_state.pop("_pending_hero_q", None)
-            pending_has_file = st.session_state.pop("_pending_hero_has_file", False)
-            hero_file_pending = st.session_state.get("hero_atlas_file")
-            if pending_hero_q is not None and (pending_hero_q or (pending_has_file and hero_file_pending is not None)):
-                st.session_state["_atlas_greeted"] = True
-                with st.spinner("ATLAS está pensando e investigando en libros del mundo y la web..."):
-                    ans_h, srcs_h = ask_atlas_mind(
-                        question=pending_hero_q,
-                        user_name="amigo",
-                        uploaded_file=hero_file_pending,
-                        use_web_knowledge=st.session_state.get("web_knowledge", True),
-                        gemini_key=st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY"),
-                        perplexity_key=st.session_state.get("perplexity_key") or _get_secret("PERPLEXITY_API_KEY"),
-                        chat_history=st.session_state["public_chat_history"],
-                        ai_mode=st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon"),
-                    )
-                full_h = ans_h + ("\n\n**Fuentes consultadas:** " + " · ".join(srcs_h) if srcs_h else "")
-                u_lbl = pending_hero_q or hero_file_pending.name
-                add_memory("public@atlas", "Conversación ATLAS", u_lbl[:120], ans_h[:500], outcome="Aprendido", is_global=True)
-                st.session_state["public_chat_history"].append({"role": "user", "content": u_lbl})
-                st.session_state["public_chat_history"].append({"role": "assistant", "content": full_h})
-                _save_public_chat(st.session_state["public_chat_history"])
-                st.session_state["_hero_speak_now"] = ans_h
-                st.session_state["_hero_last_spoken_txt"] = ans_h
+    /* TOP NAVBAR (replaces old dock/bar completely) */
+    .nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 36px;
+      pointer-events: none;
+    }
+    .nav > * { pointer-events: auto; }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: #FFFFFF;
+      cursor: pointer; user-select: none;
+    }
+    .brand .ac { color: #38BDF8; }
+    .orb-mini {
+      position: relative; width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      background: radial-gradient(circle at 32% 30%, #E0F2FE 0%, #38BDF8 42%, #0284C7 75%, #082F49 100%);
+      box-shadow: 0 0 12px rgba(56,189,248,0.7);
+    }
+    .orb-mini::after {
+      content: ''; position: absolute; inset: -3px; border-radius: 50%;
+      border: 1px solid rgba(56,189,248,0.55); border-top-color: transparent;
+      animation: spin 3.6s linear infinite;
+      will-change: transform;
+    }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-            speak_now_txt = st.session_state.pop("_hero_speak_now", None)
-            announced_vg = st.session_state.pop("_announce_voice_change", None)
-            greet_audio_txt = None
-            if speak_now_txt:
-                greet_audio_txt = speak_now_txt
-            elif announced_vg:
-                greet_audio_txt = (
-                    "Épale, voz venezolana activada. Soy ATLAS, listo para ingresar."
-                    if announced_vg == "Hombre"
-                    else "Épale, voz venezolana activada. Soy ATLAS, lista para ingresar."
-                )
-            elif not st.session_state.get("_atlas_greeted", False):
-                st.session_state["_atlas_greeted"] = True
-                greet_audio_txt = "Hola, soy ATLAS, listo para ingresar."
+    .nav-pill {
+      display: flex; align-items: center; gap: 4px;
+      padding: 5px 8px; border-radius: 999px;
+      background: rgba(6, 14, 26, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .nav-btn {
+      appearance: none; border: none; background: transparent;
+      color: rgba(203, 213, 225, 0.78);
+      font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 7px 14px; border-radius: 999px; cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .nav-btn:hover { color: #FFFFFF; background: rgba(255,255,255,0.06); }
+    .nav-btn.on { color: #FFFFFF; background: rgba(56,189,248,0.18); box-shadow: inset 0 0 0 1px rgba(56,189,248,0.34); }
 
-            # 2. Hero principal FULL-WIDTH estilo MailStrike: orbe 3D esmeralda gigante (sin el orbe viejo)
-            if greet_audio_txt and st.session_state.get("voice_auto", True):
-                speak_atlas(greet_audio_txt, autoplay=True, force=True, show_orb=False)
+    .auth-pill {
+      display: flex; align-items: center; gap: 2px;
+      padding: 4px; border-radius: 999px;
+      background: rgba(6, 14, 26, 0.90);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .auth-btn {
+      appearance: none; border: none; background: transparent;
+      color: #E2E8F0; font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
+      text-transform: uppercase; padding: 7px 13px; border-radius: 999px; cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .auth-btn:hover { background: rgba(255,255,255,0.08); color: #FFFFFF; }
+    .auth-btn.primary { background: rgba(56,189,248,0.18); color: #7DD3FC; }
+    .auth-btn.primary:hover { background: #38BDF8; color: #020617; }
+    .auth-sep { color: rgba(148,163,184,0.32); font-size: 10px; user-select: none; }
 
-            components.html(
-                """
-                <!doctype html>
-                <html>
-                <head>
-                  <meta charset="utf-8" />
-                  <style>
-                    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-                    html, body { background: #010408; overflow: hidden; width: 100%; height: 100%; }
-                    .stage {
-                      position: relative; width: 100%; height: 740px;
-                      background:
-                        radial-gradient(ellipse 58% 62% at 62% 52%, rgba(14,165,233,0.16) 0%, rgba(3,20,40,0.45) 42%, #010408 100%),
-                        radial-gradient(ellipse 40% 50% at 18% 58%, rgba(34,211,238,0.08) 0%, transparent 60%),
-                        #010408;
-                      overflow: hidden;
-                    }
-                    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-                    .nav {
-                      position: relative; z-index: 6;
-                      display: flex; align-items: center; justify-content: space-between;
-                      padding: 20px 42px;
-                    }
-                    .brand {
-                      display: flex; align-items: center; gap: 10px;
-                      font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: #FFFFFF;
-                    }
-                    .brand .ac { color: #38BDF8; }
-                    .orb-mini {
-                      position: relative; width: 20px; height: 20px; border-radius: 50%;
-                      background: radial-gradient(circle at 32% 30%, #E0F2FE 0%, #38BDF8 42%, #0284C7 75%, #082F49 100%);
-                      box-shadow: 0 0 14px rgba(56,189,248,0.75);
-                      animation: op 2.4s ease-in-out infinite;
-                    }
-                    .orb-mini::after {
-                      content: ''; position: absolute; inset: -3px; border-radius: 50%;
-                      border: 1px solid rgba(56,189,248,0.52); border-top-color: transparent;
-                      animation: os 3.8s linear infinite;
-                    }
-                    @keyframes op { 0%,100%{transform:scale(0.95);} 50%{transform:scale(1.07);} }
-                    @keyframes os { from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
-                    .nav-pill {
-                      display: flex; align-items: center; gap: 22px;
-                      padding: 9px 22px; border-radius: 999px;
-                      background: rgba(6, 14, 26, 0.72);
-                      border: 1px solid rgba(148, 163, 184, 0.16);
-                      backdrop-filter: blur(16px);
-                      font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
-                      text-transform: uppercase; color: rgba(226, 232, 240, 0.78);
-                    }
-                    .nav-pill span.on { color: #FFFFFF; }
-                    .auth-pill {
-                      display: flex; align-items: center; gap: 10px;
-                      padding: 6px 14px; border-radius: 999px;
-                      background: rgba(6, 14, 26, 0.76);
-                      border: 1px solid rgba(56, 189, 248, 0.28);
-                      font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
-                      text-transform: uppercase; color: #E2E8F0;
-                    }
-                    .auth-sep { color: rgba(148,163,184,0.4); }
-                    .auth-hi { color: #38BDF8; }
-                    .content {
-                      position: relative; z-index: 5;
-                      max-width: 560px; padding: 112px 0 0 54px;
-                    }
-                    .headline {
-                      font-size: clamp(38px, 4.7vw, 58px); font-weight: 600; line-height: 1.07;
-                      letter-spacing: -0.03em; color: #F8FAFC;
-                      text-shadow: 0 12px 44px rgba(0,0,0,0.88);
-                    }
-                    .headline .g {
-                      background: linear-gradient(90deg, #FFFFFF 0%, #BAE6FD 48%, #38BDF8 100%);
-                      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-                    }
-                    .sub {
-                      margin-top: 20px; max-width: 400px;
-                      font-size: 14.5px; line-height: 1.62; font-weight: 400;
-                      color: rgba(203, 213, 225, 0.76);
-                    }
-                  </style>
-                </head>
-                <body>
-                  <div class="stage">
-                    <canvas id="scene"></canvas>
-                    <div class="nav">
-                      <div class="brand"><span class="orb-mini"></span> ATLAS<span class="ac">Core</span></div>
-                      <div class="nav-pill">
-                        <span class="on">Inicio</span>
-                        <span>Motores</span>
-                        <span>Estrategias</span>
-                        <span>Compañía</span>
-                        <span>FAQ</span>
-                        <span>Soporte</span>
-                      </div>
-                      <div class="auth-pill">
-                        <span>Iniciar sesión</span>
-                        <span class="auth-sep">|</span>
-                        <span class="auth-hi">Registrarse</span>
-                      </div>
-                    </div>
-                    <div class="content">
-                      <h1 class="headline">Trading Inteligente<br/>Potenciado por <span class="g">IA</span></h1>
-                      <p class="sub">
-                        Ejecución segura, análisis cuantitativo en tiempo real y control total para Spot, Futuros y OTC con ATLAS.
-                      </p>
-                    </div>
-                  </div>
+    /* VIEWS CONTAINER */
+    .views {
+      position: relative; z-index: 10;
+      width: 100%; height: 100%;
+    }
+    .view {
+      position: absolute; inset: 0;
+      display: none; opacity: 0;
+      padding: 104px 48px 36px 48px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56,189,248,0.28) transparent;
+    }
+    .view.active {
+      display: flex; opacity: 1;
+      animation: fadeIn 0.24s ease-out both;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
 
-                  <script>
-                    (function(){
-                      const cv = document.getElementById("scene");
-                      const ctx = cv.getContext("2d");
-                      let W = 0, H = 0, dpr = 1;
+    /* HOME HERO */
+    #view-inicio {
+      flex-direction: column; justify-content: center;
+      padding-left: 56px; padding-top: 64px;
+      overflow: hidden;
+    }
+    .hero-box { max-width: 560px; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 999px; margin-bottom: 18px;
+      background: rgba(14,165,233,0.10); border: 1px solid rgba(56,189,248,0.26);
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #7DD3FC;
+    }
+    .dot-live {
+      width: 6px; height: 6px; border-radius: 50%; background: #38BDF8;
+      box-shadow: 0 0 8px #38BDF8;
+    }
+    .headline {
+      font-size: clamp(38px, 4.8vw, 60px); font-weight: 650; line-height: 1.06;
+      letter-spacing: -0.03em; color: #F8FAFC;
+      text-shadow: 0 10px 34px rgba(0,0,0,0.85);
+    }
+    .headline .g {
+      background: linear-gradient(90deg, #FFFFFF 0%, #BAE6FD 48%, #38BDF8 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .sub {
+      margin-top: 18px; max-width: 430px;
+      font-size: 15px; line-height: 1.6; color: rgba(203, 213, 225, 0.78);
+    }
+    .cta-row {
+      margin-top: 28px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .cta-main {
+      appearance: none; border: none; cursor: pointer;
+      padding: 12px 22px; border-radius: 999px;
+      background: linear-gradient(135deg, #38BDF8 0%, #0284C7 100%);
+      color: #020617; font-size: 13px; font-weight: 750; letter-spacing: 0.01em;
+      box-shadow: 0 10px 28px rgba(14,165,233,0.30);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+    .cta-main:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .cta-ghost {
+      appearance: none; cursor: pointer;
+      padding: 11px 20px; border-radius: 999px;
+      background: rgba(6, 14, 26, 0.80);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #E2E8F0; font-size: 13px; font-weight: 600;
+      transition: border-color 0.16s ease, color 0.16s ease;
+    }
+    .cta-ghost:hover { border-color: rgba(56,189,248,0.55); color: #FFFFFF; }
 
-                      function resize(){
-                        dpr = Math.max(window.devicePixelRatio || 1, 3);
-                        const r = cv.getBoundingClientRect();
-                        W = Math.max(300, r.width);
-                        H = Math.max(200, r.height);
-                        cv.width = Math.round(W * dpr);
-                        cv.height = Math.round(H * dpr);
-                        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                        ctx.imageSmoothingEnabled = true;
-                        ctx.imageSmoothingQuality = "high";
-                      }
-                      resize();
-                      window.addEventListener("resize", resize);
+    /* FOOTER STRIP */
+    .hero-foot {
+      position: fixed; left: 56px; right: 36px; bottom: 20px; z-index: 12;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: rgba(148,163,184,0.68);
+      pointer-events: none;
+    }
+    .hero-foot .specs { display: flex; gap: 18px; }
+    .hero-foot span b { color: #CBD5E1; font-weight: 600; }
 
-                      // Smooth cubic Bezier S-curve representing the 3D glass conveyor track
-                      function trackPt(u){
-                        const p0 = {x: W * 0.14, y: H * 1.06};
-                        const p1 = {x: W * 0.34, y: H * 0.64};
-                        const p2 = {x: W * 0.66, y: H * 0.80};
-                        const p3 = {x: W * 0.99, y: H * 0.34};
-                        const m = 1 - u;
-                        const x = m*m*m*p0.x + 3*m*m*u*p1.x + 3*m*u*u*p2.x + u*u*u*p3.x;
-                        const y = m*m*m*p0.y + 3*m*m*u*p1.y + 3*m*u*u*p2.y + u*u*u*p3.y;
-                        const tx = 3*m*m*(p1.x-p0.x) + 6*m*u*(p2.x-p1.x) + 3*u*u*(p3.x-p2.x);
-                        const ty = 3*m*m*(p1.y-p0.y) + 6*m*u*(p2.y-p1.y) + 3*u*u*(p3.y-p2.y);
-                        const tl = Math.hypot(tx, ty) || 1;
-                        return { x, y, nx: -ty/tl, ny: tx/tl, tx: tx/tl, ty: ty/tl };
-                      }
+    /* INNER SECTION VIEWS */
+    .panel-wrap {
+      width: 100%; max-width: 1080px; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 22px;
+    }
+    .sec-eyebrow {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #38BDF8;
+    }
+    .sec-title {
+      font-size: clamp(28px, 3.4vw, 40px); font-weight: 700; letter-spacing: -0.025em; color: #FFFFFF; margin-top: 4px;
+    }
+    .sec-sub {
+      font-size: 14.5px; line-height: 1.6; color: rgba(203,213,225,0.75); max-width: 640px; margin-top: 6px;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .card {
+      background: rgba(5, 13, 25, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 18px; padding: 22px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.42);
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .card:hover { border-color: rgba(56,189,248,0.42); transform: translateY(-2px); }
+    .card-tag {
+      display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.09em;
+      text-transform: uppercase; color: #7DD3FC; margin-bottom: 10px;
+      padding: 4px 10px; border-radius: 999px; background: rgba(14,165,233,0.12);
+    }
+    .card h3 { font-size: 18px; font-weight: 700; color: #F8FAFC; margin-bottom: 8px; }
+    .card p { font-size: 13.5px; line-height: 1.58; color: rgba(203,213,225,0.76); }
+    .card ul { margin-top: 12px; padding-left: 16px; color: rgba(203,213,225,0.82); font-size: 13px; line-height: 1.7; }
 
-                      // Draw translucent glowing 3D isometric cube riding along the track
-                      function drawIsoCube(x, y, s, alpha){
-                        ctx.save();
-                        ctx.translate(x, y);
-                        ctx.globalAlpha = alpha;
-                        // Floor bloom shadow
-                        const sg = ctx.createRadialGradient(0, s*0.65, 2, 0, s*0.65, s*1.5);
-                        sg.addColorStop(0, "rgba(56,189,248,0.42)");
-                        sg.addColorStop(1, "rgba(0,0,0,0)");
-                        ctx.fillStyle = sg;
-                        ctx.beginPath(); ctx.ellipse(0, s*0.65, s*1.35, s*0.42, 0, 0, Math.PI*2); ctx.fill();
+    /* FAQ Accordion */
+    .faq-item {
+      background: rgba(5, 13, 25, 0.88);
+      border: 1px solid rgba(148,163,184,0.16);
+      border-radius: 14px; overflow: hidden;
+    }
+    .faq-q {
+      width: 100%; text-align: left; appearance: none; border: none; background: transparent;
+      color: #F8FAFC; font-size: 14.5px; font-weight: 600; padding: 16px 20px;
+      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .faq-q span.ico { color: #38BDF8; font-size: 18px; font-weight: 400; }
+    .faq-a {
+      display: none; padding: 0 20px 16px 20px;
+      font-size: 13.5px; line-height: 1.62; color: rgba(203,213,225,0.78);
+    }
+    .faq-item.open .faq-a { display: block; }
+    .faq-item.open { border-color: rgba(56,189,248,0.38); }
 
-                        const h = s * 0.52;
-                        const dx = s * 0.88;
-                        // Top face
-                        ctx.beginPath();
-                        ctx.moveTo(0, -s*1.05); ctx.lineTo(dx, -s*1.05 + h);
-                        ctx.lineTo(0, -s*1.05 + h*2); ctx.lineTo(-dx, -s*1.05 + h);
-                        ctx.closePath();
-                        ctx.fillStyle = "rgba(186,230,253,0.16)"; ctx.fill();
-                        ctx.strokeStyle = "rgba(186,230,253,0.75)"; ctx.lineWidth = 1.2; ctx.stroke();
+    @media (max-width: 900px) {
+      .nav { padding: 14px 16px; flex-wrap: wrap; gap: 10px; }
+      .nav-pill { order: 3; width: 100%; overflow-x: auto; justify-content: flex-start; }
+      #view-inicio { padding: 120px 22px 64px 22px; }
+      .view { padding: 128px 20px 36px 20px; }
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .hero-foot { left: 22px; right: 20px; flex-direction: column; align-items: flex-start; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="scene"></canvas>
 
-                        // Left face
-                        ctx.beginPath();
-                        ctx.moveTo(-dx, -s*1.05 + h); ctx.lineTo(0, -s*1.05 + h*2);
-                        ctx.lineTo(0, s*0.58); ctx.lineTo(-dx, s*0.58 - h);
-                        ctx.closePath();
-                        ctx.fillStyle = "rgba(8,24,44,0.82)"; ctx.fill();
-                        ctx.strokeStyle = "rgba(56,189,248,0.45)"; ctx.lineWidth = 1.1; ctx.stroke();
+    <!-- NEW UNIFIED FULLSCREEN NAVBAR -->
+    <nav class="nav">
+      <div class="brand" data-go="inicio">
+        <span class="orb-mini"></span>
+        <span>ATLAS<span class="ac">Core</span></span>
+      </div>
+      <div class="nav-pill">
+        <button class="nav-btn on" data-go="inicio">Inicio</button>
+        <button class="nav-btn" data-go="motores">Motores</button>
+        <button class="nav-btn" data-go="estrategias">Estrategias</button>
+        <button class="nav-btn" data-go="compania">Compañía</button>
+        <button class="nav-btn" data-go="faq">FAQ</button>
+        <button class="nav-btn" data-go="soporte">Soporte</button>
+      </div>
+      <div class="auth-pill">
+        <button class="auth-btn" id="btnLogin">Iniciar sesión</button>
+        <span class="auth-sep">|</span>
+        <button class="auth-btn primary" id="btnRegister">Registrarse</button>
+      </div>
+    </nav>
 
-                        // Right face
-                        ctx.beginPath();
-                        ctx.moveTo(dx, -s*1.05 + h); ctx.lineTo(0, -s*1.05 + h*2);
-                        ctx.lineTo(0, s*0.58); ctx.lineTo(dx, s*0.58 - h);
-                        ctx.closePath();
-                        ctx.fillStyle = "rgba(14,42,72,0.72)"; ctx.fill();
-                        ctx.strokeStyle = "rgba(125,211,252,0.62)"; ctx.lineWidth = 1.1; ctx.stroke();
+    <div class="views">
+      <!-- 1. INICIO -->
+      <section class="view active" id="view-inicio">
+        <div class="hero-box">
+          <div class="hero-badge"><span class="dot-live"></span> Rojas Corporation · Motor Cuantitativo</div>
+          <h1 class="headline">Trading Inteligente<br/>Potenciado por <span class="g">IA</span></h1>
+          <p class="sub">
+            Ejecución segura, análisis multi-confluencia en tiempo real y control total para Spot, Futuros y OTC con ATLAS.
+          </p>
+          <div class="cta-row">
+            <button class="cta-main" id="ctaStart">Comenzar ahora</button>
+            <button class="cta-ghost" data-go="motores">Explorar motores</button>
+          </div>
+        </div>
+      </section>
 
-                        // Inner core pulse
-                        ctx.fillStyle = "rgba(224,242,254,0.82)";
-                        ctx.font = `700 ${Math.max(9, Math.round(s*0.36))}px Inter,sans-serif`;
-                        ctx.textAlign = "center";
-                        ctx.fillText("AI", 0, -s*0.04);
-                        ctx.restore();
-                      }
+      <!-- 2. MOTORES -->
+      <section class="view" id="view-motores">
+        <div class="panel-wrap">
+          <div>
+            <div class="sec-eyebrow">Arquitectura modular</div>
+            <h2 class="sec-title">Motores de Ejecución ATLAS</h2>
+            <p class="sec-sub">Tres entornos independientes diseñados para analizar liquidez, validar señales y ejecutar con gestión de riesgo real.</p>
+          </div>
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-tag">Mercado Live</div>
+              <h3>Motor Spot</h3>
+              <p>Lectura de velas japonesas y precios en vivo con feed dual (`data-api.binance.vision` + respaldo en navegador) para evitar bloqueos regionales.</p>
+              <ul>
+                <li>Monitoreo continuo de pares BTC, ETH y altcoins</li>
+                <li>Lectura limpia de momentum y volumen</li>
+                <li>Registro honesto de métricas reales</li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="card-tag">Apalancamiento</div>
+              <h3>Motor Futuros</h3>
+              <p>Seguimiento de estructura intradía, tendencia y zonas de liquidez para entradas con relación riesgo/beneficio definida.</p>
+              <ul>
+                <li>Filtros de tendencia y volatilidad</li>
+                <li>Control de stop loss y take profit</li>
+                <li>Panel unificado dentro de la app</li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="card-tag">24/7 Independiente</div>
+              <h3>OTC & Worker</h3>
+              <p>Proceso autónomo (`atlas_worker.py`) separado de la interfaz web para operar sin depender de mantener pestañas abiertas.</p>
+              <ul>
+                <li>Compatible con IQ Option, ExNova y Quotex (SSID)</li>
+                <li>Modo `dry_run` para pruebas seguras</li>
+                <li>Sincronización con extensión OTC v15</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
 
-                      // Draw tall translucent holographic chart monolith
-                      function drawMonolith(t){
-                        const cx = W * 0.615, cy = H * 0.56 + Math.sin(t * 0.9) * 3;
-                        const mw = Math.min(220, W * 0.165), mh = mw * 0.72;
-                        ctx.save();
-                        ctx.translate(cx, cy);
-                        // Ambient backlight halo
-                        const bg = ctx.createRadialGradient(0, 0, 12, 0, 0, mw * 1.15);
-                        bg.addColorStop(0, "rgba(56,189,248,0.34)");
-                        bg.addColorStop(0.55, "rgba(14,165,233,0.10)");
-                        bg.addColorStop(1, "rgba(0,0,0,0)");
-                        ctx.fillStyle = bg;
-                        ctx.beginPath(); ctx.arc(0, 0, mw * 1.15, 0, Math.PI * 2); ctx.fill();
+      <!-- 3. ESTRATEGIAS -->
+      <section class="view" id="view-estrategias">
+        <div class="panel-wrap">
+          <div>
+            <div class="sec-eyebrow">Lógica cuantitativa</div>
+            <h2 class="sec-title">Estrategias Multi-Confluencia</h2>
+            <p class="sec-sub">Cada señal pasa por filtros técnicos reales antes de habilitar una entrada. Sin promesas falsas ni tasas inventadas.</p>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-tag">Confluencia Core</div>
+              <h3>RSI + EMA + MACD</h3>
+              <p>Combina fuerza relativa, cruces de medias exponenciales y divergencia de momentum para evitar entradas contra tendencia.</p>
+            </div>
+            <div class="card">
+              <div class="card-tag">Volatilidad</div>
+              <h3>Bollinger Breakout</h3>
+              <p>Detecta compresión de rango y expansiones con confirmación de cuerpo de vela para filtrar rupturas falsas.</p>
+            </div>
+            <div class="card">
+              <div class="card-tag">Acción del Precio</div>
+              <h3>Soportes, Resistencias y Mechas</h3>
+              <p>Identifica rechazos institucionales y zonas de reacción repetida en temporalidades cortas (M1 / M5) y medias.</p>
+            </div>
+            <div class="card">
+              <div class="card-tag">Protección</div>
+              <h3>Gestión de Riesgo Estricta</h3>
+              <p>Límites configurables de pérdida diaria, bloqueo de entradas sin conexión activa de bróker y auditoría de cada operación.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-                        // Perspective slanted glass frame
-                        ctx.transform(1, -0.14, 0, 1, 0, 0);
-                        ctx.fillStyle = "rgba(5, 16, 30, 0.74)";
-                        ctx.strokeStyle = "rgba(186, 230, 253, 0.58)";
-                        ctx.lineWidth = 1.4;
-                        ctx.beginPath(); ctx.roundRect(-mw/2, -mh/2, mw, mh, 10); ctx.fill(); ctx.stroke();
+      <!-- 4. COMPAÑÍA -->
+      <section class="view" id="view-compania">
+        <div class="panel-wrap">
+          <div>
+            <div class="sec-eyebrow">Rojas Corporation</div>
+            <h2 class="sec-title">Ingeniería Transparente para Traders</h2>
+            <p class="sec-sub">ATLAS nace para ofrecer una plataforma seria, rápida y modular donde cada número mostrado proviene de datos reales de mercado o de tu propia cuenta.</p>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-tag">Principio #1</div>
+              <h3>Cero datos simulados</h3>
+              <p>El panel de Rendimiento y el historial de Wallet muestran exclusivamente operaciones y métricas verificadas. Cuando no hay operaciones, muestra `0`.</p>
+            </div>
+            <div class="card">
+              <div class="card-tag">Principio #2</div>
+              <h3>Seguridad de credenciales</h3>
+              <p>Las sesiones de bróker (incluido SSID de Quotex) se manejan en memoria y nunca se exponen en texto público dentro de la interfaz.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-                        // Crisp vertical + horizontal micro-grid
-                        ctx.strokeStyle = "rgba(148,163,184,0.11)"; ctx.lineWidth = 0.8;
-                        for (let i = 1; i < 6; i++) {
-                          const gx = -mw/2 + (mw * i) / 6;
-                          ctx.beginPath(); ctx.moveTo(gx, -mh/2 + 12); ctx.lineTo(gx, mh/2 - 12); ctx.stroke();
-                        }
-                        for (let j = 1; j < 4; j++) {
-                          const gy = -mh/2 + (mh * j) / 4;
-                          ctx.beginPath(); ctx.moveTo(-mw/2 + 12, gy); ctx.lineTo(mw/2 - 12, gy); ctx.stroke();
-                        }
+      <!-- 5. FAQ -->
+      <section class="view" id="view-faq">
+        <div class="panel-wrap">
+          <div>
+            <div class="sec-eyebrow">Preguntas frecuentes</div>
+            <h2 class="sec-title">Respuestas Claras</h2>
+          </div>
+          <div class="faq-item open">
+            <button class="faq-q">¿Puedo operar 24/7 con la web cerrada? <span class="ico">−</span></button>
+            <div class="faq-a">La web en Streamlit Cloud se duerme si no hay pestañas abiertas. Para operar 24/7 de forma autónoma se usa el <b>Worker independiente</b> (`atlas_worker.py`) corriendo en tu PC o servidor VPS.</div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q">¿Qué brókers son compatibles? <span class="ico">+</span></button>
+            <div class="faq-a">IQ Option y ExNova soportan conexión directa; Quotex funciona mediante token de sesión SSID en memoria debido a su protección Cloudflare.</div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q">¿Cómo funciona la prueba segura? <span class="ico">+</span></button>
+            <div class="faq-a">Puedes iniciar con cuenta DEMO y el modo <code>dry_run: true</code> en el Worker para validar la lectura de velas y las señales antes de arriesgar capital real.</div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q">¿Dónde entro a mi panel? <span class="ico">+</span></button>
+            <div class="faq-a">Usa los botones <b>Iniciar sesión</b> o <b>Registrarse</b> en la esquina superior derecha para entrar directamente a tu workspace.</div>
+          </div>
+        </div>
+      </section>
 
-                        // Glowing vertical bars & live animated spline line
-                        const nBars = 18;
-                        const pts = [];
-                        for (let i = 0; i < nBars; i++) {
-                          const px = -mw/2 + 18 + (i / (nBars - 1)) * (mw - 36);
-                          const val = 0.25 + 0.58 * (0.5 + 0.5 * Math.sin(i * 0.55 - t * 1.45)) * (0.65 + 0.35 * (i / nBars));
-                          const py = mh/2 - 18 - val * (mh - 42);
-                          pts.push([px, py]);
-                          const bGrad = ctx.createLinearGradient(0, py, 0, mh/2 - 18);
-                          bGrad.addColorStop(0, "rgba(186,230,253,0.65)");
-                          bGrad.addColorStop(1, "rgba(14,165,233,0.06)");
-                          ctx.fillStyle = bGrad;
-                          ctx.fillRect(px - 1.5, py, 3, (mh/2 - 18) - py);
-                        }
-                        ctx.beginPath();
-                        pts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
-                        ctx.strokeStyle = "#E0F2FE"; ctx.lineWidth = 2.0; ctx.stroke();
+      <!-- 6. SOPORTE -->
+      <section class="view" id="view-soporte">
+        <div class="panel-wrap">
+          <div>
+            <div class="sec-eyebrow">Atención directa</div>
+            <h2 class="sec-title">Soporte y Acceso</h2>
+            <p class="sec-sub">¿Necesitas ayuda configurando el Worker 24/7, la extensión OTC o tu cuenta? Usa los canales oficiales.</p>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-tag">Acceso</div>
+              <h3>Entrar a tu cuenta</h3>
+              <p>Accede al panel de control completo con Rendimiento, Spot, Futuros, Mis BOTs, Configuración y Wallet.</p>
+              <div class="cta-row" style="margin-top:16px;">
+                <button class="cta-main" id="btnLoginSupport">Iniciar sesión</button>
+                <button class="cta-ghost" id="btnRegSupport">Crear cuenta</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-tag">Canales</div>
+              <h3>Asistencia técnica</h3>
+              <p>Soporte directo para instalación en Linux/Windows, conexión de brókers y sincronización con GitHub.</p>
+              <div class="cta-row" style="margin-top:16px;" id="supportWaBox"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
 
-                        ctx.restore();
-                      }
+    <div class="hero-foot">
+      <div>ATLAS · Rojas Corporation</div>
+      <div class="specs">
+        <span><b>Spot</b> · Live Feed</span>
+        <span><b>Futuros</b> · Intradía</span>
+        <span><b>OTC</b> · Worker 24/7</span>
+      </div>
+    </div>
+  </div>
 
-                      const t0 = performance.now();
-                      function frame(now){
-                        const t = (now - t0) * 0.001;
-                        ctx.clearRect(0, 0, W, H);
+  <script>
+    (function(){
+      // --- 1. NAVIGATION (instant SPA tabs + real auth jump) ---
+      const views = document.querySelectorAll('.view');
+      const navBtns = document.querySelectorAll('.nav-btn');
+      function goView(name){
+        views.forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+        navBtns.forEach(b => b.classList.toggle('on', b.dataset.go === name));
+      }
+      document.querySelectorAll('[data-go]').forEach(el => {
+        el.addEventListener('click', () => goView(el.dataset.go));
+      });
 
-                        // Subtle horizon glow behind the track
-                        const hg = ctx.createRadialGradient(W * 0.62, H * 0.72, 10, W * 0.62, H * 0.72, W * 0.48);
-                        hg.addColorStop(0, "rgba(14,165,233,0.18)");
-                        hg.addColorStop(1, "rgba(0,0,0,0)");
-                        ctx.fillStyle = hg;
-                        ctx.fillRect(0, 0, W, H);
+      function goAuth(mode){
+        try {
+          const topUrl = new URL(window.top.location.href);
+          topUrl.searchParams.set('lt', mode);
+          window.top.location.href = topUrl.toString();
+        } catch(e) {
+          try {
+            window.parent.location.search = '?lt=' + encodeURIComponent(mode);
+          } catch(e2) {
+            window.location.search = '?lt=' + encodeURIComponent(mode);
+          }
+        }
+      }
+      ['btnLogin','btnLoginSupport'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.addEventListener('click', () => goAuth('login'));
+      });
+      ['btnRegister','ctaStart','btnRegSupport'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.addEventListener('click', () => goAuth('register'));
+      });
 
-                        // Wide translucent glass metallic track ribbon
-                        ctx.beginPath();
-                        for (let s = 0; s <= 110; s++) {
-                          const p = trackPt(s / 110);
-                          const hw = 48 * (1 - (s / 110) * 0.55);
-                          const x = p.x + p.nx * hw, y = p.y + p.ny * hw;
-                          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                        }
-                        for (let s = 110; s >= 0; s--) {
-                          const p = trackPt(s / 110);
-                          const hw = 48 * (1 - (s / 110) * 0.55);
-                          ctx.lineTo(p.x - p.nx * hw, p.y - p.ny * hw);
-                        }
-                        ctx.closePath();
-                        const rg = ctx.createLinearGradient(W * 0.14, H, W, H * 0.34);
-                        rg.addColorStop(0, "rgba(5,16,28,0.88)");
-                        rg.addColorStop(0.5, "rgba(14,38,62,0.52)");
-                        rg.addColorStop(1, "rgba(56,189,248,0.18)");
-                        ctx.fillStyle = rg; ctx.fill();
+      // Optional WhatsApp link in Support
+      const waHref = "__WA_HREF__";
+      if (waHref) {
+        const box = document.getElementById('supportWaBox');
+        if (box) {
+          const a = document.createElement('a');
+          a.href = waHref; a.target = '_blank'; a.className = 'cta-main';
+          a.style.textDecoration = 'none'; a.textContent = 'Abrir WhatsApp';
+          box.appendChild(a);
+        }
+      }
 
-                        // Crisp glowing double rails (animated shimmer running along edge)
-                        [-1, -0.35, 0.35, 1].forEach((lane, li) => {
-                          ctx.beginPath();
-                          for (let s = 0; s <= 110; s++) {
-                            const p = trackPt(s / 110);
-                            const hw = 48 * (1 - (s / 110) * 0.55) * lane;
-                            const x = p.x + p.nx * hw, y = p.y + p.ny * hw;
-                            if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                          }
-                          const isEdge = Math.abs(lane) === 1;
-                          ctx.strokeStyle = isEdge ? "rgba(186,230,253,0.68)" : "rgba(56,189,248,0.18)";
-                          ctx.lineWidth = isEdge ? 1.55 : 0.9;
-                          ctx.stroke();
-                        });
+      // FAQ Accordion
+      document.querySelectorAll('.faq-q').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = btn.parentElement;
+          const isOpen = item.classList.toggle('open');
+          btn.querySelector('.ico').textContent = isOpen ? '−' : '+';
+        });
+      });
 
-                        // Travelling bright light pulse streaking along outer rail
-                        const pulseU = (t * 0.22) % 1;
-                        ctx.beginPath();
-                        for (let s = 0; s <= 22; s++) {
-                          const u = Math.max(0, Math.min(1, pulseU - 0.12 + (s / 22) * 0.12));
-                          const p = trackPt(u);
-                          const hw = 48 * (1 - u * 0.55);
-                          const x = p.x - p.nx * hw, y = p.y - p.ny * hw;
-                          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                        }
-                        ctx.strokeStyle = "rgba(224,242,254,0.95)";
-                        ctx.lineWidth = 2.6; ctx.stroke();
+      // --- 2. ULTRA-FAST 60FPS 3D CANVAS (cached static track + capped DPR + zero gradient spam) ---
+      const cv = document.getElementById("scene");
+      const ctx = cv.getContext("2d", { alpha: true });
+      const bgCv = document.createElement("canvas");
+      const bgCtx = bgCv.getContext("2d");
 
-                        // Monolith floating behind foreground cube
-                        drawMonolith(t);
+      let W = 0, H = 0, dpr = 1;
+      const TRACK_N = 64;
+      let trackPts = [];
 
-                        // 3 smooth gliding isometric glass data cubes riding the track
-                        [0.0, 0.33, 0.66].forEach(off => {
-                          const u = (t * 0.075 + off) % 1;
-                          const p = trackPt(u);
-                          const scale = 34 * (1 - u * 0.42);
-                          const alpha = Math.sin(u * Math.PI);
-                          drawIsoCube(p.x, p.y - 6, scale, Math.min(1, alpha * 1.4));
-                        });
+      function computeTrack(){
+        trackPts = new Array(TRACK_N + 1);
+        const p0x = W * 0.14, p0y = H * 1.05;
+        const p1x = W * 0.34, p1y = H * 0.64;
+        const p2x = W * 0.66, p2y = H * 0.80;
+        const p3x = W * 0.99, p3y = H * 0.34;
+        for (let i = 0; i <= TRACK_N; i++) {
+          const u = i / TRACK_N;
+          const m = 1 - u;
+          const x = m*m*m*p0x + 3*m*m*u*p1x + 3*m*u*u*p2x + u*u*u*p3x;
+          const y = m*m*m*p0y + 3*m*m*u*p1y + 3*m*u*u*p2y + u*u*u*p3y;
+          const tx = 3*m*m*(p1x-p0x) + 6*m*u*(p2x-p1x) + 3*u*u*(p3x-p2x);
+          const ty = 3*m*m*(p1y-p0y) + 6*m*u*(p2y-p1y) + 3*u*u*(p3y-p2y);
+          const tl = Math.hypot(tx, ty) || 1;
+          trackPts[i] = { x, y, nx: -ty/tl, ny: tx/tl, hw: Math.min(54, W * 0.036) * (1 - u * 0.55) };
+        }
+      }
 
-                        requestAnimationFrame(frame);
-                      }
-                      requestAnimationFrame(frame);
-                    })();
-                  </script>
-                </body>
-                </html>
-                """,
-                height=742,
-                scrolling=False,
-            )
+      function sampleTrack(u){
+        const f = Math.max(0, Math.min(1, u)) * TRACK_N;
+        const i = Math.min(TRACK_N - 1, Math.floor(f));
+        const a = f - i;
+        const p = trackPts[i], q = trackPts[i + 1];
+        return {
+          x: p.x + (q.x - p.x) * a,
+          y: p.y + (q.y - p.y) * a,
+          nx: p.nx + (q.nx - p.nx) * a,
+          ny: p.ny + (q.ny - p.ny) * a,
+          hw: p.hw + (q.hw - p.hw) * a
+        };
+      }
 
-            # Barra inferior mínima y limpia (sin ventana de chat ni cajas sueltas en la portada)
-            st.markdown(
-                """
-                <div style="width:100%;padding:28px 42px 36px 42px;background:#02050A;border-top:1px solid rgba(56,189,248,0.12);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
-                  <div>
-                    <div style="font-size:1.05rem;font-weight:700;color:#F8FAFC;letter-spacing:-0.015em;">ATLAS · Rojas Corporation</div>
-                    <div style="font-size:0.82rem;color:#64748B;margin-top:3px;">Spot · Futuros · OTC · Worker 24/7 independiente</div>
-                  </div>
-                  <div style="font-size:0.78rem;color:#38BDF8;font-weight:600;">Usa el menú superior para Iniciar sesión o Registrarte</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+      function buildStaticCache(){
+        bgCv.width = cv.width;
+        bgCv.height = cv.height;
+        bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        bgCtx.clearRect(0, 0, W, H);
+
+        // Horizon ambient glow
+        const hg = bgCtx.createRadialGradient(W * 0.62, H * 0.72, 10, W * 0.62, H * 0.72, W * 0.45);
+        hg.addColorStop(0, "rgba(14,165,233,0.16)");
+        hg.addColorStop(1, "rgba(0,0,0,0)");
+        bgCtx.fillStyle = hg;
+        bgCtx.fillRect(0, 0, W, H);
+
+        // Glass track ribbon
+        bgCtx.beginPath();
+        for (let i = 0; i <= TRACK_N; i++) {
+          const p = trackPts[i];
+          const x = p.x + p.nx * p.hw, y = p.y + p.ny * p.hw;
+          if (i === 0) bgCtx.moveTo(x, y); else bgCtx.lineTo(x, y);
+        }
+        for (let i = TRACK_N; i >= 0; i--) {
+          const p = trackPts[i];
+          bgCtx.lineTo(p.x - p.nx * p.hw, p.y - p.ny * p.hw);
+        }
+        bgCtx.closePath();
+        const rg = bgCtx.createLinearGradient(W * 0.14, H, W, H * 0.34);
+        rg.addColorStop(0, "rgba(5,16,28,0.88)");
+        rg.addColorStop(0.5, "rgba(14,38,62,0.52)");
+        rg.addColorStop(1, "rgba(56,189,248,0.18)");
+        bgCtx.fillStyle = rg;
+        bgCtx.fill();
+
+        // Crisp rails
+        const lanes = [-1, -0.35, 0.35, 1];
+        for (let l = 0; l < lanes.length; l++) {
+          const lane = lanes[l];
+          bgCtx.beginPath();
+          for (let i = 0; i <= TRACK_N; i++) {
+            const p = trackPts[i];
+            const x = p.x + p.nx * p.hw * lane, y = p.y + p.ny * p.hw * lane;
+            if (i === 0) bgCtx.moveTo(x, y); else bgCtx.lineTo(x, y);
+          }
+          const isEdge = Math.abs(lane) === 1;
+          bgCtx.strokeStyle = isEdge ? "rgba(186,230,253,0.68)" : "rgba(56,189,248,0.18)";
+          bgCtx.lineWidth = isEdge ? 1.5 : 0.9;
+          bgCtx.stroke();
+        }
+      }
+
+      // Reusable cube floor bloom sprite (no per-frame gradient allocation!)
+      const glowCv = document.createElement("canvas");
+      glowCv.width = 128; glowCv.height = 64;
+      const gCtx = glowCv.getContext("2d");
+      const gg = gCtx.createRadialGradient(64, 32, 2, 64, 32, 60);
+      gg.addColorStop(0, "rgba(56,189,248,0.42)");
+      gg.addColorStop(1, "rgba(0,0,0,0)");
+      gCtx.fillStyle = gg;
+      gCtx.fillRect(0, 0, 128, 64);
+
+      function resize(){
+        dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        W = Math.max(320, window.innerWidth);
+        H = Math.max(240, window.innerHeight);
+        cv.width = Math.round(W * dpr);
+        cv.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        computeTrack();
+        buildStaticCache();
+      }
+      resize();
+      let resizeTimer = null;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(resize, 90);
+      });
+
+      function drawCube(x, y, s, alpha){
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(glowCv, -s * 1.4, s * 0.25, s * 2.8, s * 0.9);
+        const h = s * 0.52, dx = s * 0.88;
+
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 1.05); ctx.lineTo(dx, -s * 1.05 + h);
+        ctx.lineTo(0, -s * 1.05 + h * 2); ctx.lineTo(-dx, -s * 1.05 + h);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(186,230,253,0.18)"; ctx.fill();
+        ctx.strokeStyle = "rgba(186,230,253,0.75)"; ctx.lineWidth = 1.1; ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-dx, -s * 1.05 + h); ctx.lineTo(0, -s * 1.05 + h * 2);
+        ctx.lineTo(0, s * 0.58); ctx.lineTo(-dx, s * 0.58 - h);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(8,24,44,0.84)"; ctx.fill();
+        ctx.strokeStyle = "rgba(56,189,248,0.45)"; ctx.lineWidth = 1.0; ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(dx, -s * 1.05 + h); ctx.lineTo(0, -s * 1.05 + h * 2);
+        ctx.lineTo(0, s * 0.58); ctx.lineTo(dx, s * 0.58 - h);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(14,42,72,0.72)"; ctx.fill();
+        ctx.strokeStyle = "rgba(125,211,252,0.62)"; ctx.lineWidth = 1.0; ctx.stroke();
+
+        ctx.fillStyle = "rgba(224,242,254,0.86)";
+        ctx.font = "700 " + Math.max(9, Math.round(s * 0.36)) + "px Inter,sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("AI", 0, -s * 0.04);
+        ctx.restore();
+      }
+
+      function drawMonolith(t){
+        const cx = W * 0.65, cy = H * 0.54 + Math.sin(t * 0.9) * 3;
+        const mw = Math.min(230, W * 0.17), mh = mw * 0.72;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.drawImage(glowCv, -mw * 1.1, -mh * 1.0, mw * 2.2, mh * 2.0);
+        ctx.transform(1, -0.14, 0, 1, 0, 0);
+
+        ctx.fillStyle = "rgba(5, 16, 30, 0.78)";
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.56)";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(-mw/2, -mh/2, mw, mh, 10);
+        else ctx.rect(-mw/2, -mh/2, mw, mh);
+        ctx.fill(); ctx.stroke();
+
+        ctx.strokeStyle = "rgba(148,163,184,0.10)"; ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        for (let i = 1; i < 6; i++) {
+          const gx = -mw/2 + (mw * i) / 6;
+          ctx.moveTo(gx, -mh/2 + 12); ctx.lineTo(gx, mh/2 - 12);
+        }
+        for (let j = 1; j < 4; j++) {
+          const gy = -mh/2 + (mh * j) / 4;
+          ctx.moveTo(-mw/2 + 12, gy); ctx.lineTo(mw/2 - 12, gy);
+        }
+        ctx.stroke();
+
+        const nBars = 16;
+        ctx.fillStyle = "rgba(125,211,252,0.40)";
+        ctx.beginPath();
+        for (let i = 0; i < nBars; i++) {
+          const px = -mw/2 + 18 + (i / (nBars - 1)) * (mw - 36);
+          const val = 0.25 + 0.58 * (0.5 + 0.5 * Math.sin(i * 0.55 - t * 1.4)) * (0.65 + 0.35 * (i / nBars));
+          const py = mh/2 - 18 - val * (mh - 42);
+          ctx.fillRect(px - 1.5, py, 3, (mh/2 - 18) - py);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = "#E0F2FE"; ctx.lineWidth = 1.9; ctx.stroke();
+        ctx.restore();
+      }
+
+      let rafId = null;
+      let t0 = performance.now();
+      let paused = false;
+
+      function frame(now){
+        if (paused) return;
+        const t = (now - t0) * 0.001;
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(bgCv, 0, 0, W, H);
+
+        // Travelling bright light pulse along outer rail
+        const pulseU = (t * 0.22) % 1;
+        ctx.beginPath();
+        for (let s = 0; s <= 14; s++) {
+          const u = Math.max(0, Math.min(1, pulseU - 0.12 + (s / 14) * 0.12));
+          const p = sampleTrack(u);
+          const x = p.x - p.nx * p.hw, y = p.y - p.ny * p.hw;
+          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = "rgba(224,242,254,0.95)";
+        ctx.lineWidth = 2.4; ctx.stroke();
+
+        drawMonolith(t);
+
+        const offs = [0.0, 0.33, 0.66];
+        for (let k = 0; k < 3; k++) {
+          const u = (t * 0.075 + offs[k]) % 1;
+          const p = sampleTrack(u);
+          const scale = 34 * (1 - u * 0.42);
+          const alpha = Math.min(1, Math.sin(u * Math.PI) * 1.4);
+          drawCube(p.x, p.y - 6, scale, alpha);
+        }
+
+        rafId = requestAnimationFrame(frame);
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          paused = true;
+          if (rafId) cancelAnimationFrame(rafId);
+        } else {
+          paused = false;
+          t0 = performance.now() - (t0 ? 0 : 0);
+          rafId = requestAnimationFrame(frame);
+        }
+      });
+
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
+""".replace("__WA_HREF__", _wa_href)
+
+            components.html(_hero_html, height=900, scrolling=False)
 
         elif cur_lt == "habla":
             st.markdown(
@@ -4283,7 +4382,7 @@ if st.session_state["active_view"] == "home_ui":
 
             function fit4K(el) {{
               const rect = el.getBoundingClientRect();
-              const dpr = Math.max(window.devicePixelRatio || 1, 3);
+              const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
               const w = Math.max(60, Math.round(rect.width));
               const h = Math.max(24, Math.round(rect.height));
               if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {{
