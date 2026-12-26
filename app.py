@@ -7639,51 +7639,67 @@ else:
     catalog = SPOT_CATALOG if active_tab == "Spot" else FUTURES_CATALOG
     st.markdown(
         """<style>
-        .st-key-sf_filter_bar {
-            background: rgba(11, 17, 29, 0.78);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+        .st-key-sf_cmd_bar {
+            background: rgba(8, 13, 24, 0.86);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
             border: 1px solid rgba(148, 163, 184, 0.14);
             border-radius: 16px;
-            padding: 12px 14px 10px 14px;
-            margin: 6px 0 8px 0;
-            box-shadow: 0 12px 30px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.05);
+            padding: 12px 16px 12px 16px;
+            margin: 6px 0 10px 0;
+            box-shadow: 0 14px 36px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.05);
         }
-        .st-key-sf_filter_bar label p {
-            font-size: 0.66rem !important;
-            font-weight: 700 !important;
-            letter-spacing: 0.06em !important;
-            text-transform: uppercase !important;
-            color: #64748B !important;
-            margin-bottom: 4px !important;
-        }
-        .st-key-sf_filter_bar [data-baseweb="select"] > div {
-            background: rgba(5, 9, 18, 0.88) !important;
+        .st-key-sf_cmd_bar [data-baseweb="select"] > div {
+            background: rgba(4, 8, 16, 0.90) !important;
             border: 1px solid rgba(148, 163, 184, 0.18) !important;
             border-radius: 10px !important;
-            min-height: 40px !important;
-            font-size: 0.84rem !important;
+            min-height: 38px !important;
+            font-size: 0.83rem !important;
             font-weight: 600 !important;
-            color: #F1F5F9 !important;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+            color: #F8FAFC !important;
         }
-        .st-key-sf_filter_bar [data-baseweb="select"] > div:hover {
-            border-color: rgba(56, 189, 248, 0.36) !important;
-        }
-        .st-key-sf_filter_bar [data-baseweb="select"] > div:focus-within {
+        .st-key-sf_cmd_bar [data-baseweb="select"] > div:focus-within {
             border-color: #38BDF8 !important;
-            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18) !important;
+            box-shadow: 0 0 0 2px rgba(56,189,248,0.18) !important;
         }
+        .st-key-sf_cmd_bar .sf-chip-lbl {
+            font-size: 0.65rem; font-weight: 700; letter-spacing: 0.08em;
+            text-transform: uppercase; color: #64748B; padding-top: 8px;
+        }
+        .st-key-sf_cmd_bar button {
+            border-radius: 999px !important;
+            height: 32px !important;
+            min-height: 32px !important;
+            padding: 0 8px !important;
+            font-size: 0.76rem !important;
+            font-weight: 600 !important;
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        .st-key-sf_cmd_bar button[kind="secondary"] {
+            background: rgba(15, 23, 40, 0.55) !important;
+            border: 1px solid rgba(148, 163, 184, 0.14) !important;
+            color: #94A3B8 !important;
+            box-shadow: none !important;
+        }
+        .st-key-sf_cmd_bar button[kind="secondary"]:hover {
+            border-color: rgba(56, 189, 248, 0.36) !important;
+            color: #E2E8F0 !important;
+        }
+        .st-key-sf_cmd_bar button[kind="primary"] {
+            background: linear-gradient(135deg, rgba(56,189,248,0.28), rgba(14,165,233,0.16)) !important;
+            border: 1px solid rgba(56,189,248,0.58) !important;
+            color: #F8FAFC !important;
+            box-shadow: 0 0 14px rgba(56,189,248,0.22) !important;
+        }
+        .st-key-sf_cmd_bar button[kind="primary"] * { color: #F8FAFC !important; }
         </style>""",
         unsafe_allow_html=True,
     )
-    with st.container(key="sf_filter_bar"):
-        cat_col, asset_col, per_col, int_col, goal_col = st.columns([1.3, 1.5, 0.8, 0.8, 1.1])
-
-        with cat_col:
-            category = st.selectbox("Categoría", options=list(catalog.keys()), key=f"cat_{active_tab}")
-
-        with asset_col:
+    with st.container(key="sf_cmd_bar"):
+        _r1_cat, _r1_par, _r1_tf = st.columns([1.35, 1.45, 1.85], gap="small")
+        with _r1_cat:
+            category = st.selectbox("Categoría", options=list(catalog.keys()), key=f"cat_{active_tab}", label_visibility="collapsed")
+        with _r1_par:
             if "CCXT" in category:
                 with st.spinner("Cargando monedas..."):
                     global_pairs = cached_global_pairs(futures=(active_tab == "Futuros"))
@@ -7693,6 +7709,7 @@ else:
                         options=global_pairs + ["CUSTOM"],
                         format_func=lambda k: "Otro (escribir ticker)" if k == "CUSTOM" else k,
                         key=f"sel_ccxt_{active_tab}",
+                        label_visibility="collapsed",
                     )
                 else:
                     selected_code = "CUSTOM"
@@ -7704,25 +7721,53 @@ else:
                     options=asset_options,
                     format_func=lambda k: "Otro (escribir ticker)" if k == "CUSTOM" else f"{k} — {assets_dict[k]}",
                     key=f"sel_{active_tab}_{category}",
+                    label_visibility="collapsed",
                 )
+        with _r1_tf:
+            _tf_key = f"sf_tf_sel_{active_tab}"
+            if _tf_key not in st.session_state:
+                st.session_state[_tf_key] = "1h"
+            _tf_opts = ["1m", "5m", "15m", "1h", "4h", "1d"]
+            _tf_cols = st.columns(len(_tf_opts), gap="small")
+            for _ti, _tv in enumerate(_tf_opts):
+                with _tf_cols[_ti]:
+                    if st.button(_tv, key=f"tf_p_{active_tab}_{_tv}", use_container_width=True,
+                                 type="primary" if st.session_state[_tf_key] == _tv else "secondary"):
+                        st.session_state[_tf_key] = _tv
+                        st.rerun()
+            interval = st.session_state[_tf_key]
 
-        with per_col:
-            period = st.selectbox("Historial", options=["6mo", "1y", "2y", "3y"], index=2, key=f"per_{active_tab}")
-        with int_col:
-            interval = st.selectbox(
-                "Temporalidad (Binance / Mundo)",
-                options=["15m", "1h", "4h", "1d", "1m", "3m", "5m", "30m", "2h", "6h", "8h", "12h", "3d", "1w", "1M"],
-                index=1,
-                key=f"int_{active_tab}",
-            )
-        with goal_col:
-            goal = st.selectbox(
-                "Objetivo",
-                options=["balanced", "conservative", "aggressive"],
-                format_func=lambda x: {"balanced": "Equilibrado", "conservative": "Conservador", "aggressive": "Agresivo"}[x],
-                key=f"goal_{active_tab}",
-            )
-
+        _r2_lbl1, _r2_gl, _r2_sp, _r2_lbl2, _r2_pr = st.columns([0.52, 1.85, 0.25, 0.52, 1.45], gap="small")
+        with _r2_lbl1:
+            st.markdown('<div class="sf-chip-lbl">Perfil</div>', unsafe_allow_html=True)
+        with _r2_gl:
+            _gl_key = f"sf_gl_sel_{active_tab}"
+            if _gl_key not in st.session_state:
+                st.session_state[_gl_key] = "balanced"
+            _gl_opts = [("balanced", "Equilibrado"), ("conservative", "Conservador"), ("aggressive", "Agresivo")]
+            _gl_cols = st.columns(3, gap="small")
+            for _gi, (_gv, _gn) in enumerate(_gl_opts):
+                with _gl_cols[_gi]:
+                    if st.button(_gn, key=f"gl_p_{active_tab}_{_gv}", use_container_width=True,
+                                 type="primary" if st.session_state[_gl_key] == _gv else "secondary"):
+                        st.session_state[_gl_key] = _gv
+                        st.rerun()
+            goal = st.session_state[_gl_key]
+        with _r2_lbl2:
+            st.markdown('<div class="sf-chip-lbl">Rango</div>', unsafe_allow_html=True)
+        with _r2_pr:
+            _pr_key = f"sf_pr_sel_{active_tab}"
+            if _pr_key not in st.session_state:
+                st.session_state[_pr_key] = "2y"
+            _pr_opts = [("6mo", "6M"), ("1y", "1A"), ("2y", "2A"), ("3y", "3A")]
+            _pr_cols = st.columns(4, gap="small")
+            for _pi, (_pv, _pn) in enumerate(_pr_opts):
+                with _pr_cols[_pi]:
+                    if st.button(_pn, key=f"pr_p_{active_tab}_{_pv}", use_container_width=True,
+                                 type="primary" if st.session_state[_pr_key] == _pv else "secondary"):
+                        st.session_state[_pr_key] = _pv
+                        st.rerun()
+            period = st.session_state[_pr_key]
 
     ticker = (
         st.text_input("Escribe el ticker exacto", value="BTC-USD", key=f"custom_{active_tab}").strip().upper()
@@ -8088,20 +8133,18 @@ else:
             _tk_say = ticker.replace("/", " ").replace("-USD", "").replace(":USDT", "").strip()
             _sl_up = str(sig_txt or "").upper()
             if "COMPRA" in _sl_up or "BUY" in _sl_up or "LONG" in _sl_up:
-                _act_say = f"es compra"
-            elif "VENTA" in _sl_up or "SELL" in _sl_up or "SHORT" in _sl_up:
-                _act_say = f"es venta"
-            else:
-                _act_say = f"mejor esperar un toque hasta que confirme"
-            if "esperar" in _act_say:
                 st.session_state["top_orb_spoken_text"] = (
-                    f"Déjame analizo {_tk_say}... ehhh, ahorita a las {_ve_now} {_act_say}. "
-                    f"TP de referencia en {tp_price:,.2f} y SL en {sl_price:,.2f}."
+                    f"Te veo una compra allí en {_tk_say} a las {_ve_now}. "
+                    f"Estos son los TP y SL: TP en {tp_price:,.2f} y SL en {sl_price:,.2f}."
+                )
+            elif "VENTA" in _sl_up or "SELL" in _sl_up or "SHORT" in _sl_up:
+                st.session_state["top_orb_spoken_text"] = (
+                    f"Te veo una venta allí en {_tk_say} a las {_ve_now}. "
+                    f"Estos son los TP y SL: TP en {tp_price:,.2f} y SL en {sl_price:,.2f}."
                 )
             else:
                 st.session_state["top_orb_spoken_text"] = (
-                    f"Déjame analizo {_tk_say}... ehhh, {_act_say} ahorita a las {_ve_now}, "
-                    f"con TP en {tp_price:,.2f} y SL en {sl_price:,.2f}."
+                    f"No te veo una operación clara en {_tk_say} ahorita."
                 )
 
             with st.container():
