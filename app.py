@@ -5139,13 +5139,13 @@ if st.session_state["active_view"] == "bots":
                 st.rerun()
 
     # Estado del trabajador en segundo plano (v136)
+    _n_run = sum(1 for b in bots if b.get("estado") == "En marcha")
     _wage = _wstat.get("heartbeat_age_s") if isinstance(_wstat, dict) else None
     _wlabel = "activo" if (_wstat.get("running") and _wage is not None and _wage < 90) else "arrancando"
     _n_sig = sum(int(_b.get("signals", 0) or 0) for _b in bots)
     st.caption(f"Trabajador en segundo plano: {_wlabel} · {_n_run} en marcha · {_n_sig} senales historicas. Analiza en cada vela cerrada aunque cierres la pestana (servidor despierto). DEMO = operacion simulada con precio real; REAL solo genera senal hasta conectar el broker en la sesion.")
 
     # KPI strip estilo BotsStrike: una sola tarjeta dividida en segmentos
-    _n_run = sum(1 for b in bots if b.get("estado") == "En marcha")
     _n_att = sum(1 for b in bots if b.get("estado") == "Atención")
     _n_stop = sum(1 for b in bots if b.get("estado") in ("Detenido", "Pausado"))
     _run_pct = round(_n_run / len(bots) * 100) if bots else 0
