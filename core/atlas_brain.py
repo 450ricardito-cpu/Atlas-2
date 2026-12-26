@@ -669,7 +669,7 @@ def institutional_trade_brain(
             sig_voice = f"venta táctica en resistencia de {asset_spoken} cerca de {_fmt_p(entry_p)}"
             buy_pct = min(44, max(30, 45 - (bear_score - bull_score) // 2))
             human_msg = (
-                f"{asset_spoken} tiene sesgo bajista cerca de {_fmt_p(entry_p)}. "
+                f"Te veo una venta en {asset_spoken} cerca de {_fmt_p(entry_p)}. "
                 f"Venta táctica con apalancamiento {lev_spoken}, SL en {_fmt_p(sl_p)} y TP1 en {_fmt_p(tp1_p)}."
             )
         else:
@@ -686,14 +686,17 @@ def institutional_trade_brain(
             sig_voice = f"compra táctica en {asset_spoken} desde {_fmt_p(entry_p)}"
             buy_pct = max(56, min(70, bull_score))
             human_msg = (
-                f"{asset_spoken} muestra sesgo alcista desde {_fmt_p(entry_p)}. "
+                f"Te veo una compra en {asset_spoken} desde {_fmt_p(entry_p)}. "
                 f"Compra táctica con apalancamiento {lev_spoken}, SL en {_fmt_p(sl_p)} y TP1 en {_fmt_p(tp1_p)}."
             )
 
-    if is_welcome:
-        spoken_summary = f"Hola {first_name}, qué bueno verte en ATLAS. Ya tengo todos los mercados sincronizados. {human_msg}"
+    # Voz directa sin saludos ni "sesgo" genérico: alineada 100% con la dirección real (decision)
+    if decision == "COMPRAR":
+        spoken_summary = f"Te veo una compra en {asset_spoken}. TP en {_fmt_p(tp1_p)} y SL en {_fmt_p(sl_p)}."
+    elif decision == "VENDER":
+        spoken_summary = f"Te veo una venta en {asset_spoken}. TP en {_fmt_p(tp1_p)} y SL en {_fmt_p(sl_p)}."
     else:
-        spoken_summary = f"Hola {first_name}. {human_msg}"
+        spoken_summary = f"No te veo una operación clara en {asset_spoken} ahorita."
 
     return {
         "decision": decision,

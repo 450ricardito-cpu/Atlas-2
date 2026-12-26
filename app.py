@@ -3721,7 +3721,7 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
     else:
         _banner_greet_txt = st.session_state.get(
             "top_orb_spoken_text",
-            f"Déjame analizo el gráfico ahorita, dame un toque para revisar entrada, TP y SL.",
+            "Analizando el par seleccionado ahorita.",
         )
     _el_key_b = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
     _banner_speed = str(st.session_state.get("voice_speed", "Natural"))
@@ -8127,25 +8127,31 @@ else:
                         f"- **Tamaño sugerido de posición:** `${_pos_size:,.2f}`"
                     )
 
-            # Voz natural en Spot/Futuros (sin saludo "épale" — solo en Inicio)
+            # Voz 100% sincronizada con la tarjeta REAL de abajo (SHORT/LONG/ESPERAR) y decimales exactos por moneda
             from datetime import timezone as _tz_v, timedelta as _td_v
             _ve_now = datetime.now(_tz_v(_td_v(hours=-4))).strftime("%I:%M %p").lstrip("0")
             _tk_say = ticker.replace("/", " ").replace("-USD", "").replace(":USDT", "").strip()
+            def _fmt_say(val):
+                v = float(val or 0)
+                if v >= 100:
+                    return f"{v:,.2f}"
+                if v >= 1:
+                    return f"{v:,.4f}"
+                return f"{v:,.6f}"
             _sl_up = str(sig_txt or "").upper()
-            if "COMPRA" in _sl_up or "BUY" in _sl_up or "LONG" in _sl_up:
-                st.session_state["top_orb_spoken_text"] = (
-                    f"Te veo una compra allí en {_tk_say} a las {_ve_now}. "
-                    f"Estos son los TP y SL: TP en {tp_price:,.2f} y SL en {sl_price:,.2f}."
-                )
-            elif "VENTA" in _sl_up or "SELL" in _sl_up or "SHORT" in _sl_up:
-                st.session_state["top_orb_spoken_text"] = (
-                    f"Te veo una venta allí en {_tk_say} a las {_ve_now}. "
-                    f"Estos son los TP y SL: TP en {tp_price:,.2f} y SL en {sl_price:,.2f}."
-                )
+            _is_short = any(k in _sl_up for k in ("SHORT", "VENTA", "SELL")) or str(sig_cls) == "sig-badge-sell"
+            _is_long = any(k in _sl_up for k in ("LONG", "COMPRA", "BUY")) or str(sig_cls) == "sig-badge-buy"
+            if _is_short and not _is_long:
+                _new_say = f"Te veo una venta en {_tk_say} a las {_ve_now}. Estos son los TP y SL: TP en {_fmt_say(tp_price)} y SL en {_fmt_say(sl_price)}."
+            elif _is_long and not _is_short:
+                _new_say = f"Te veo una compra en {_tk_say} a las {_ve_now}. Estos son los TP y SL: TP en {_fmt_say(tp_price)} y SL en {_fmt_say(sl_price)}."
             else:
-                st.session_state["top_orb_spoken_text"] = (
-                    f"No te veo una operación clara en {_tk_say} ahorita."
-                )
+                _new_say = f"No te veo una operación clara en {_tk_say} ahorita."
+            _sig_key = f"{active_tab}|{ticker}|{interval}|{sf_focus}|{sig_cls}|{round(float(tp_price or 0), 6)}|{round(float(sl_price or 0), 6)}"
+            st.session_state["top_orb_spoken_text"] = _new_say
+            if st.session_state.get("top_orb_sig_key") != _sig_key:
+                st.session_state["top_orb_sig_key"] = _sig_key
+                st.rerun()
 
             with st.container():
                 with st.expander("Torneo de Estrategias (Out-of-Sample)", expanded=True):
