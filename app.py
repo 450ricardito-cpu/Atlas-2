@@ -5086,39 +5086,32 @@ if st.session_state["active_view"] == "wallet":
         st.markdown(_bot_cards_html, unsafe_allow_html=True)
 
     with _br2:
-        st.markdown(
-            f"""<div style="margin-top:4px;">
-              <svg viewBox="0 0 420 116" width="100%" style="display:block;">
-                <defs>
-                  <linearGradient id="abAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.34"/>
-                    <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.0"/>
-                  </linearGradient>
-                </defs>
-                <line x1="12" y1="26" x2="408" y2="26" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-                <line x1="12" y1="60" x2="408" y2="60" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-                <line x1="12" y1="94" x2="408" y2="94" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-                <polygon points="{_poly_area}" fill="url(#abAreaGrad)"/>
-                <polyline points="{_poly_line}" fill="none" stroke="#3B82F6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray:600;animation:abDraw 1.2s ease-out both;"/>
-              </svg>
-              <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#64748B;padding:0 12px 14px 12px;">
-                <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span>
-              </div>
-
-              <div style="text-align:center;font-size:0.84rem;font-weight:700;color:#F8FAFC;">Long</div>
-              <div class="ab-slider-track"><div class="ab-slider-long">{_wins_w} W</div></div>
-              <div style="display:flex;justify-content:space-between;font-size:0.66rem;color:#94A3B8;margin-bottom:14px;">
-                <span>Liquidation · —</span><span>Stop Loss · —</span><span>Open · {_mode_w}</span><span>Target · —</span>
-              </div>
-
-              <div style="text-align:center;font-size:0.84rem;font-weight:700;color:#F8FAFC;">Short</div>
-              <div class="ab-slider-track"><div class="ab-slider-short">{_loss_w} L</div></div>
-              <div style="display:flex;justify-content:space-between;font-size:0.66rem;color:#94A3B8;">
-                <span>Target · —</span><span>Open · {_mode_w}</span><span>Stop · —</span><span>Liquidation · —</span>
-              </div>
-            </div>""",
-            unsafe_allow_html=True,
+        _br2_html = (
+            f'<div style="margin-top:4px;">'
+            f'<svg viewBox="0 0 420 116" width="100%" style="display:block;">'
+            f'<defs><linearGradient id="abAreaGrad" x1="0" y1="0" x2="0" y2="1">'
+            f'<stop offset="0%" stop-color="#3B82F6" stop-opacity="0.34"/>'
+            f'<stop offset="100%" stop-color="#3B82F6" stop-opacity="0.0"/>'
+            f'</linearGradient></defs>'
+            f'<line x1="12" y1="26" x2="408" y2="26" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>'
+            f'<line x1="12" y1="60" x2="408" y2="60" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>'
+            f'<line x1="12" y1="94" x2="408" y2="94" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>'
+            f'<polygon points="{_poly_area}" fill="url(#abAreaGrad)"/>'
+            f'<polyline points="{_poly_line}" fill="none" stroke="#3B82F6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray:600;animation:abDraw 1.1s ease-out both;"/>'
+            f'</svg>'
+            f'<div style="display:flex;justify-content:space-between;font-size:0.70rem;color:#64748B;padding:0 12px 16px 12px;">'
+            f'<span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span></div>'
+            f'<div style="text-align:center;font-size:0.86rem;font-weight:700;color:#F8FAFC;">Long</div>'
+            f'<div class="ab-slider-track"><div class="ab-slider-long">{_wins_w} W</div></div>'
+            f'<div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#94A3B8;margin-bottom:16px;">'
+            f'<span>Liquidation · —</span><span>Stop Loss · —</span><span>Open · {_mode_w}</span><span>Target · —</span></div>'
+            f'<div style="text-align:center;font-size:0.86rem;font-weight:700;color:#F8FAFC;">Short</div>'
+            f'<div class="ab-slider-track"><div class="ab-slider-short">{_loss_w} L</div></div>'
+            f'<div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#94A3B8;">'
+            f'<span>Target · —</span><span>Open · {_mode_w}</span><span>Stop · —</span><span>Liquidation · —</span></div>'
+            f'</div>'
         )
+        st.markdown(_br2_html, unsafe_allow_html=True)
 
     st.markdown('</div>', unsafe_allow_html=True)
 
@@ -5233,53 +5226,58 @@ if st.session_state["active_view"] == "performance":
         f"""
         <!doctype html><html><head><meta charset="utf-8"/>
         <style>
-          *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,sans-serif;}}
-          html,body{{background:transparent;color:#F8FAFC;overflow:hidden;}}
+          *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}}
+          html,body{{background:transparent;color:#F8FAFC;overflow:hidden;-webkit-font-smoothing:antialiased;}}
+          @keyframes pFade{{from{{opacity:0;transform:translateY(8px);}}to{{opacity:1;transform:translateY(0);}}}}
           .wrap{{
-            border-radius:20px;padding:18px;
+            width:100%;min-height:650px;
+            border-radius:22px;padding:24px 26px;
             background:
-              radial-gradient(circle at 12% 10%, rgba(37,99,235,0.28) 0%, transparent 45%),
-              radial-gradient(circle at 88% 85%, rgba(14,165,233,0.22) 0%, transparent 48%),
-              linear-gradient(155deg, #07142D 0%, #030816 62%, #02050E 100%);
-            border:1px solid rgba(59,130,246,0.28);
-            box-shadow:0 28px 75px rgba(0,0,0,0.85);
-            display:flex;flex-direction:column;gap:12px;
+              radial-gradient(ellipse 55% 45% at 10% 8%, rgba(37,99,235,0.34) 0%, transparent 56%),
+              radial-gradient(ellipse 50% 45% at 92% 88%, rgba(14,165,233,0.26) 0%, transparent 58%),
+              linear-gradient(155deg, #071636 0%, #030A1B 58%, #020612 100%);
+            border:1px solid rgba(59,130,246,0.32);
+            box-shadow:0 28px 80px rgba(0,0,0,0.85), inset 0 1px 0 rgba(147,197,253,0.14);
+            display:flex;flex-direction:column;gap:18px;
+            animation:pFade 0.35s ease-out both;
           }}
-          .top-hdr{{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:#E2E8F0;padding-bottom:6px;border-bottom:1px solid rgba(59,130,246,0.14);}}
-          .top-brand{{display:flex;align-items:center;gap:8px;}}
-          .orb-sm{{position:relative;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#E0F2FE,#38BDF8 45%,#0369A1);box-shadow:0 0 10px rgba(56,189,248,0.65);animation:op 2.4s ease-in-out infinite;}}
+          .top-hdr{{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:750;color:#F8FAFC;padding-bottom:12px;border-bottom:1px solid rgba(59,130,246,0.18);}}
+          .top-brand{{display:flex;align-items:center;gap:10px;}}
+          .orb-sm{{position:relative;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#E0F2FE,#38BDF8 45%,#0369A1);box-shadow:0 0 14px rgba(56,189,248,0.75);animation:op 2.4s ease-in-out infinite;}}
           @keyframes op{{0%,100%{{transform:scale(0.94);}}50%{{transform:scale(1.08);}}}}
-          .top-hdr span{{font-size:11px;color:#60A5FA;font-weight:600;}}
-          .r1{{display:grid;grid-template-columns:1fr 1.15fr 0.9fr;gap:12px;}}
-          .r2{{display:grid;grid-template-columns:1.35fr 0.95fr;gap:12px;}}
-          .card{{background:rgba(4,12,30,0.78);border:1px solid rgba(59,130,246,0.18);border-radius:15px;padding:14px 16px;}}
-          .ctitle{{font-size:11px;font-weight:700;color:#CBD5E1;display:flex;justify-content:space-between;margin-bottom:10px;}}
-          .ov-grid{{display:flex;align-items:center;gap:16px;}}
-          .ov-list{{flex:1;display:flex;flex-direction:column;gap:7px;font-size:11px;}}
-          .ov-item{{display:flex;justify-content:space-between;color:#94A3B8;}}
-          .ov-item b{{color:#F8FAFC;}}
-          .bot-row{{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(59,130,246,0.12);font-size:11.2px;}}
+          .top-hdr span{{font-size:13px;color:#93C5FD;font-weight:600;}}
+          .r1{{display:grid;grid-template-columns:1.05fr 1.25fr 0.9fr;gap:16px;}}
+          .r2{{display:grid;grid-template-columns:1.4fr 0.9fr;gap:16px;flex:1;}}
+          .card{{background:rgba(5,16,38,0.84);border:1px solid rgba(59,130,246,0.22);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;}}
+          .ctitle{{font-size:13.5px;font-weight:700;color:#E2E8F0;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}}
+          .ov-grid{{display:flex;align-items:center;gap:22px;flex:1;}}
+          .ov-list{{flex:1;display:flex;flex-direction:column;gap:11px;font-size:13px;}}
+          .ov-item{{display:flex;justify-content:space-between;color:#A5B4CF;}}
+          .ov-item b{{color:#F8FAFC;font-size:14px;}}
+          .bot-row{{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid rgba(59,130,246,0.14);font-size:13px;color:#E2E8F0;}}
           .bot-row:last-child{{border-bottom:none;}}
-          .bpill{{font-size:9px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(59,130,246,0.18);color:#60A5FA;border:1px solid rgba(59,130,246,0.34);}}
-          .bpill.g{{background:rgba(16,185,129,0.18);color:#6EE7B7;border-color:rgba(16,185,129,0.35);}}
-          .alloc-grid{{display:flex;align-items:center;gap:18px;}}
-          table{{width:100%;border-collapse:collapse;font-size:10.5px;}}
-          th{{text-align:left;color:#64748B;font-weight:700;padding-bottom:6px;border-bottom:1px solid rgba(59,130,246,0.16);}}
-          td{{padding:7px 0;border-bottom:1px solid rgba(59,130,246,0.08);color:#E2E8F0;}}
+          .bpill{{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(59,130,246,0.20);color:#93C5FD;border:1px solid rgba(59,130,246,0.38);}}
+          .bpill.g{{background:rgba(16,185,129,0.20);color:#6EE7B7;border-color:rgba(16,185,129,0.38);}}
+          .alloc-grid{{display:flex;align-items:center;gap:24px;flex:1;}}
+          table{{width:100%;border-collapse:collapse;font-size:12.5px;}}
+          th{{text-align:left;color:#7D93B8;font-weight:700;padding-bottom:10px;border-bottom:1px solid rgba(59,130,246,0.18);text-transform:uppercase;font-size:11px;letter-spacing:0.06em;}}
+          td{{padding:10px 0;border-bottom:1px solid rgba(59,130,246,0.10);color:#E2E8F0;}}
           tr:last-child td{{border-bottom:none;}}
-          .kpi-row{{display:flex;flex-direction:column;gap:9px;}}
-          .kpi-box{{display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-radius:11px;background:rgba(15,29,60,0.45);border:1px solid rgba(59,130,246,0.14);font-size:11px;}}
+          .kpi-row{{display:flex;flex-direction:column;gap:12px;justify-content:center;flex:1;}}
+          .kpi-box{{display:flex;justify-content:space-between;align-items:center;padding:15px 16px;border-radius:14px;background:rgba(15,34,74,0.55);border:1px solid rgba(59,130,246,0.18);font-size:13.5px;}}
+          .kpi-box b{{font-size:15.5px;}}
+          canvas{{display:block;}}
         </style></head><body>
         <div class="wrap">
           <div class="top-hdr">
             <div class="top-brand"><span class="orb-sm"></span> ATLAS · Rendimiento</div>
-            <span>Cuenta {pref_mode} · P/L Neto: <b style="color:{_pnl_col};">${net_pnl:+.2f}</b></span>
+            <span>Cuenta {pref_mode} · P/L Neto: <b style="color:{_pnl_col};font-size:15px;">${net_pnl:+.2f}</b></span>
           </div>
           <div class="r1">
-            <div class="card">
+            <div class="card" style="min-height:230px;">
               <div class="ctitle"><span>Resumen</span><span style="color:#60A5FA;">{n_tot} Ops</span></div>
               <div class="ov-grid">
-                <canvas id="ov_ring" width="380" height="380" style="width:94px;height:94px;"></canvas>
+                <canvas id="ov_ring" style="width:136px;height:136px;flex-shrink:0;"></canvas>
                 <div class="ov-list">
                   <div class="ov-item"><span>● Win rate</span><b>{wr_pct:.1f}%</b></div>
                   <div class="ov-item"><span>● Ganadas</span><b style="color:#38BDF8;">{n_win}</b></div>
@@ -5288,82 +5286,101 @@ if st.session_state["active_view"] == "performance":
                 </div>
               </div>
             </div>
-            <div class="card">
+            <div class="card" style="min-height:230px;">
               <div class="ctitle"><span>Profit and Loss</span><span style="color:#60A5FA;">Últimas ops · {pref_mode}</span></div>
-              <canvas id="pnl_bars" width="1280" height="390" style="width:100%;height:96px;display:block;"></canvas>
+              <div style="flex:1;display:flex;align-items:center;">
+                <canvas id="pnl_bars" style="width:100%;height:155px;"></canvas>
+              </div>
             </div>
-            <div class="card">
+            <div class="card" style="min-height:230px;">
               <div class="ctitle"><span>Active Bots</span><span style="color:#38BDF8;">{_brk_conn_n} Brokers</span></div>
-              {_bot_rows_html}
+              <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">{_bot_rows_html}</div>
             </div>
           </div>
           <div class="r2">
-            <div class="card">
+            <div class="card" style="min-height:285px;">
               <div class="ctitle"><span>Distribución por Activo</span><span style="color:#60A5FA;">{len(_by_asset)} Activos</span></div>
               <div class="alloc-grid">
-                <canvas id="big_ring" width="520" height="520" style="width:124px;height:124px;"></canvas>
-                <table>
-                  <thead><tr><th>Activo</th><th>Ops</th><th>P/L</th><th>WR</th></tr></thead>
-                  <tbody>{_asset_rows_html}</tbody>
-                </table>
+                <canvas id="big_ring" style="width:176px;height:176px;flex-shrink:0;"></canvas>
+                <div style="flex:1;overflow:hidden;">
+                  <table>
+                    <thead><tr><th>Activo</th><th>Ops</th><th>P/L</th><th>WR</th></tr></thead>
+                    <tbody>{_asset_rows_html}</tbody>
+                  </table>
+                </div>
               </div>
             </div>
-            <div class="card">
+            <div class="card" style="min-height:285px;">
               <div class="ctitle"><span>Métricas Clave</span><span style="color:#60A5FA;">{pref_mode}</span></div>
               <div class="kpi-row">
-                <div class="kpi-box"><span style="color:#94A3B8;">Ganancia bruta</span><b style="color:#38BDF8;">+${gross_w:.2f}</b></div>
-                <div class="kpi-box"><span style="color:#94A3B8;">Pérdida bruta</span><b style="color:#F87171;">-${gross_l:.2f}</b></div>
-                <div class="kpi-box"><span style="color:#94A3B8;">Brokers conectados</span><b>{_brk_conn_n} / {len(_brk_pf)}</b></div>
+                <div class="kpi-box"><span style="color:#A5B4CF;">Ganancia bruta</span><b style="color:#38BDF8;">+${gross_w:.2f}</b></div>
+                <div class="kpi-box"><span style="color:#A5B4CF;">Pérdida bruta</span><b style="color:#F87171;">-${gross_l:.2f}</b></div>
+                <div class="kpi-box"><span style="color:#A5B4CF;">Brokers conectados</span><b>{_brk_conn_n} / {len(_brk_pf)}</b></div>
               </div>
             </div>
           </div>
         </div>
         <script>
+          function prep(id){{
+            const cv=document.getElementById(id);
+            const r=cv.getBoundingClientRect();
+            const dpr=Math.min(window.devicePixelRatio||1,2);
+            cv.width=Math.round(r.width*dpr);
+            cv.height=Math.round(r.height*dpr);
+            const c=cv.getContext("2d");
+            c.setTransform(dpr,0,0,dpr,0,0);
+            return {{c,w:r.width,h:r.height}};
+          }}
           (function(){{
-            const cv=document.getElementById("ov_ring"), c=cv.getContext("2d");
-            c.scale(4,4);
-            const w={n_win}, l={n_loss};
-            if (w + l === 0) {{
-              c.beginPath(); c.arc(47,47,36,0,Math.PI*2); c.strokeStyle="rgba(59,130,246,0.22)"; c.lineWidth=10; c.stroke();
-            }} else {{
-              const tot=w+l, cols=["#38BDF8","#1D4ED8"], vals=[w,l]; let a=-Math.PI/2;
-              vals.forEach((v,i)=>{{ if(!v) return; const da=(v/tot)*Math.PI*2; c.beginPath(); c.arc(47,47,36,a,a+da-0.06); c.strokeStyle=cols[i]; c.lineWidth=10; c.lineCap="round"; c.stroke(); a+=da; }});
+            const {{c,w,h}}=prep("ov_ring");
+            const cx=w/2, cy=h/2, rad=Math.min(w,h)*0.40;
+            const win={n_win}, loss={n_loss};
+            if(win+loss===0){{
+              c.beginPath(); c.arc(cx,cy,rad,0,Math.PI*2);
+              c.strokeStyle="rgba(59,130,246,0.28)"; c.lineWidth=13; c.stroke();
+            }}else{{
+              const tot=win+loss, cols=["#38BDF8","#1D4ED8"], vals=[win,loss]; let a=-Math.PI/2;
+              vals.forEach((v,i)=>{{if(!v)return;const da=(v/tot)*Math.PI*2;c.beginPath();c.arc(cx,cy,rad,a,a+da-0.06);c.strokeStyle=cols[i];c.lineWidth=13;c.lineCap="round";c.stroke();a+=da;}});
             }}
-            c.fillStyle="#FFF"; c.font="bold 13px Inter,sans-serif"; c.textAlign="center"; c.fillText("{_gauge_pct:.0f}%",47,51);
+            c.fillStyle="#FFFFFF"; c.font="800 22px Inter,sans-serif"; c.textAlign="center"; c.textBaseline="middle";
+            c.fillText("{_gauge_pct:.0f}%",cx,cy);
           }})();
           (function(){{
             const vals={_bars_json};
-            const cv=document.getElementById("pnl_bars"), c=cv.getContext("2d");
-            c.scale(4,4);
-            if (!vals.length) {{
-              c.fillStyle="rgba(148,163,184,0.6)"; c.font="11px Inter,sans-serif"; c.textAlign="center";
-              c.fillText("Sin operaciones cerradas aún",160,52);
+            const {{c,w,h}}=prep("pnl_bars");
+            if(!vals.length){{
+              c.strokeStyle="rgba(59,130,246,0.16)"; c.lineWidth=1;
+              c.beginPath(); c.moveTo(16,h-24); c.lineTo(w-16,h-24); c.stroke();
+              c.fillStyle="rgba(165,180,207,0.72)"; c.font="500 13.5px Inter,sans-serif"; c.textAlign="center"; c.textBaseline="middle";
+              c.fillText("Sin operaciones cerradas aún",w/2,h/2-6);
               return;
             }}
             const mx=Math.max(...vals.map(v=>Math.abs(v)),1);
-            const step=Math.min(54, 280/vals.length);
+            const pad=20, uw=w-pad*2, step=uw/vals.length, bw=Math.min(38,step*0.62);
             vals.forEach((v,i)=>{{
-              const x=20+i*step, h=Math.max(8,(Math.abs(v)/mx)*68), y=80-h;
-              const g=c.createLinearGradient(0,y,0,80);
+              const x=pad+i*step+(step-bw)/2, bh=Math.max(10,(Math.abs(v)/mx)*(h-36)), y=h-18-bh;
+              const g=c.createLinearGradient(0,y,0,h-18);
               if(v>=0){{g.addColorStop(0,"#60A5FA");g.addColorStop(1,"#1E3A8A");}}
               else{{g.addColorStop(0,"#FB7185");g.addColorStop(1,"#7F1D1D");}}
-              c.fillStyle=g; c.beginPath(); c.roundRect(x,y,Math.max(12,step-14),h,5); c.fill();
+              c.fillStyle=g; c.beginPath(); if(c.roundRect)c.roundRect(x,y,bw,bh,6); else c.rect(x,y,bw,bh); c.fill();
             }});
           }})();
           (function(){{
             const segs={_segs_json};
-            const cv=document.getElementById("big_ring"), c=cv.getContext("2d");
-            c.scale(4,4);
+            const {{c,w,h}}=prep("big_ring");
+            const cx=w/2, cy=h/2, rad=Math.min(w,h)*0.40;
             const cols=["#3B82F6","#22D3EE","#1D4ED8","#60A5FA"];
             const tot=segs.reduce((a,b)=>a+b,0)||1; let a=-Math.PI/2;
-            segs.forEach((s,i)=>{{ const da=(s/tot)*Math.PI*2; c.beginPath(); c.arc(65,65,50,a,a+da-0.1); c.strokeStyle=cols[i%cols.length]; c.lineWidth=11; c.lineCap="round"; c.stroke(); a+=da; }});
-            c.fillStyle="#FFF"; c.font="bold 13px Inter,sans-serif"; c.textAlign="center"; c.fillText("{n_tot} OPS",65,62);
-            c.fillStyle="#60A5FA"; c.font="bold 9.5px Inter,sans-serif"; c.fillText("{len(_by_asset)} ACTIVOS",65,77);
+            segs.forEach((s,i)=>{{const da=(s/tot)*Math.PI*2;c.beginPath();c.arc(cx,cy,rad,a,a+da-0.08);c.strokeStyle=cols[i%cols.length];c.lineWidth=15;c.lineCap="round";c.stroke();a+=da;}});
+            c.fillStyle="#FFFFFF"; c.font="800 20px Inter,sans-serif"; c.textAlign="center"; c.textBaseline="middle";
+            c.fillText("{n_tot} OPS",cx,cy-10);
+            c.fillStyle="#60A5FA"; c.font="700 12px Inter,sans-serif";
+            c.fillText("{len(_by_asset)} ACTIVOS",cx,cy+14);
           }})();
         </script>
         </body></html>
         """,
-        height=448,
+        height=680,
         scrolling=False,
     )
 
