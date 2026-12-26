@@ -2898,7 +2898,177 @@ if st.session_state["user"] is None:
                 .gv2-title { font-size: 2.2rem; font-weight: 800; line-height: 1.08; color: #FFFFFF; letter-spacing: -0.025em; margin-bottom: 0.7rem; }
                 .gv2-sub { font-size: 0.92rem; color: rgba(241, 245, 249, 0.86); line-height: 1.55; margin-bottom: 1.5rem; max-width: 290px; }
                 .gv2-ftitle { font-size: 1.75rem; font-weight: 800; color: #FFFFFF; text-align: center; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 1.25rem; }
-                </style>
+                /* === ATLAS v152 · AGENCY-GRADE OBSIDIAN GLASS SYSTEM === */
+    :root {{
+        --v152-bg: #05080F;
+        --v152-surface: rgba(11, 17, 29, 0.80);
+        --v152-surface-2: rgba(15, 23, 40, 0.72);
+        --v152-border: rgba(148, 163, 184, 0.14);
+        --v152-border-hi: rgba(56, 189, 248, 0.36);
+        --v152-cyan: #38BDF8;
+        --v152-cyan-soft: #7DD3FC;
+        --v152-rose: #EC4899;
+        --v152-emerald: #10B981;
+        --v152-text: #F8FAFC;
+        --v152-muted: #94A3B8;
+        --v152-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }}
+    @keyframes v152CardIn {{
+        0% {{ opacity: 0; transform: translateY(10px) scale(0.992); }}
+        100% {{ opacity: 1; transform: translateY(0) scale(1); }}
+    }}
+    /* Sidebar active & hover polish (replaces legacy lime) */
+    html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+        background: linear-gradient(135deg, rgba(56,189,248,0.22) 0%, rgba(14,165,233,0.14) 100%) !important;
+        border: 1px solid rgba(56,189,248,0.48) !important;
+        color: #F8FAFC !important;
+        font-weight: 700 !important;
+        border-radius: 9px !important;
+        box-shadow: 0 6px 20px rgba(56,189,248,0.18), inset 0 1px 0 rgba(255,255,255,0.14) !important;
+        transition: all 0.22s var(--v152-ease) !important;
+    }}
+    html body section[data-testid="stSidebar"] .stButton > button[kind="primary"] * {{
+        color: #F8FAFC !important;
+    }}
+    html body section[data-testid="stSidebar"] .stButton > button:not([kind="primary"]) {{
+        border-radius: 9px !important;
+        transition: all 0.20s var(--v152-ease) !important;
+    }}
+    html body section[data-testid="stSidebar"] .stButton > button:not([kind="primary"]):hover {{
+        background: rgba(56,189,248,0.08) !important;
+        border-color: rgba(56,189,248,0.26) !important;
+        transform: translateX(2px);
+    }}
+    /* Unified Cards across Spot, Futuros, Bots, Perfil */
+    .bento-white-card, .bento-kpi-white, .bento-black-card, .bento-user-pill {{
+        background: var(--v152-surface) !important;
+        backdrop-filter: blur(20px) saturate(140%) !important;
+        -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+        color: var(--v152-text) !important;
+        border: 1px solid var(--v152-border) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 14px 36px rgba(0,0,0,0.46), inset 0 1px 0 rgba(255,255,255,0.06) !important;
+        font-variant-numeric: tabular-nums !important;
+        animation: v152CardIn 0.42s var(--v152-ease) both;
+        transition: transform 0.24s var(--v152-ease), box-shadow 0.24s var(--v152-ease), border-color 0.24s var(--v152-ease) !important;
+    }}
+    .bento-kpi-white:hover, .bento-white-card:hover, .bento-black-card:hover {{
+        transform: translateY(-2px);
+        border-color: var(--v152-border-hi) !important;
+        box-shadow: 0 18px 42px rgba(0,0,0,0.58), 0 0 0 1px rgba(56,189,248,0.14), inset 0 1px 0 rgba(255,255,255,0.09) !important;
+    }}
+    /* Metrics (Spot, Futuros, Bots) */
+    [data-testid="stMetric"] {{
+        background: var(--v152-surface-2) !important;
+        backdrop-filter: blur(14px) !important;
+        border: 1px solid var(--v152-border) !important;
+        border-radius: 14px !important;
+        padding: 12px 16px !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.05) !important;
+        transition: transform 0.22s var(--v152-ease), border-color 0.22s var(--v152-ease) !important;
+    }}
+    [data-testid="stMetric"]:hover {{
+        transform: translateY(-1px);
+        border-color: rgba(56,189,248,0.32) !important;
+    }}
+    [data-testid="stMetricLabel"] * {{
+        color: var(--v152-muted) !important;
+        font-size: 0.76rem !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.02em !important;
+    }}
+    [data-testid="stMetricValue"] {{
+        color: var(--v152-text) !important;
+        font-variant-numeric: tabular-nums !important;
+        letter-spacing: -0.025em !important;
+    }}
+    /* Primary & Secondary Buttons (Obsidian + Celeste, anticipation press) */
+    .main .stButton > button[kind="primary"],
+    [data-testid="stAppViewContainer"] .stDownloadButton > button {{
+        background: linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%) !important;
+        border: 1px solid rgba(125,211,252,0.55) !important;
+        color: #040914 !important;
+        font-weight: 700 !important;
+        font-size: 0.84rem !important;
+        letter-spacing: -0.01em !important;
+        border-radius: 8px !important;
+        padding: 0.46rem 0.96rem !important;
+        box-shadow: 0 8px 22px rgba(56,189,248,0.22), inset 0 1px 0 rgba(255,255,255,0.35) !important;
+        transition: transform 0.16s var(--v152-ease), box-shadow 0.20s var(--v152-ease), filter 0.20s var(--v152-ease) !important;
+    }}
+    .main .stButton > button[kind="primary"] *,
+    [data-testid="stAppViewContainer"] .stDownloadButton > button * {{
+        color: #040914 !important;
+    }}
+    .main .stButton > button[kind="primary"]:hover {{
+        filter: brightness(1.07) !important;
+        box-shadow: 0 10px 26px rgba(56,189,248,0.32), 0 0 0 1px rgba(236,72,153,0.22), inset 0 1px 0 rgba(255,255,255,0.45) !important;
+        transform: translateY(-1px) !important;
+    }}
+    .main .stButton > button[kind="primary"]:active {{
+        transform: scale(0.95) !important;
+    }}
+    .main .stButton > button[kind="secondary"],
+    .main .stButton > button:not([kind="primary"]) {{
+        background: rgba(15, 23, 40, 0.72) !important;
+        border: 1px solid var(--v152-border) !important;
+        color: #E2E8F0 !important;
+        font-weight: 500 !important;
+        font-size: 0.84rem !important;
+        border-radius: 8px !important;
+        padding: 0.44rem 0.88rem !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.04) !important;
+        transition: transform 0.16s var(--v152-ease), background 0.18s var(--v152-ease), border-color 0.18s var(--v152-ease) !important;
+    }}
+    .main .stButton > button[kind="secondary"]:hover,
+    .main .stButton > button:not([kind="primary"]):hover {{
+        background: rgba(24, 36, 58, 0.88) !important;
+        border-color: rgba(56,189,248,0.32) !important;
+    }}
+    .main .stButton > button:active {{
+        transform: scale(0.96) !important;
+    }}
+    /* Inputs, Selects, Tabs & Expanders */
+    .stTextInput input, .stNumberInput input, .stTextArea textarea, [data-baseweb="select"] > div {{
+        background: rgba(9, 14, 24, 0.86) !important;
+        border: 1px solid var(--v152-border) !important;
+        border-radius: 8px !important;
+        color: var(--v152-text) !important;
+        font-variant-numeric: tabular-nums !important;
+        transition: border-color 0.18s var(--v152-ease), box-shadow 0.18s var(--v152-ease) !important;
+    }}
+    .stTextInput input:focus, .stNumberInput input:focus, .stTextArea textarea:focus, [data-baseweb="select"] > div:focus-within {{
+        border-color: var(--v152-cyan) !important;
+        box-shadow: 0 0 0 2px rgba(56,189,248,0.18) !important;
+    }}
+    div[data-testid="stExpander"] {{
+        background: var(--v152-surface) !important;
+        border: 1px solid var(--v152-border) !important;
+        border-radius: 14px !important;
+        overflow: hidden !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.04) !important;
+    }}
+    [data-baseweb="tab-list"] {{
+        gap: 6px !important;
+        border-bottom: 1px solid var(--v152-border) !important;
+    }}
+    [data-baseweb="tab"] {{
+        border-radius: 8px 8px 0 0 !important;
+        color: var(--v152-muted) !important;
+        font-weight: 600 !important;
+        transition: color 0.18s var(--v152-ease), background 0.18s var(--v152-ease) !important;
+    }}
+    [data-baseweb="tab"][aria-selected="true"] {{
+        color: var(--v152-cyan-soft) !important;
+        background: rgba(56,189,248,0.08) !important;
+    }}
+    [data-testid="stDataFrame"] {{
+        border: 1px solid var(--v152-border) !important;
+        border-radius: 14px !important;
+        overflow: hidden !important;
+        font-variant-numeric: tabular-nums !important;
+    }}
+    </style>
                 """,
                 unsafe_allow_html=True,
             )
@@ -4265,9 +4435,17 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
     # --- VISTA DE PERFIL ---
 
 if st.session_state["active_view"] == "profile":
-    st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
-    st.subheader("👤 Mi Perfil y Personalización de Avatar")
-    st.write(f"**Nombre:** {user['name']}  |  **Correo:** {user['email']}  |  **Miembro desde:** {user.get('created_at', 'Hoy')}")
+    _p_av_b64 = user.get("avatar_b64", "")
+    _p_av_em = user.get("avatar", "🦊")
+    if _p_av_b64:
+        _p_av_html = f'<img src="data:image/png;base64,{_p_av_b64}" style="width:62px;height:62px;border-radius:999px;object-fit:cover;border:2px solid rgba(56,189,248,0.45);box-shadow:0 0 24px rgba(56,189,248,0.22);"/>'
+    else:
+        _p_av_html = f'<div style="width:62px;height:62px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:1.85rem;background:linear-gradient(135deg,rgba(56,189,248,0.22),rgba(236,72,153,0.18));border:1px solid rgba(56,189,248,0.38);">{_p_av_em}</div>'
+    _p_created = user.get("created_at", "—")
+    _p_hdr = f'<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:18px 22px;margin-bottom:14px;border-radius:14px;background:linear-gradient(135deg,rgba(11,17,29,0.92),rgba(15,24,42,0.82));border:1px solid rgba(148,163,184,0.16);box-shadow:0 16px 40px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,255,255,0.06);"><div style="display:flex;align-items:center;gap:16px;">{_p_av_html}<div><div style="font-size:0.68rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#38BDF8;margin-bottom:2px;">Perfil · Atlas Cloud</div><div style="font-size:1.32rem;font-weight:700;color:#F8FAFC;letter-spacing:-0.025em;">{user["name"]}</div><div style="font-size:0.80rem;color:#94A3B8;font-variant-numeric:tabular-nums;">{user["email"]} · Miembro desde {_p_created}</div></div></div><div style="padding:5px 12px;border-radius:999px;font-size:0.72rem;font-weight:600;color:#7DD3FC;background:rgba(56,189,248,0.10);border:1px solid rgba(56,189,248,0.30);">Cuenta Activa · Rojas Corporation</div></div>'
+    st.markdown(_p_hdr, unsafe_allow_html=True)
+    st.markdown('<div class="bento-white-card" style="padding:18px 22px;">', unsafe_allow_html=True)
+    st.subheader("Personalización de Avatar y Cuenta")
 
     new_name = st.text_input("Editar nombre", value=user["name"])
     new_avatar = st.selectbox(
@@ -4809,8 +4987,8 @@ if st.session_state["active_view"] == "bots":
     with h1:
         st.markdown(
             f'<div style="padding:2px 0 8px 0;">'
-            f'<div style="font-size:1.35rem;font-weight:700;color:#F3F6EF;letter-spacing:-0.025em;">Mis BOTs</div>'
-            f'<div style="font-size:0.78rem;color:#7E8A75;">{sum(1 for b in bots if b.get("estado")=="En marcha")} en marcha de {len(bots) if bots else 2} permitidos</div>'
+            f'<div style="font-size:1.42rem;font-weight:700;color:#F8FAFC;letter-spacing:-0.03em;">Mis BOTs</div>'
+            f'<div style="font-size:0.78rem;color:#94A3B8;font-variant-numeric:tabular-nums;">{sum(1 for b in bots if b.get("estado")=="En marcha")} en marcha de {len(bots) if bots else 2} permitidos</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -4862,16 +5040,16 @@ if st.session_state["active_view"] == "bots":
     _run_pct = round(_n_run / len(bots) * 100) if bots else 0
     _wr_disp = f"{wr_b:.1f} %" if tot_b > 0 else "—"
     _pnl_col_b = "#4ADE80" if pnl_b >= 0 else "#F87171"
-    st.markdown(
-        f"""<div style="display:flex;background:#0D1219;border:1px solid #1E2A3D;border-radius:12px;overflow:hidden;margin:4px 0 10px 0;">
-          <div style="flex:1;padding:12px 16px;"><div style="font-size:0.72rem;color:#8A94A6;">Resultado de hoy <span style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:5px;background:rgba(94,160,255,0.16);color:#5EA0FF;">{mode_b}</span></div><div style="font-size:1.05rem;font-weight:700;color:{_pnl_col_b};">{pnl_b:+.2f} <span style="font-size:0.72rem;color:#8A94A6;">USD</span></div><div style="font-size:0.68rem;color:#5E6B7E;">{tot_b} operaciones cerradas</div></div>
-          <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">En marcha</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_run}</div><div style="height:4px;background:#22314A;border-radius:2px;margin-top:6px;"><div style="height:4px;width:{_run_pct}%;background:#4ADE80;border-radius:2px;"></div></div></div>
-          <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">Necesitan atención</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_att}</div><div style="font-size:0.68rem;color:#5E6B7E;">Todo en orden</div></div>
-          <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">Detenidos</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_n_stop}</div><div style="font-size:0.68rem;color:#5E6B7E;">de {len(bots)} BOTs</div></div>
-          <div style="flex:1;padding:12px 16px;border-left:1px solid #1E2A3D;"><div style="font-size:0.72rem;color:#8A94A6;">Win rate · {mode_b}</div><div style="font-size:1.05rem;font-weight:700;color:#FFFFFF;">{_wr_disp}</div><div style="height:4px;background:#22314A;border-radius:2px;margin-top:6px;"><div style="height:4px;width:{wr_b:.0f}%;background:#5EA0FF;border-radius:2px;"></div></div></div>
-        </div>""",
-        unsafe_allow_html=True,
+    _bkpi_html = (
+        f'<div style="display:flex;flex-wrap:wrap;background:rgba(11,17,29,0.82);backdrop-filter:blur(18px);border:1px solid rgba(148,163,184,0.14);border-radius:14px;overflow:hidden;margin:6px 0 14px 0;box-shadow:0 14px 34px rgba(0,0,0,0.44),inset 0 1px 0 rgba(255,255,255,0.06);font-variant-numeric:tabular-nums;">'
+        f'<div style="flex:1;min-width:140px;padding:14px 18px;"><div style="font-size:0.71rem;font-weight:600;color:#94A3B8;display:flex;align-items:center;gap:6px;">Resultado de hoy <span style="font-size:0.60rem;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7DD3FC;border:1px solid rgba(56,189,248,0.28);">{mode_b}</span></div><div style="font-size:1.18rem;font-weight:700;color:{_pnl_col_b};margin-top:3px;letter-spacing:-0.02em;">{pnl_b:+.2f} <span style="font-size:0.72rem;color:#64748B;font-weight:600;">USD</span></div><div style="font-size:0.69rem;color:#64748B;margin-top:2px;">{tot_b} operaciones cerradas</div></div>'
+        f'<div style="flex:1;min-width:110px;padding:14px 18px;border-left:1px solid rgba(148,163,184,0.10);"><div style="font-size:0.71rem;font-weight:600;color:#94A3B8;">En marcha</div><div style="font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-top:3px;">{_n_run}</div><div style="height:4px;background:rgba(148,163,184,0.14);border-radius:999px;margin-top:8px;overflow:hidden;"><div style="height:4px;width:{_run_pct}%;background:linear-gradient(90deg,#10B981,#38BDF8);border-radius:999px;"></div></div></div>'
+        f'<div style="flex:1;min-width:120px;padding:14px 18px;border-left:1px solid rgba(148,163,184,0.10);"><div style="font-size:0.71rem;font-weight:600;color:#94A3B8;">Necesitan atención</div><div style="font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-top:3px;">{_n_att}</div><div style="font-size:0.69rem;color:#64748B;margin-top:2px;">{"Todo en orden" if _n_att == 0 else "Revisar estado"}</div></div>'
+        f'<div style="flex:1;min-width:110px;padding:14px 18px;border-left:1px solid rgba(148,163,184,0.10);"><div style="font-size:0.71rem;font-weight:600;color:#94A3B8;">Detenidos</div><div style="font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-top:3px;">{_n_stop}</div><div style="font-size:0.69rem;color:#64748B;margin-top:2px;">de {len(bots)} BOTs</div></div>'
+        f'<div style="flex:1;min-width:130px;padding:14px 18px;border-left:1px solid rgba(148,163,184,0.10);"><div style="font-size:0.71rem;font-weight:600;color:#94A3B8;">Win rate · {mode_b}</div><div style="font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-top:3px;">{_wr_disp}</div><div style="height:4px;background:rgba(148,163,184,0.14);border-radius:999px;margin-top:8px;overflow:hidden;"><div style="height:4px;width:{wr_b:.0f}%;background:linear-gradient(90deg,#38BDF8,#EC4899);border-radius:999px;"></div></div></div>'
+        f'</div>'
     )
+    st.markdown(_bkpi_html, unsafe_allow_html=True)
 
     # Creation Panel (Video two-column modal style with live Resumen on right)
     modal_mode = st.session_state.get("bot_modal")
