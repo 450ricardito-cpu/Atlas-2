@@ -1412,7 +1412,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
         from concurrent.futures import ThreadPoolExecutor
 
         async def _gen_edge_voice(voice_name: str) -> bytes:
-            communicate = edge_tts.Communicate(speech_text, voice_name, rate="-2%", pitch="-1Hz")
+            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+4%", pitch="-1Hz")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -3666,7 +3666,10 @@ else:
 _pending_welcome = bool(st.session_state.get("voice_auto", True) and not st.session_state.get("welcome_spoken", False))
 if _pending_welcome and active_tab == "Nube":
     st.session_state["welcome_spoken"] = True
-    speak_atlas(f"Hola {first_name}, qué gusto verte de nuevo en ATLAS. Tu nube y tus reglas ya están listas.", autoplay=True)
+    from datetime import timezone as _tz_v, timedelta as _td_v
+    _vh = datetime.now(_tz_v(_td_v(hours=-4))).hour
+    _vg = "buenos días" if _vh < 12 else ("buenas tardes" if _vh < 19 else "buenas noches")
+    speak_atlas(f"Épale {first_name} {_vg} soy ATLAS todo listo por aquí para operar", autoplay=True, force=True, show_orb=False)
 
 st.markdown(
     f"""
@@ -3678,6 +3681,16 @@ st.markdown(
       <div style="font-size:1.55rem;font-weight:800;color:#F8FAFC;line-height:1.15;letter-spacing:-0.02em;">Bienvenido, {first_name}</div>
       <div style="font-size:0.82rem;color:#94A3B8;margin-top:2px;">Rojas Corporation · Operativa disciplinada basada en datos reales</div>
     </div>
+  </div>
+  <div style="position:relative;width:62px;height:62px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin:0 auto;">
+    <style>
+      @keyframes atlasBannerSpin {{ from {{ transform: rotate(0deg); }} to {{ transform: rotate(360deg); }} }}
+      @keyframes atlasBannerSpinRev {{ from {{ transform: rotate(360deg); }} to {{ transform: rotate(0deg); }} }}
+      @keyframes atlasBannerPulse {{ 0%,100% {{ transform: scale(0.94); filter: brightness(0.96); }} 50% {{ transform: scale(1.06); filter: brightness(1.14); }} }}
+    </style>
+    <div style="position:absolute;inset:0;border-radius:50%;border:1.6px solid rgba(56,189,248,0.55);border-top-color:transparent;border-bottom-color:rgba(244,114,182,0.72);animation:atlasBannerSpin 3.4s linear infinite;"></div>
+    <div style="position:absolute;inset:6px;border-radius:50%;border:1.2px solid rgba(186,230,253,0.42);border-left-color:transparent;animation:atlasBannerSpinRev 4.8s linear infinite;"></div>
+    <div style="width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#F0F9FF 0%,#38BDF8 38%,#0284C7 70%,#0B1F3A 100%);box-shadow:0 0 22px rgba(56,189,248,0.72),0 0 38px rgba(244,114,182,0.28),inset 0 -4px 8px rgba(2,6,23,0.6);animation:atlasBannerPulse 2.6s ease-in-out infinite;"></div>
   </div>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:340px;">
     <div style="display:flex;align-items:center;gap:8px;">
@@ -4082,25 +4095,6 @@ if st.session_state["active_view"] == "profile":
 
 # --- VISTA INTERNA: INICIO (1-TO-1 OBSIDIAN MONITOR LAYOUT · v128) ---
 if st.session_state["active_view"] == "home_ui":
-    # --- ORBE CENTRAL DE FUTUROS + SALUDO INSTANTÁNEO DE ATLAS CON VOZ MASCULINA VENEZOLANA ---
-    from datetime import timezone as _tz_ve, timedelta as _td_ve
-    _ve_now = datetime.now(_tz_ve(_td_ve(hours=-4)))
-    _ve_hr = _ve_now.hour
-    _ve_greet = "buenos días" if _ve_hr < 12 else ("buenas tardes" if _ve_hr < 19 else "buenas noches")
-    _raw_u_name = (user.get("name") or "amigo").strip() if isinstance(user, dict) else "amigo"
-    _first_u_name = _raw_u_name.split()[0] if _raw_u_name else "amigo"
-    _inner_greet_key = f"_atlas_inner_greeted_{_raw_u_name}"
-    _should_greet_now = not st.session_state.get(_inner_greet_key, False)
-    _greet_msg = f"Hola {_first_u_name}, {_ve_greet}. Soy ATLAS, qué bueno tenerte por aquí. Ya estamos listos."
-    st.session_state[_inner_greet_key] = True
-    st.markdown('<div style="max-width:520px;margin:0 auto 4px auto;">', unsafe_allow_html=True)
-    speak_atlas(
-        _greet_msg,
-        autoplay=bool(_should_greet_now and st.session_state.get("voice_auto", True)),
-        force=True,
-        show_orb=True,
-    )
-    st.markdown('</div>', unsafe_allow_html=True)
     import json as _json_vx
     from datetime import datetime as _dt_vx
 
