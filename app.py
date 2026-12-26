@@ -2205,473 +2205,433 @@ if st.session_state["user"] is None:
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     html, body {
       width: 100%; height: 100%; overflow-x: hidden; overflow-y: auto;
-      background: #020608; color: #F4F7F9;
+      background: #040611; color: #F4F6FB;
+      scroll-behavior: smooth;
       -webkit-font-smoothing: antialiased;
     }
-    .stage {
-      position: relative; width: 100%; min-height: 100dvh; height: 100dvh; overflow-y: auto; overflow-x: hidden;
-      background:
-        radial-gradient(ellipse 46% 52% at 6% 4%, rgba(72, 118, 128, 0.28) 0%, rgba(22, 46, 54, 0.14) 44%, transparent 74%),
-        radial-gradient(ellipse 52% 46% at 64% 72%, rgba(44, 112, 130, 0.22) 0%, rgba(8, 28, 36, 0.12) 48%, transparent 78%),
-        #020608;
-    }
-    .hero-bg-img {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; object-position: 60% 56%;
-      pointer-events: none; user-select: none;
-      filter: contrast(1.04) brightness(0.96);
-    }
-    .hero-bg-vignette {
-      position: absolute; inset: 0; pointer-events: none;
-      background:
-        radial-gradient(ellipse 46% 52% at 8% 6%, rgba(68, 114, 124, 0.24) 0%, transparent 65%),
-        linear-gradient(90deg, rgba(2,6,8,0.82) 0%, rgba(2,6,8,0.28) 38%, rgba(2,6,8,0.02) 64%, rgba(2,6,8,0.22) 100%),
-        linear-gradient(180deg, rgba(2,6,8,0.40) 0%, transparent 24%, transparent 80%, rgba(2,6,8,0.52) 100%);
-    }
-    .lap-sheen {
-      position: absolute; right: 15%; bottom: 16%; width: 34vw; height: 34vw;
-      background: radial-gradient(circle, rgba(165, 224, 240, 0.18) 0%, transparent 62%);
-      pointer-events: none;
-      animation: sheenPulse 4.4s ease-in-out infinite;
-      will-change: transform, opacity;
-    }
-    .track-sweep {
-      position: absolute; inset: 0; pointer-events: none; overflow: hidden;
-    }
-    .track-sweep::before {
-      content: "";
-      position: absolute; top: 38%; left: -30%; width: 26%; height: 68%;
-      background: linear-gradient(105deg, transparent 0%, rgba(210, 244, 252, 0.12) 50%, transparent 100%);
-      transform: skewX(-18deg);
-      animation: trackSweep 5.8s cubic-bezier(0.35, 0, 0.25, 1) infinite;
-      will-change: transform;
-    }
-    @keyframes trackSweep {
-      0% { transform: translateX(0) skewX(-18deg); opacity: 0; }
-      20% { opacity: 1; }
-      75% { opacity: 0.9; }
-      100% { transform: translateX(520%) skewX(-18deg); opacity: 0; }
-    }
-    @keyframes sheenPulse {
-      0%, 100% { opacity: 0.45; transform: scale(0.96); }
-      50% { opacity: 0.92; transform: scale(1.05); }
-    }
-    canvas#scene {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      display: block; pointer-events: none;
-      transform: translateZ(0);
-    }
+    a { color: inherit; text-decoration: none; }
 
-    /* EXACT DEXCODERS TOP NAVBAR WITH ATLAS CLOUD + OLD DOCK LOGO */
-    .nav {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+    /* Top bar — leaves space on right for Streamlit floating auth buttons */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 20px 42px;
-      pointer-events: none;
+      padding: 16px 260px 16px 36px;
+      background: rgba(4, 6, 17, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.10);
     }
-    .nav-left, .nav-pill { pointer-events: auto; }
-    .brand {
-      display: flex; align-items: center; gap: 10px;
-      font-size: 19px; letter-spacing: -0.02em; color: #FFFFFF;
-      cursor: pointer; user-select: none; white-space: nowrap;
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; letter-spacing: 0.06em; color: #FFFFFF; }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 7px; background: #0E1325;
+      border: 1px solid rgba(148,163,184,0.22); display: inline-flex; align-items: center; justify-content: center;
     }
-    .brand strong { font-weight: 700; color: #FFFFFF; }
-    .brand span.thin { font-weight: 300; color: #B6C5CB; }
-    .brand svg { display: block; flex-shrink: 0; border-radius: 7px; }
+    .nav-links { display: flex; align-items: center; gap: 22px; }
+    .nav-link {
+      font-size: 12.5px; font-weight: 500; color: #9BA6BF; cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    .nav-link:hover, .nav-link.active { color: #FFFFFF; }
 
-    .nav-pill {
-      position: absolute; left: 50%; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 6px;
-      padding: 6px 14px; border-radius: 999px;
-      background: rgba(12, 19, 23, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 30px rgba(0,0,0,0.45);
-    }
-    .nav-btn {
-      position: relative;
-      appearance: none; border: none; background: transparent;
-      color: rgba(203, 215, 220, 0.62);
-      font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
-      padding: 8px 13px; cursor: pointer;
-      transition: color 0.18s ease;
-    }
-    .nav-btn:hover { color: #FFFFFF; }
-    .nav-btn.on { color: #FFFFFF; }
-    .nav-btn.on::before {
-      content: '';
-      position: absolute; top: 1px; left: 50%; transform: translateX(-50%);
-      width: 3px; height: 3px; border-radius: 50%;
-      background: #FFFFFF;
-      box-shadow: 0 0 8px rgba(255,255,255,0.95);
-    }
-    /* Empty right spacer so center pill aligns cleanly alongside real Streamlit auth buttons */
-    .nav-right-spacer { width: 250px; flex-shrink: 0; }
-
-    /* VIEWS */
-    .views { position: relative; z-index: 10; width: 100%; height: 100%; }
-    .view {
-      position: absolute; inset: 0;
-      display: none; opacity: 0;
-      padding: 108px 56px 40px 56px;
-      overflow-y: auto;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(148,180,190,0.28) transparent;
-    }
-    .view.active {
-      display: flex; opacity: 1;
-      animation: fadeUp 0.24s ease-out both;
-    }
-    :root {
-      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-      --ease-spring: cubic-bezier(0.34, 1.28, 0.64, 1);
-      --c-cyan: #7DD3FC;
-      --c-pink: #F472B6;
-      --r-card: 14px;
-      --r-btn: 8px;
-    }
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(14px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes heroSettle {
-      0% { opacity: 0; transform: translateY(18px); }
-      100% { opacity: 1; transform: translateY(0); }
-    }
-    /* Staggered cascade (60ms per sibling) */
-    #view-inicio.active .headline {
-      animation: heroSettle 0.72s var(--ease-out) 0.06s both;
-    }
-    #view-inicio.active .sub {
-      animation: heroSettle 0.72s var(--ease-out) 0.14s both;
-    }
-    .panel-wrap > * {
-      animation: heroSettle 0.56s var(--ease-out) both;
-    }
-    .panel-wrap > *:nth-child(2) { animation-delay: 0.06s; }
-    .panel-wrap > *:nth-child(3) { animation-delay: 0.12s; }
-    .panel-wrap > *:nth-child(4) { animation-delay: 0.18s; }
-    /* Clean tactile controls (no bouncy scale, no neon pink glow) */
-    .nav-btn {
-      transition: color 0.15s ease, background 0.15s ease !important;
-    }
-    .nav-btn:active { opacity: 0.82; }
-    .nav-btn.on::before {
-      background: #38BDF8 !important;
-      box-shadow: none !important;
-    }
-    .card {
-      border-radius: var(--r-card) !important;
-      transition: border-color 0.16s ease, background 0.16s ease !important;
-    }
-    .card:hover {
-      transform: none !important;
-      border-color: rgba(148, 163, 184, 0.34) !important;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42) !important;
-    }
-    .card-tag {
-      border-radius: 6px !important;
-      color: #BAE6FD !important;
-      border-color: rgba(56, 189, 248, 0.22) !important;
-      background: rgba(14, 165, 233, 0.10) !important;
-    }
-
-    /* INICIO: EXACT DEXCODERS LEFT TYPOGRAPHY */
-    #view-inicio {
-      flex-direction: column;
-      justify-content: flex-start;
-      padding-top: 29vh;
-      padding-left: 56px;
+    /* Hero section — deep midnight + luminous warm/indigo orbital sphere */
+    .hero {
+      position: relative; min-height: calc(100dvh - 64px);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 58px 56px 46px 56px;
       overflow: hidden;
+      background:
+        radial-gradient(ellipse 60% 55% at 52% 48%, rgba(79, 70, 229, 0.22) 0%, transparent 65%),
+        radial-gradient(ellipse 40% 42% at 50% 46%, rgba(251, 146, 60, 0.12) 0%, transparent 68%),
+        linear-gradient(180deg, #040611 0%, #070B1E 58%, #040611 100%);
     }
-    .hero-box { max-width: 620px; }
-    .headline {
-      font-size: clamp(32px, 3.85vw, 54px);
-      font-weight: 300;
-      line-height: 1.16;
-      letter-spacing: -0.015em;
-      color: #94A3B8;
-      text-shadow: 0 8px 34px rgba(0,0,0,0.85);
+    .sphere-wrap {
+      position: absolute; top: 50%; left: 52%; transform: translate(-50%, -48%);
+      width: min(560px, 68vw); height: min(560px, 68vw); pointer-events: none; z-index: 0;
     }
-    .headline .hi {
-      font-weight: 500;
-      color: #F8FAFC !important;
-      background: none !important;
-      -webkit-background-clip: initial !important;
-      -webkit-text-fill-color: #F8FAFC !important;
+    .sphere-core {
+      position: absolute; inset: 14%; border-radius: 50%;
+      background:
+        radial-gradient(circle at 38% 30%, #FDBA74 0%, #EA580C 24%, #4338CA 60%, rgba(15, 23, 56, 0.15) 86%, transparent 100%);
+      filter: blur(2px); opacity: 0.88;
+      box-shadow: 0 0 110px rgba(99, 102, 241, 0.35), inset -28px -32px 68px rgba(4, 6, 17, 0.85);
+      animation: sphereFloat 7s ease-in-out infinite;
     }
-    .sub {
-      margin-top: 20px;
-      max-width: 390px;
-      font-size: 14px;
-      line-height: 1.55;
-      font-weight: 300;
-      color: #8A9BA2;
+    .orbit {
+      position: absolute; inset: 2%; border-radius: 50%;
+      border: 1px solid rgba(199, 210, 254, 0.16);
+      transform: rotateX(70deg) rotateZ(-14deg);
     }
+    .orbit-2 {
+      position: absolute; inset: -6%; border-radius: 50%;
+      border: 1px solid rgba(251, 191, 36, 0.14);
+      transform: rotateX(76deg) rotateZ(22deg);
+    }
+    .orbit-dot {
+      position: absolute; top: 10%; left: 26%; width: 7px; height: 7px; border-radius: 50%;
+      background: #FDE68A; box-shadow: 0 0 14px rgba(253, 230, 138, 0.9);
+      animation: dotPulse 3.2s ease-in-out infinite;
+    }
+    @keyframes sphereFloat { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+    @keyframes dotPulse { 0%,100% { opacity: 0.65; } 50% { opacity: 1; } }
 
-    /* INNER GLASS SECTIONS */
-    .panel-wrap {
-      width: 100%; max-width: 1080px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 22px;
+    .hero-top { position: relative; z-index: 2; max-width: 580px; margin-top: 22px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 6px;
+      background: rgba(99, 102, 241, 0.14); border: 1px solid rgba(129, 140, 248, 0.28);
+      font-size: 11px; font-weight: 600; color: #C7D2FE; letter-spacing: 0.04em;
+      margin-bottom: 18px;
     }
-    .sec-eyebrow {
-      font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #9CC6D0;
+    .hero-title {
+      font-size: clamp(36px, 5vw, 62px); font-weight: 600; line-height: 1.06;
+      letter-spacing: -0.03em; color: #FFFFFF;
     }
-    .sec-title {
-      font-size: clamp(26px, 3.2vw, 38px); font-weight: 400; letter-spacing: -0.02em; color: #F4F7F9; margin-top: 4px;
-    }
-    .sec-sub {
-      font-size: 14px; line-height: 1.6; color: #8A9BA2; max-width: 640px; margin-top: 6px;
-    }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .card {
-      background: rgba(7, 13, 17, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      border-radius: 12px; padding: 24px;
-      box-shadow: 0 18px 40px rgba(0,0,0,0.48);
-      transition: border-color 0.18s ease, transform 0.18s ease;
-    }
-    .card:hover { border-color: rgba(160, 210, 224, 0.36); transform: translateY(-2px); }
-    .card-tag {
-      display: inline-block; font-size: 9.5px; font-weight: 600; letter-spacing: 0.12em;
-      text-transform: uppercase; color: #B8D4DC; margin-bottom: 12px;
-      padding: 4px 10px; border-radius: 4px;
-      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10);
-    }
-    .card h3 { font-size: 17px; font-weight: 600; color: #F4F7F9; margin-bottom: 8px; }
-    .card p { font-size: 13px; line-height: 1.6; color: #8EA0A7; }
-    .card ul { margin-top: 12px; padding-left: 16px; color: #B8C7CC; font-size: 12.5px; line-height: 1.75; }
+    .hero-title span { color: #CBD5E1; font-weight: 300; }
 
-    .faq-item {
-      background: rgba(7, 13, 17, 0.88);
-      border: 1px solid rgba(255,255,255,0.10);
-      border-radius: 10px; overflow: hidden;
+    .hero-bottom {
+      position: relative; z-index: 2;
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 36px;
+      flex-wrap: wrap; margin-top: 64px;
     }
+    .hero-kpis { display: flex; gap: 36px; flex-wrap: wrap; }
+    .kpi-num { font-size: 28px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .kpi-lbl { font-size: 11.5px; color: #94A3B8; margin-top: 3px; }
+
+    .hero-cta-box { max-width: 390px; }
+    .hero-desc { font-size: 13.5px; line-height: 1.58; color: #CBD5E1; margin-bottom: 18px; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 18px; border-radius: 8px;
+      background: #0284C7; border: 1px solid #0369A1;
+      color: #FFFFFF; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .btn-primary:hover { background: #0369A1; }
+    .btn-ghost {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 18px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #E2E8F0; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .btn-ghost:hover { background: rgba(30, 41, 59, 0.85); border-color: rgba(148, 163, 184, 0.42); }
+
+    /* Content sections */
+    .section {
+      max-width: 1140px; margin: 0 auto; padding: 84px 40px;
+    }
+    .sec-head { text-align: center; max-width: 620px; margin: 0 auto 48px auto; }
+    .sec-pill {
+      display: inline-block; padding: 4px 12px; border-radius: 6px;
+      background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.24);
+      font-size: 11px; font-weight: 600; color: #BAE6FD; letter-spacing: 0.05em; text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .sec-h2 { font-size: clamp(26px, 3.4vw, 40px); font-weight: 600; letter-spacing: -0.025em; color: #FFFFFF; line-height: 1.15; }
+    .sec-p { font-size: 14px; color: #94A3B8; line-height: 1.55; margin-top: 12px; }
+
+    /* Curved roadmap (3 steps) */
+    .steps-stage {
+      position: relative; background: linear-gradient(180deg, rgba(12,17,34,0.82), rgba(7,10,22,0.92));
+      border: 1px solid rgba(148,163,184,0.14); border-radius: 16px;
+      padding: 40px 32px; overflow: hidden;
+    }
+    .steps-grid { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+    .step-card { padding: 14px 10px; }
+    .step-num {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: #111936; border: 1px solid rgba(129,140,248,0.34);
+      color: #C7D2FE; font-size: 12px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;
+    }
+    .step-t { font-size: 16px; font-weight: 600; color: #FFFFFF; margin-bottom: 8px; }
+    .step-d { font-size: 13px; color: #94A3B8; line-height: 1.55; }
+    .steps-arc { position: absolute; inset: auto 0 0 0; width: 100%; height: 120px; pointer-events: none; opacity: 0.72; }
+
+    /* Benefits grid */
+    .ben-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .ben-card {
+      background: #0B1020; border: 1px solid rgba(148, 163, 184, 0.13);
+      border-radius: 14px; padding: 24px 22px;
+      transition: border-color 0.16s ease;
+    }
+    .ben-card:hover { border-color: rgba(148, 163, 184, 0.30); }
+    .ben-ico {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: rgba(14, 165, 233, 0.10); border: 1px solid rgba(56, 189, 248, 0.24);
+      display: flex; align-items: center; justify-content: center; margin-bottom: 16px; color: #7DD3FC; font-size: 15px; font-weight: 700;
+    }
+    .ben-t { font-size: 15.5px; font-weight: 600; color: #F8FAFC; margin-bottom: 7px; }
+    .ben-d { font-size: 13px; color: #94A3B8; line-height: 1.55; }
+
+    /* Comparison table */
+    .cmp-wrap {
+      background: #0A0E1C; border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 16px; overflow: hidden;
+    }
+    table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    table.cmp th, table.cmp td { padding: 15px 22px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.08); }
+    table.cmp th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #94A3B8; font-weight: 600; background: rgba(15, 23, 42, 0.55); }
+    table.cmp th.hi, table.cmp td.hi {
+      background: rgba(30, 58, 138, 0.24); color: #F8FAFC; font-weight: 600;
+      border-left: 1px solid rgba(96, 165, 250, 0.22); border-right: 1px solid rgba(96, 165, 250, 0.22);
+    }
+    table.cmp tr:last-child td { border-bottom: none; }
+    .yes { color: #4ADE80; font-weight: 600; }
+    .no { color: #94A3B8; }
+
+    /* Dashboard Preview CTA */
+    .preview-cta {
+      background: radial-gradient(ellipse 65% 55% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 70%), #080C18;
+      border: 1px solid rgba(148, 163, 184, 0.15); border-radius: 18px;
+      padding: 46px 36px 0 36px; text-align: center; overflow: hidden;
+    }
+    .mock-frame {
+      margin: 34px auto 0 auto; max-width: 860px;
+      background: #060911; border: 1px solid rgba(148, 163, 184, 0.18); border-bottom: none;
+      border-radius: 14px 14px 0 0; padding: 18px 20px; text-align: left;
+      box-shadow: 0 -10px 44px rgba(0, 0, 0, 0.55);
+    }
+    .mock-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 12px; color: #94A3B8; }
+    .mock-grid { display: grid; grid-template-columns: 0.34fr 0.66fr; gap: 14px; }
+    .mock-box { background: #0C1222; border: 1px solid rgba(148,163,184,0.10); border-radius: 10px; padding: 14px; }
+
+    /* FAQ */
+    .faq-list { display: flex; flex-direction: column; gap: 10px; max-width: 820px; margin: 0 auto; }
+    .faq-item { background: #0B1020; border: 1px solid rgba(148,163,184,0.14); border-radius: 10px; overflow: hidden; }
     .faq-q {
-      width: 100%; text-align: left; appearance: none; border: none; background: transparent;
-      color: #F4F7F9; font-size: 14px; font-weight: 500; padding: 16px 20px;
+      width: 100%; background: transparent; border: none; color: #F8FAFC;
+      font-size: 14px; font-weight: 600; padding: 16px 20px; text-align: left;
       display: flex; justify-content: space-between; align-items: center; cursor: pointer;
     }
-    .faq-q span.ico { color: #9CC6D0; font-size: 18px; font-weight: 300; }
-    .faq-a {
-      display: none; padding: 0 20px 16px 20px;
-      font-size: 13px; line-height: 1.62; color: #8EA0A7;
-    }
+    .faq-a { display: none; padding: 0 20px 16px 20px; font-size: 13px; color: #94A3B8; line-height: 1.58; }
     .faq-item.open .faq-a { display: block; }
-    .faq-item.open { border-color: rgba(160,210,224,0.34); }
 
-    @media (max-width: 980px) {
-      .nav { padding: 16px 18px; }
-      .nav-pill { top: 62px; max-width: calc(100vw - 24px); overflow-x: auto; justify-content: flex-start; }
-      .nav-right-spacer { width: 140px; }
-      #view-inicio { padding: 148px 22px 40px 22px; }
-      .view { padding: 138px 20px 36px 20px; }
-      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    footer {
+      max-width: 1140px; margin: 0 auto; padding: 28px 40px 44px 40px;
+      border-top: 1px solid rgba(148, 163, 184, 0.10);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      font-size: 12px; color: #64748B;
+    }
+
+    @media (max-width: 860px) {
+      .topbar { padding: 14px 16px; }
+      .nav-links { display: none; }
+      .hero { padding: 36px 22px 32px 22px; }
+      .section { padding: 56px 20px; }
+      .steps-grid, .ben-grid, .mock-grid { grid-template-columns: 1fr; }
+      .cmp-wrap { overflow-x: auto; }
     }
   </style>
 </head>
 <body>
-  <div class="stage">
-    <img class="hero-bg-img" src="data:image/webp;base64,UklGRnCJAABXRUJQVlA4IGSJAABQBAOdASpABfQCPmEwlUgkIqIrobRJAXAMCWlu+vtN/qn/a5skA/pe/Ay7HxPzCfSV/w15bp3vebJwNRI2xG438kgwOh3/1XQqHXW6ZTc+sP1nhv8Vf2s/4Xoo+U/0X/N8S/SP8//i/3i5rnwH+j5s/0D9d5xv7X9lvH/5X6hf5d/Rf9R/a/Jh/5v9R/uPFR2j/e/+b/Zewd7SfWP+v/kv9H7M33XnL/a/5//x/5L4A/816Wf+LxuPvv/W9hT+b/5b9kvZL/+f+J6Zv0D/X//X/cfA3/Nf8F/2v8l22P27///vP/ux//w/7FvI2uXYt5G1y7FvdiHdi3utHJQHzXw26VQ22Gv3qVpaLYbqVp7sMDHhc18Nuq3uxDuxbY35miYzEX9+/yuRh7+ELs+vVCUREn0zYgAUl0G4W/R1QcR+DnYbdVvdiHfJondsWkCW15clGDtWR785NGu9FxJayWApBirhdMmCWQr4bdWtUswAtDxzsQ7sW916y8cdeP7kIxj8R5VaH3Rqjhy5xM5AbWuEZPG5EAqysxTQO1Q+b1IkwvPm2j0tPdiHdAOmhb5mjLCDapwNRQEz4XRNZ2EATJVNG8SVjEsDAfXmoS092IYa93Hvfpn1nTv4V8MWfpvnY63M8/jWUdvMAsBFSTDwi1d7ec+LL4Kzxc1sP//AM3CQk7mh/zGLnwv+lzXw26xFUpdfTCtSdw6/5ura4joP8zUNvl+RgfqUFtMrXrZjet+Xqkd9bjbmhw27FVhIS7DwJUYG+U0JzQBaLNRJBxp8MgiQZ7/M4ptNVphEXzZaysECCexXVFQE45+9clFxhg2V3ND+uyoyUxHF4BWD0bAKmq2inf5K6Pi4jdAEnC+XcXx6PYVkg4/8ye5e6iTKeRVHHguMXUyz6xBMPdul9T5HxdZaRAH9e+pmKyujLZ0O74TH2GCuWN3iKc0UFCYwGDr+aPTTsC1RQ8UvCPM/Cnnanyi0e2MbUWIZ8zFgBMsNgNNkpocM2Immd6sMiHQZf+aQ1xWCXN+W912e4rWOs2N9aJaSdzF+MzPbdU4z6YSzq3hFHT78badhN8TPSnaUnNgzsEWOZJohOUbDFc4LaNq5765VgarjB2355EeT7QUMShLSvsvyeNQfS8IWOtNjDB6JBgH2RnpLWunGDURLFQKN6QAYJomz2CS0iVnv55lwcZBldfFQszH5OS9cYlWpIIFc1760pqIt4Mnn1wxH25Jp+A9OtIVd6E6plJbwq/ebHL0u7BdA/CODUSwAP2pdcgyc1Irc0sZkctPdi9VU82AYjrwrcVRkoeZw7Hocf0kI1ToqEO12x3kyM/TACj3XggdFb9W7lYrmY+UDKE4RsGMbr1cVa2GI0fqip3tYFqj8mDZUO8HXnTgVwjgNkvJ2C2EEgx97HIc/a9Htd3VIBaQHOesKOYagAtWHBJUOQ8ndtoKuI+Vp+X30DJse4dmD9Ygd7ssZlNVh28pZQ2WD8yYxCb5Gf/+gYsbBLPOwo2cHZR/qU2Mb6WGI9PLHXp6hIQaJEUVSZ+CXr29QfapxiIk7+bAa/V2AsIBpZqKCSi2vkkyet+MT4oqSNnpH3GrrnGhAwXxUz4Xdojan66aNiZMKSd0RIDRMnaYLHDoBDYtNhyVX9h+S7ndsFcy3MbHDzWNULDFn7019Xnt73cbMUuE2AgB//59StCfV3erJ+tVpaFL+gnN1mS1JIAfvlPIs8eI+FrpR7u4t6gQBJKh6ZHkyhvHf7CtGmawmztPdkM/VuehSo9/85/yTzTcjZv6hE4m2gZToDHpDILQv2Qu2jMze9YyNGvv9LkQhwrHs2GLo7bpWuevjmi432Kyn14InHPkYuATUdc1U7TBU+J2+0TXXI47cv8ExI+SFITFQeaCJYml/QuVPHYD/Z+HlA/RUggFlPsL37pBIDPED5YiEKk7fiTv+eZwjUvxbAQQ9mD2KAgE5ncJ5L672pPVPu3C0K+EzdDXRNDGvtftztSfF7gZeaPD+WYIzIPJJpAfsMTY23mOj/+0Z2/X3myjf4YQmNeSumm7TNRtqWHS7Qe+vpsriib8xxMA8i8W7oJdODFtLm9P++/nmtijwh0TtBPTBOitkRDzoZ4QjIVtmP5i5SNN6B61ax8acCY3ITVu0FHgUbwkX1myY7EUH0mO5fg1wj12IXRoVg+DTQkfcSEVlwzX+hmQhQM1GXcH/+jPtRDfPXClzOgA+L2UHj059Azcq36RypYw6d5u4IfSlkAz/yvqvpqj4lF1Xw50DHEW2W3Uo/p+r0nkCawBzZyYNGPuBIw6RxLc6xFtZHS0GxxoqyyK/wp14uvb96ydqMoYAULvhBu1d5yxoFNUlkHJHo+XsDXLLCLuyozul38MQtaI+vM8qGYmw1OYiaSjys8+9+tcXB0xZv/2cvwybQ5n5PwZKZNSTTqstyBOio4t5aXo4pH6okDkYWRNOy/f9x+2R/fNBLMGobQYF9wIadPdtP73Mt9X9HCvkHtxGOe35tlZF8FgWwvzkp88GytmOl5hvJDAJliqvfVkzu3nArARMHfzBlLuukXtty72gxpGhSjuaYDuTkMFpvjyvxWwtc884Yv0i74JYrlHnv0KMxaMUhUvtrABrAQ9kfdU7UR+FeMKZ3c1M0y1oky4NZlZXy23R4Vaxkpn92QvYNQIAAeG+a5cK1X8SKyUYEjKSswJKBePjEJpzLaNYOBSW/xhJqNfWvMDW8B7QRvSU4SR38l3LHJY9cUPkWPy9w7t7P/4eTwtWOirA2e7qYvOT3eGBI+zLmCdl+KWtuWElzQU5HtDMQ26hR4xiqhvYJjajOIyhrUtxOVdmUxKqnE9O+vBfY6wmc70hjF9bdKJkmh53UpljWZ/jd8aROuj/I8qpUdOHUfyY0ztyuiv5CUBVknn21cq0/Kz34ZVHJSmGkOzqjzt5VsN9pZV1ODgTkY740kFYrez3JadRYU/HpI1aFSQAmuobdQqNhiuPZt4CpHb5AhOs2fAMPTJ5HZEqf8i+j01WXROm+EVyX67lZHA7PfAvqOnmPTVKfPIU6CDOM0j18BL5mvaSd/S1irykT04ZuoNKcsieoCjY+U6ocZ6D0KbQsBzk326kBut/z0YvPuX841X7iKyyrO7eWlJFKRjQrQmmCPv07quu4FxlqZ0njWFf8xo8/SzVyQi4gz4grA9au2ebd9Ghg6YsO75klJxxAzoiJXHtay3jLGSuHXdqAAT4ptQnviqh9QYjQJs7kwtZvprLL59Dd4fW0E06/1GaJQ21VpIf6DCNZ8iMFkiuxFf/8qHXGn9o7/8P8ONfYIDkvmEwGm9f/+fNKHdGE7iQ/o8pRJMi+3b4Q0MSJbisfuDMHlxrAg+JxZrVKpF14rv7Tsbfpi4OhwcTlS/wbzBN7oTgbdfJxAEFzzjvHl8NMah3rjTYxrXFt6LB049THVGl0RpeVTskKNSgNyt5eIHcu0mvphEaFihyC7bOwnIAj0PsY97hAT/ZQIX1HpsX6UJkkt+8F5z4Cpv/5VmfgXHt0x9fOJwTIIllwkggZiOZyL0EAzONosg6i4ta8TH4NyiImUEyxxa9tEEDZm1onWcXzZkr007qBuIgxG0dp1pNJOuJbRMGfpAEtVBUe+8H9tONRoLIYp19IcMHWqZjZZV3i5GZn+LUEgO2MRIg1/0+PrttQXglv6iC3lDI/dXFD/fYtb48++FncNqtugNzCHe510y4ybqZWYGqP3Y2acvWYnRZSgwKeELZTkl0I7wjfoB1Ysh8y147oDM+qaft252d0JGDF1begDBSQ7tbzXNSOJevVUKge9UiquTA50zY/Lv6u0A6xSxCZd+TQpaZqHDoX+cY4CrEGIVsN+c55M5v+QjGXFPFoqVNB6Wp+A+4ZpWj4SJdkYz4FCPZMyGQ4fzIaKqSojrD+thXOeeJOCSXvcX7v8aMnMqdXKKonei1UCTyHW019vw8CFwAGy9RLCDbiyBCRTUXvyBKQlnvnXm1r78ZnZI4z+UK4t7wIGa9E0jxYx0+cluIG0PSYL2pXEhYP4BQrxCKhJO5c/XyQuHeTpn9toxssK5MU5M3sBEpFnFYflShxOkrnb+f/1VuazQHKyFmF8av/mV45jdkXN5PQND1Az2KmBEWYdN9kzg0E3aD9M6PfoLRpl8/G5HDxViYg1TpMzMLfnWzYl6RnOkbMauH2l8fTQv6GQh6MQgSW+InA2BeO87M9sCSPn4OQ3spEe467Kgh5bFosT+TbEgdJqYefnQrX36IOkGcu5Gv/0QHvWeXf/y78z7OX9bLbjsQuvG6cB5nw10ZvIKf089z52fyvUPT+wZfd97wwd+wtZQK4WyUAG8gfnDhzffv1jRQPQj/MwsCUQJSYR1s5nymPo5GuSqjATSl8LxIGsNsuPCC3TosN6Ku3JAVuAR2a5ueRwAd+ychWA2ZS7H1SQFfDQ5usiwaVTNjUue8CtgidkxUeUBwj9NuF3NUEbi4v1wxwGneyDuy78RHPXS/auziE/kfogjdIUvfAs3//MnkMnhm60LGGfIBcSbB7STr36XC+fVl6Jd9WPWUdQ5Fpc14ol1S+EWq+loTfwQaa/sf8qK4CPV//mvf/9MXWpBp//S/zEW/8moS//3n/uPl+l51kASk7yCoLR+/oisof6tpfOIi3X63zj+GtXHY1mDB00hLPKsWrCJcbHLFmGVjLKoebAgVRfGGeXA4agbtwunxpLdKeyBUDdBNEmuugRXXuF9+BYj0MqVyZTB1qD/frjTv6F8k41zwhbHxiUo8Q/51XwFNBhYoDp3Ij45c7KbGWq76z3Y/Xl6z/9mHKF/VX8CShX+s/fb/Gj8a1k+Q+b7Ic15TJZlUoVC1hYH0SvuvnqV9g+3UnqgagAHyDFW+F7iAh7bz0+sgoF8v6oAGvMjd9MML9n61h/b4fVD8dz///213ss8ovniaK6wFP16P/7Z+roIZ40Lx3PzCs0zhEGYFVQHTrOJ8RYteXUVxh+6uUlIwRUv+PE9KbPDyw5CL1UDLtHeuap0L5vSme4LnLISQXnC5Watlgsk+VyxJAd6B2L54jeH7LTxntnynuJ3h3f/6HgVq7V+dplMQjm6QAUV8sHal5U7in3HF5MNL5Mfto/zRABwfnHNedq/ii/e4BfwLd47pbzLUeVXQmPH6rva0zM63CCaov+z/v/MZy017wf8NXHnlENUpQy6d01OKEByVzEXENQN6ebS4741lTfH67OAR8H//HeFc9s/4e3lUT3pbbf/+GDc25a+qBlv/+zBSOju9r1VLgkCnP7+TK3ja8YGkevEwE+pbjDY2nzr5IN0IjbJAQidykfEwsQd9iFeMRGv1eXJeMB0LJGiCVHq6n3DXRPIB0m8CaPzUPONnYTTjzflImxQG7PnJXzf4RwvPz/JjLP+gyN/kiDz/+8B31PqXIbXAJElgP8EYlAtLi43SDBmWXUBy1FHROamhGRduuW+kzQkc95jOgl8/loXDPYN7AoMAJSqESialU3VK4qX/MoSYw8/ZcdDoe8rcZSLKotyRXkhvTVXfmuLP6xb3YcAXl+THDl830f1apklCzrdVbB+Xaf//vumNeLj6R5tzwEeA0Sfje6joeMNNOpSjFvbcf9xCJ3pwg7T7/WhV3cct4kdxCMWamFUBFayL3G43AD/PQysYIeKJoQmvglv01/VJP5Knp4Aqlygt2LbAsnRqqxqGuWS+N9dRIMgPwNBIF7KQG7blRiuJDXaBlTE3gkBPQ8lHucAwM7+xYkQYXvIFeXwBCtlri81GW1GaX7rqteCW2qTjxWR/yRDhRrQgDTH8bskNkMXI7Xw3EUusHQadE7+ZXOsL01Rjn+VMvthuLCIAQNH/m/PBZtEqT2SH2ZGQTrSaPuz5y9UYBV9IjcIV+5nb1aoVlPozGVTpnRFD7AnuDWKfXOF4bTcJmi14OEmDsRVqhPKW714ARzRK5QtojZyW9I38QyfJbNiAXrl+KvP+T8lF9b2JguSJw5nLXg0R9lw+nr8NTfCLDoUVwZGtOm1whwEuon6nBpZAv8uzD6tjLQ7wfO5v6+ZN/9OQMLtvYKbf//Yzkkf/x6Fgf30BK/fzPJMAhYQ8/Iwmmq3AAh5p5sKpWarXLHsD0n3gYcJNdBPtWZQOE0Wf90kC/t/ohqhZ/JEeXDtrcnhlIQ+1uovWXEV4ZuLeUhishYnKG7vN0pSS4d/ajeF99NLOLWoECGcqnxNgl6UuhfqgdA/OHD//6DQrmOe1LHu/WP6tr9ZPdqeYmW+rPo45oYQMwhkO1UXmtiLqG4aGJHnSpTIg/MxeXh/5jWi4nBCJ3GMRB8/2QV4RcjCrnNgfRDyah/kgwM4pzz+2wf+CNR2jyNHPjalEhWfhTqEMGpWv7tcZjxEYWrHZ45wsalltdjXXAckT0WDF9qX1H1lRMKSF+4STQZ/dytIRAAKYK5JHNkvfaBz/2fMysQvzjiU8PWT4F5btUI2quXWZAPxD9M4MVHHoUiWefO+vBykl5ZSXpkUQGTxSzt3/yEF8em897/npwK/G7alBkDhSLtTi0lnfZmuSq7zEG3ATUDFnf3SwiaM/L5vFEMknmCh6gCTdfceT0TjJhz1s1F9/3F7IpkFqhFvWQJZQg/5x8f4K/Wb7RziRdEfzvf3Yf6puAhFUdlwEdHGGeQGQRYg5EHMcyfXKjpk9BcXua3jnEms/FoB154yTrMQvY/byPGImU+/Lyy8o9pZhxwwI6ONejvHRrs63rz/WIX0itaYf+DEPBQYowRz0TpkU9IV+k59VBxKXxt6b8hg6herbKFXoDn47zYCRtT/ytKzS//tfB36l8lb7qppSSFnem4DJRuqiOnYi6DMF+VT/TKUmB3DYGaNXD/w8vp/GL2t1HvMqnnKiX6Z72DFvijUOX0Dg82o54qva6z5FkL9jxhNhbLKUSb1mIguNXgpYF5tNn4mGQctiSWQJpWoLhgdC9u7lWv1l8YY9LYtscThwuP2FSFcfjYvRaj5TUkl45Fmpnh2/zNlr4L21yUYYR04vdpO+qh/VbAcjJZ/PtZLJ7XxWyRVcmlwgxts8otx6xPAHlsBY0V5bGTB/ztMHjttkhup6wwRCqaOf0bhqPIW3F/JXiS/UpV/s7yvPHefxlC+3DgMz74vl4dOdEsJttgueSisC0LcACEhvhew0wlZF9DuhwFah/302KQ5l+6LeyKaOAQxeMio5cvd1sOIZhe7jeIcXtuT1Het5GpFHyDgbQbVUVdl/iB9tjFvjL83iNnqvse72GoaT+D9R8vFFWNN9R+z4zcs/n19jzB/2dzlqMhXFaaBb13NsywcnHURPyTROGV6dQbNr/5ruZk8+h1TB+lZt0tnupWzVy6UOE0V5HsqyIsF8YWR75tfYcb6dGQXiJF2DTeIyAK4kyjuY6/fBud6utdIkF5emtdrUBHy3iUy4j8WVAaxS16O720hn8PcGoJYC0oVlayFWRFLomLLk8brqixk5efvgjuSABNSinPtUG8DDdEoytKCdr/wsrfice/320gQvTfP4RDZa6Wafw6ECuzeJXKqXln0NsDGD0IvJUIFaSW/7Ef/C1fZPCdUjzvrGp2rTqACVQ8DUQQTAmhO9AxDV8wvq0ieGambIaX7s852z1NV3FjFSuwHpa/OlsOGfzRtTShpOCEo3Gg4DQ2mNYWfz/jtZ3l/NdFdzeB2RYneIaWS8IznqHDHIzLVHH/+mYbIrI+p1I7F5fogJj2wUft7DhhBy4U2uQYHbQU3K6YqWmxwyMlJC6f7+dGzkWrProGEd/ZhjeJG2tmcA2GsPW3XxhY6dksCsRiFdeFZyJQ6tpMrpLDd4ZouwXCxgfZOeXz92U7KQE1mFnyceQSpxGqPvSLYpK30WGNC8Bpx+VTzTwceRuUrDsPzERAw/1pD04d1BZ43E8kcrvhs/0EDT4YjwK4Qw46d2Kdp3BQ8kuAxGbMn0z7bGoZlc9eg4snKIfM6ViGCUmQn/LGwXOdP4I0eq8LTmwZ2weSOeXCVZo70Ts0vSfFya2Wgc7Ohmzeg6k3hsuSMh6371nICRgNDBL66Y+usEX0qnFPgpk5npIUQIaxG7PnCY0suAIIHPq99U/CoP7BvW8sV8N/av79YfLe/rDdk8ta5CYLzIU38V/oj/M+0j/RXMwtpWBknQw70ET+J/DPdrLbM0/IDnswGHIjma3gPq00McHqwFZ2cW42NeVd0P3LYB0PICCiqVapF+nPwv+RcqsiCi8kuIArT3awlgAP71D7/nbS2tpS/4d9zfX0YDo+zMQgvIDl8enopwevQdnot3+Ctvgy9qwGjbsj4j7qSX7aJjmmDi4ZCWZQjC7LQhjxaUM4JZbFmb2Ijw7aHPmFALiIykYAAANECAvx/SwAWYx2dx8QSxMsjHkAcCGRagaOECoBJY2JaK1CJh83cIDkA1cN0R8z3dB6QH1MnwIAAACY6T7hUG601Y1TQVOaXaHaRxYwmkL6OP6l+ofzk87ahJWqMMbgbfz8wU61aGgAAAANNkLFCAxHrhQuhC9CJkBYZrvSHGv7QA1yVX+8J6IKTjcTiCQJRMmxANA4gC0JA5gAADLCbgzMdRH4NNebdcZWTt+cjb5hFSqFK2RAAoCsyWiBSLqV1HSAPCZk7aIqbpgET+mdZgAAAAOIvZABOJKjRDhI6AKd4+9IyogCNmv96k5ECMwvm2SHbMKx5qJ4u5DIcAg43tkIAAAFSklkUIzLqdwW+80em2fS80TmhYisshHa1J5BMeuFF92jkfd9ZkEypV/phoKATWO4KkcoKoVt282AAB605I4k/r0KqELJGIM4VvF1Y+4h3eT0QK+UucsQj1Ujo28pCkAU8gAKjXAOw/jH//+t4O+QTcATHOiRzUTHFl8Kc9FcnJNHSfv4aYPdyV3CvJ4uVRtVoju9i74VV5ZlQwUU3usDAAG46cAaF503GV5AntdpAA5f9N3mvOfdatSQ2ee2DlvwyKKtc2SaJMTbqdCu/Fn0tigLaelc/RJF5IA5jgmr4HgJu51aj0qgLMNErGa34XEAAOjqrNrFFdfj+XikwuDYDS85EPUU0JduSktHNoxrUucxYvuFM8zlYidZHLGjWr+iIQAKe2gABd0qQwrsBVMei/YAKFKZBT80j6a6Zg3dIG8Sv2zfySpeUt8RiSoSY1Cnl+6QlidjeHeyYAAAADYLkLGH+hiruOn0b53mrjAYJv4CWGVRWWSlE9rmvCeUJ2AcLfe7LYxp11twjG+cdGX8zKEJJeN7P4Zdj3k9I4veEH9Yt+htrrmy5B+Fmge5DXgZOXnIMathwfAa7ND7OMBTLVUulfCrTD2bohOJIyLk+kMM9LRi7g3iYnmSbsr4RHCPYQm7+0y/7+F5Cm3oTztyKsDdz8jAe4TK2/wM+EmUgg0UWFViwoZ3fTIuVEra7Tqc0TX+1A8uSVwFqCjqZKpRv3qiwrsSBHy3ydH5eCOpLgMOMyTn7uJJRE775tVx1s/yoMB8xwxmeMJq36IEou0BUVcj/gbu0Lh8xwW8S/ihBTRl34ZCHXmR3k4AxQfVddYC1weIzWKcvQlsEKfKQMkgH8+o/Qu1vIxiV+V+c+WRwhYXli319Rjh/vRnRBS1GhbzWUbNTmodS6auWu19QMNXCQfGNSVymemrDaIuDFyd+7JMGKQ+ubveVyf9N62RTayeoitc0XBeK8+B22LFntsDCZXqScsl/0O4n+FIoZxEApIAUbWgDaMiGPmvnMopnslFn8vV2UtB/APl0UzWzx4M2Ol+aDnri7I4E0GB7qAG1M+6aJVKshVYIomGL6jOwxwHDWn7UMsbGb0VBh+aNwxKW1sCUADbPkBUS8/0ro0cftkLb1X3+gh/iuQu/+Vm24eeWbZOthpJ+jlxdbuV65NtBw2thCgFTfwXBD1SbPkpM6An0chdF1atvJ3hZxA/9PDTZUXOb+Of5GhYlMd3yVqFxO/uE/7iUYvtWa/VzCLPYGYANxdVgMVvoALvHXel4qe+fEHFj56DXbUPRQ+gTtswlrktyk3OJCr0Br6xKrqAZVCsAghZM0dHjAeU6s1gwcRjPmreIHI8IuXsKh9sQXejksiOcUrUm//Bw0jdZwgrL2EpnQhm5OHMkPbBt4jtXc/Vqq5kBl8/SGcJlElnQ7J32mlKtCUtpbOIx/wiQo4ObBWgXNNvSeHh7GLfKkQGr1stPfA3LOBzWB4AKmNt6v85udxVmr5PL+yhXewANVav1uyrxTXzXL0IPKbBsqiB6pkfPjW2kkpe1bB/YjTWICGthVZHlR+GfsVWgKzAzXOnkhxBwlDKqW30XhEKx6Uxc+GrNBQCADIiRcu7XiPFs8M8gcjk1w3GagNmJcYvYzwQa22VX7TixSckPj1xh+2NZ3QnEwvDHE2tFEED+QFGi0OgSYu85MzKydN7aymBE3KtSTA/r9C6OKQGvZZgdHjAYuTXDfr/xoLgs8kv7+tKPyYJNa4urONVTQba8wybTG8t5kWSUhNWnhgxDulANpl26XzjtKwm8qdRelLUt2NW6eaNRYT3gPVq1ILNEGB4wBvQnTuTHhhmZM32lgFha5JUriIU9dQFW9Rdq0pdmYh2BqpFSTheRl1pogqT/AbG/3M0XByuM5BMxDt1cpG8krTZCt2uxUnqm5HarxOKJUloVcVxG4MesccBKN6jPV2zH9dpXvH+0sYDeMpzt0OthTd7K1QN8rCgGmSf0JudFak/sG2ew942a9peWRzN1t3E1xHWg7Rkt1fBp7W19Z6kYKiQrbBtVhLea+d3ff+LOWf+thI4/3ctOt9bGDkbZDqeSXq+a1/OeS4kZQRaTCk/V1AHNOFcmpKsZce58G7RY6PtpC2SJdvmZBxOAW+EtAFOU9MDP76N72XWUpR4pxPDe9B5/vBGLJT/1iRRVuBowJoQHvdpeAKbDhoXyEox//u+8lOkjAb/a7vZ7DvlZ8CKbpXc4lraCo3QkynJvD7Nr3a9h5T40zLTEC+UpTbf3P9AHodkw5qbvywOaRnhlHMUb7fLOs7+6dmO/XzHYLBq5uNQWSpd7OnokhuL/p0oNl7yEWs2mieSSubIdJGtC4Phm9iYvTDMeD+uRNGX5PDATQihi6wh/wjG6kkw6OJgctCaJPg1SjKG5UFTE18CVYgA1euGEw6G06MOVjbEIYqESGYvOYKUXjQRpdn9xL/g6JFwPc6M6qHOEQQMwn8Pqkx/9lZLcHtUy6jwtAaVYOxRLHAysOdTCrVEUV4CTC94Qd1C6YyMhqqZEQiYpjrLL0bWAVFdj6toawQD6b93tyBbTw4gjFVDRHgMGKADoiv3rcc6SyyP5XBqPu926Ba+/w1mTv60epWKq/ooqyk5SOsQqZ4/DCbFvN/jfu53AY/bE/f1+ec+WN8+J8i2icz76NVE6fWTw8qah47vDXcO2TKCUU7uyFjHt8WeU4EXpC+sJzxCZXDMM9BU6gn12/sx+/cbLTu9AxZPJbr3MevsUMaWQfSS7Cu2ZGL3V8K/R3Shq+E2+XDk+A3Dz1PVFgBZngiSalHjBZCVJjCviCwdWceA0WXqQP+DVtxIZJpK7jyupJlyc+/xukx5kv2gpK+9xQKnEiQf0newwXdkNVyRwMne0S8ZR8KO3MVDcEI3krectKTqWN7LX56NPLO9QrppqGd5mIPQb3ZcxUSxoDsHJTU5tH/WpnLXJ9C1L8c02xtRxI8shKktqJeq4eJuhKDTBi7kzHy36PMsVb/SpMYqXRj80omDXcO3ytcKH+xoJHgHEUjiNNLK/vQQHsk/shFOYBNaI9KSUTGDWRR90yMqsBzCvf6dlIFs+GOrLZnEcig2B18sfvIKZAOEX2mFqnILCyQR371EsuC6UdDhmvwxKFbvJRU7R7jI+frHJo+YX4MOltcqYOU8HMxxH0Pug2t2kCEDLm7u1t3iMK+imyg5ywGpgkPkKmzD2/FRyi6g5KyAeTcXjtQ6odse+4bjOWqp4pv9iRlosxJSHG8bFGMK05aeBabYIc+1rAVpZDiaqk6Z8s51GIZZPPzj6sizSkYgqUZiM9JuzNscvlSQkCJ2hpFqTTjoJ9wTUNqIdaKAtG0EuORlE9tIzDtNnDatocFPYl8GOGTqtIif6/OOI1oMnyf0tCPhZ2rUah5SAOJ80+QAJYOuDzcOzPMyuKh4Q2lw11fPBvAqCJa6ekqjj+OJTIs7yeSlGEh57Yos21PaIT0fj+FlNiM9uQetOa604u19ed9ca52QCK3YfQ9YBaY/+U40WYLn/itfrHDP9ySEAmBitMrCvSGSvdaWqtwZAghUgRBQFx5KWsBDo6dBIOhr8TM2QjwAGkGoM7sGkgSmnghpuoJ7UUmB0vY4lwa7iy4qBV1WfH/VUBxQnqQRrid9XJmUPiykJ7tp2c3Rgz9kr0XwKP4yQOmP+mS5VVNKSMC5RyAUh0oXsTQbqjym+zMdfKzVimcEZPUI0wjCgmuIW0gD9aktDw8SRxeqmT9xWt+6bB3kzKWj6GFkq9zaZwUqmTnIutNxpHVP5Ya9ym06OMGEgqLNdZY+LJLcjdlkSKITBZmXKL6CgCqn0PUwqR7E/M5eDUQWyQZw9A/3pLnSFgynscRtVGeiPx0Bi3uZzQmfbomFy//tYbCsEEbjgn8T88We/E5VY2NEXN/9Xy35onv8oDm4ukhZsHdzRa3XeLf8GWBFwLgV4pAHveAkijQjP6+XpCyzoqMG+kawk62I/S303W4UtnpkJrSE7GJH9cJgwd3p3eAbz9wQwuzvIrY8DbUkYQ0FIoa68RBsQdg1DUkS8JJRmt5g1wCiJVqMnIXsKzuW8Wvx70IThXD0u8FCAZS7nvK0f5Dd5gqRjhj8EvQ9NudWfGidEhfE/shjVim64HThgOulHnxc9vWx52y0DZcFQsXj+xskymfe0K/4Xfy3uOf7Tafkweb0g52RvX0atGwC/wFVEq7czOJCZU178pD0ZKprcEvZuPQZLy4lYj8/SzdjM/j+nZJaaa/AkBaL2re6KVBQIMobmfJCdPZhl6klD7nQRX3+baZfmrGWw9G1QvbcI5srqgS4LpfpxCB81+Y50KIENN0FPhQgmmY+A9e3ZJVBM7nqzf58g/eOWXaKXvsi4TUNo+RN1zPwV95/O3nUI1353FZRz/0j+PKmd6ev31HeKDiNeZeORpvDTGAutLCRNvkTUPqbJb1HC+OiCc/PTNFDb6fvAdo8SmctYqmZgfDROQAnRbbQ0BSL9qEQNGoxz0Qq+Bedl9duXK9OnK5oUBoFziRVBEudlu1BSUuRTgVTB5lL3BS9jZMx7+i0aYBb8TPBlNWBJIWS6RBeXDNiSfmoUVwACOPLia77nYfRRSNhSm+3nDS7LJcizxEJnYQRoFWhLGuUlHHCG8OwEwzg2Y3/GQp72OJ+Zvpgn9njPOrrICXo4F82gjOgvy+RPi1ROeIPIubOjm1uVMmF3tqbyzjhJdS3/9pxRb8ILbU2NmsV0Tq5SmiAQoZ0HoUbC8gniME7hOrRhN8YVHpGhin6soI0nug5L+KofXflt40rDCYfoF/EvSYeGB1AVuHk7bgsQuqNR2cSNJx21ClN5RDAFmpT0Tlf5fQHJY1NhxsFEEcj862DKhV2aBVi5g7UIWWwFf/IqopbQJdcNVOGfgOsnTs8OEPulsjS+E1nlgzclQ9nwlgJS/cIxAXWNiYGT5LuHdNo9dHweRdNx9q5AXPhQTOMsBYzxwrauQMiDCphwJE6iSeGATAjxj05NBIReNUnf3njZ4ktModDmb1LEQNzzgBxQV+ME6Rb2oISlM3aZI5YAvNcW+GS6LMHtcnIQT8t/WCLrkBd67trneGuHapbnaqEVFBC96rmPMVt8ioMl6rHhHyh7lZDW/L68lCf0+HcFEP8+gXVksnOWm5tO+mqwLccCC9sbg8JnFlqHovBwP9iYyEwWbDikuVjKB6PGY0CCqJSJXX0uw+TulRu0BX+yQ7xM9C3qokrFfDItEmOCWUuZH+r4ntINiYL8QU5c8q0PhApv0JkOGMEZq1XGYgOpvbQVdH0217ps6LEaLpWAWnkZGpKin5FJ5eoNIUWyyxCKdxbBz/2c03w+YFNOSozQ9j3jgQnlUMgvUgmd79ET6UPN0UkjDaD0nxBrcPjiktIqUT9/+u6BM1yspT7DK0mItDEirdiiwnTLF+xAfEtGQIxXJaCo5+4oBX0AaeZTqKN1BWvcc3FOhQU0csJWJQEOiVG9RysWpDDsfx5uM7w1G8d9nS/3Ae/6vka4XX2UAJlMtBg9j+awIoSJTwqDhrXrtgJLM/+6ioKy3h3AR8LWPCxNWvXFy9TdNIuXnCI8j7whfYBPJ5qkd5quJX0IWN3YwB7d6WH/T6AXzNrZ1DtibKjLm9O6ufyMAU3S35ZcK8Z5xMbgQfwHagScVfCPBE1ail+n7V7/brsoUVXaJESL3CJ2tbyZa7iuw9GkQD9HFU95oxX5VDbivMoDbRnKyQ+3XqCeIfBOUieUK+tMfhSAKWLS52IwzIj75pfdPNtxaEHy5SCMJ00RwlQhbCL4PZ1hR0HlOgy+5DWeWOfth6weUJWn7cbiM+diSUXaqiJJeIaL4VgPHwsWUw3+GEHyc+kh8IHn4Wk7dM1UE3GmrqbwkxbqJcK33Sms9oxbWbfqtcXD+I8VOdNuBWtRXDxY8wuGhwURuLqYQUHSpvjE9Q9k183NZE+pZk5quVdyniowma6sXizDCcSXtCRRxeG4kD6U4vVgwIK8U84UPaxg10fYNTa7wjlqAEohp/+U+oStyPpDkxUdJelPmokNtN5AanpxC5vR21yaO3AVty33yBkThS17rSPyzS5v4suhLIkkG+7lJmFc7ztII22EqOdIaqkP+bQ98hmc58Eyo27gs/mwzo4jyQnFizB3A6HcIBERUkiG4+MACBQC3zwFCcg1MOBUcPd81fR+VJJtmPrpVzMTZdujZDRWj3MZA9RmcT9SYG+9+TWaDl2vLfY20yZaaDKIxLwlYSQj+P825nbwan6zHt9h6mZZJAH/iE+jF7zTkdEwCoN8Sv5SixaSOMbfLVAB3VtRd2r2FbQgiiuQyDuNER6vpOE2Ln/nn4ZpaVDNqa6ZxnTdfG5/N2oKPwi+ps5VOpAf9FeuDyl036KO5v05ftKjyH9I7LbJiuUqKiruuUMtIZIpUVFXdcjf5rhcmlfrdzwO63aNZFaEUMX6Em60WIp9yJ4cG4EQmLyB588Js7PpH+FRwkCmUAY96G2jsaOMQYpv8gkskRflxSfR4kMBXXz2Y40cJEmGUSs2SEp8jM042pJcNUFJnd+LqgMagAy+UqRJlzrNiAsjQpCD9K59CTeItJ/k4mnOOnNac75SbHdwyGPgdqLAf5NHbxoXZ/PNS0vXzrzRQ0P9+4XRRjj+1OoOBJnqtBIzpgKWuUR9oh0ezxKaQGOQ8X7kg92mFA0mkjJva1ubL0MWNeeXwl/NYhU+2ciIuEQQtA0Ea1MSskl2tQ81h81WtOjOzAMfEPQOfAI8CVMJIcImHOxoY/KesLqRHz0oUoN6kxZ78iG5GQQcnjji1Jg/4Jn1ocDh+wzeD3H3Wpp1eLHPUIBqdBpTihIEhzl/p4iM2+0eqaBXp/zafVi4sLTQQVTYxnSHakX+mPfN2Tnz0KuGlUX0MLwkIEmfQJx4vUBGwxNjSm2VtU70TjOjqWH9DOT06ipLRl40VNFOH/ohtTsuDYG+IV8AOJQTk7ubxd7Q/I87YNG8VW+1OW2bOvk1BQ6eRMvCy51RcJI8ZsNt0apIoPFiAxtULOGun+OIhFcCRPgG1JLpbH+92dR78as9iDDdcwc+uHD7FlnzFwzOrt8JEAQBUarrck1pGW1QyE7NnIH6kWqtfSi/rAyugT5vIPlr023KLuDiRHxXEWarrKGmkdltdlcowPyGWgTyVRP5Ufv7qhsO5VUxcaKPD/tO3wTqV9vzwnCcERp+JF3gApVJdYylP1qE8aG1aeJZ668PcYxaav2h4uljpI27hjg6PDrEsvJLzsM61LrCyt7dZPa1tvGDJdnTazkuvU7Hsyqu0eKQirDniCoEYbwBzqIdy2Qp0NEls0whpagKSV1yYqhXOwUrjFfLNCbrwt00o6O5uGec60mQ4H2pt0pL9+W1rDq14EqWrW1qqIw5+/6+LUZgXAQepotbzvVtL29Kb87B2NOb3kncBt0t1/PeRWnKApWl/yMdf3Zva60Js6JdxKFxf2PNkz+aVF4baetfsgAulMLt59quKVSUnLBT7iFWrt2oCt9R97qLDUbpDnrVOn8lXZmYaNGHsgWk32S+JQEPPfqCe77efaZ4L7BKnG5FBIOw9IzrTFxZPQjGna7ZisqBwqD8+Kai9nMDA3JCAcqPuRemii8kTE0Meut2HsBKQ+ex+d8izC3Nphi40OIW6rd1qT0EP1b5CeFqfnVQEOUWGJl3zqdm1Rimfx+3aDJiBEGx6FssdBqfsWNcp5KtsLFAznJAnWdqS1H3mbL8Weqmsc9YM7EqrR3cBisD/G2pitUhUa3pikybwnNzXI/puUj7C3ghogH7rfwl31Y7EuDn0ADPO9Yr8IA8W8XNoOhYAZldAtYJRvSjaCKY+tSjb5dsg6ldAIrdpNa2zRNQp3Lq1ORwWiLM4OmRGEKOogVscUy0+QPvtcMfesYuZ86Jq+nGx14nEUI1epCYOIgfKGQJzC3RRLGoGCmctmm8FdpqeuDUkmI7o0mt3rif+qfsT8yRoZezwl2B08SjsRdV9AEAJGOux94Q+rpRGbjoNIbfrKBk59rlhsWil0aMLjlsgoDQv7OQBNtOSgjEJhoIbOAUbguieNMlrOXmJ7a2kWXzE10mNlUsGdAH9FMYjm73022RBKGL0jXQQeh0+S9dESfQklRC6iWx6PbxLVRmDwE/X0EHyA8D40srJGNWkvngMRLnKe/pBowO/+AaDY2AWeGt4AoypmCBNaNYN0J2DyDuheTi1WkU3xHJRNEIks8ooax16+LkwAhxFvKfWrz9/TCAAUBA9T4qKT9RtInj6+9lj2Ge/6kOMUQ/1qLpk7f0EPHwPqLTFo1+wsJeHPEBpUz7ALo1eo0LaWBjzIXc47ZnjV5ZCtWUhyTOR0jZLJ0kVrqDStyPlFUTrKmMvtvBvyJqaap07djcN3XfGjD1u4mPWtaUSzUEiiH1H1IvkzR2x5zNBVk05vXES3EmpGcNZuEcyApFsPmHGRaxeCr58jYv3jHuWB8E6T/b5X0y+4osKwV+4j+3562LfcyXA3Tln5A2abocYxroeAP44ZOW4Jjb0scKRelOEMAp63BMSvYjIf6ENDfJpL4Dpa5ctGJsBRxPU20xZDpKe0pr6GW0UJMz6herNEQgiModtPhnNDVYmYCN9W/3ylxJxu3CZhMRfsaXMBAP9t6FDoX36GRRzsWx7lHf2HSTKWp37kDxv61FYKurTkmZjja/ViETAjw2lAdeekivpC3Tconppe/GkxSIqT/WS9e3jmlCTnLl58teC+8KDcMUwQqFa+s2KHUMowrYTVfYFAsoXhn3zv13DvngSuPzYVQ3lCiekifgsxgvQMMpZip3es9ai9+o6F5uzq4vdECH6uu0jB/SP5ifEGP8doijZMOixfi1Pj4g598+pJy/nkAjHev1uTS4uszs4Y68lqbYjMZmbm6YTijpy8lhpDSBSk0zj8whEaJpy++0tuO+nrYRx7UJiRlQDHcwLnTr/KKW4ahvV6FdCOZs8IM/Ww5ZCB0JSo8ADSpSP0pNTUS+ibPmXqZFiWFN3qaSNlUSRhffPk6/qTZLuIWBSNvHgQEHTRgE4FG5Poqr93GOz5bWa2kfvHHQA9ZRdFcsLUug7VPfvnDagU5bbgyvbThVzRxP06/oNLzeGlHHhyaxncEYdyTRhHqG+wPIRpkzKQDh4c1rI/s1aAfxjHfwWIVBSfXBdnKM4+mAyQuWxgGLXdN9RqIkokZfSjwgAMqr80WPRkByMDQN1r3stdAaJox1bBDUf1BaBCdJAf27kMLwXa7KclJpW+la5404BYimCRYD6ldi2MhtJhDssuTgsOXJ1ezpl9p/ExTTPq2WgCydcljXU7vqtaz3YeGriIxuqFczZcr3Jr3ojATTWyTr5Gt4rkKJD+2ftx2V4Q7MUXLzBrAQQw6GYQm3pgRK+4jL693mm2WiSdkPEvNwi3wEq+cqo7IbrKeM73I1KmlLS/XaVFan7Gu/MWe/eBZBQOQuxD/a0DHxTk/0Yjj8XBEJVA56fgbpTUOZm19TAVoT956nAkbXsXp/+zIOUBO3zdRMuY8YI8oughZElzkYz8NqctHuPMnElHxe4LeMIaV+isSV/45HhY+asIYBJu03deBz8ML3H/MzuRknJ5rZA8TAECzFLoQlfJ5vjYDx7mYgLES0d1pVQ2iwHpmP70HKKy1tcPeR/ZNotNJqkNytypDIzq/0bXMY9LFg/yeL6o7JXah/zLygu0HE5TdaZct1tOOXxEf4unfj9uyC5LOZaaiSlIS7YMS7VJOeskAWkfAtUGPpMtfVg3Q8ztutSqPyPVCefWArXO0pArhPXVZhhb2NwBhUb40CkNfiCsW+rZt8Co7r6hMSADx9vJFUM+mKyzqoxq6m2iTpMj5vTGGCehe+b228hMmHRivRXgZfcISfUCUxZkdDOp9/GFyba3Fb8/QlG85McoJLRMJzeejfBi8QWhO4ZLMFaX6NaAOlLB13Y10IeJaS0xvhi4dtU/EqsU8GVMY4irAhW2jYs+yKJJ5fqa3wFlIrIuyIb2eOx9GT04lagABmVtMR6vPaRS5xHqKxgjl4NRmW1NMd33YzrnXYYSppi9nB+coOCPH06Ga7zmHGSeGYkVWiDmr1xp2ISrLpqYfVW9aJs60oQ5JlmUch0UoYDfapxo3nwekD1SLQeg2faCUnf/FCuQyxtxwSbFOMCRB4z0x1vew2w0IsHOfIXe0IdfqG7UOGW2IUVFqAz1y84V3Wu7Of+9uqVXcEZFX45kAnMND+DJvgjKH8sZQrYTenDhkA0Mo8oce/RjRny59I224Jx+jlaul9Tgg+J3eJUI4dvJp6qLSwbb/B04TWnCO68aUkbZvtjNDdpVxGqxCOslA0FRTn2KTnDENqIdPcWkaHKqD3nUdnNvGqZy0f/kM19jU+iupIov7yeqmq/eNCBmxGm/aD0sLyE26niP20mw4F23EvuQ8pLsY+/SwAI5sAdXzc/HFqkJZEHNGL25ch12zRURyKD/PVeprp6Br4kfV06FRNmHWZYEnBuU44nIEuj/aw9MPU/f8NNQLebWwzKhJAOkfq8ZlE1Nl6UyxPydKn1QWyqg/3YTtV9faCI6aU/rs81kD/VeGnedyCR5ygh1mfcbrJjS7kuEr2KIGhK5eJ6E4z3VrnKCe6iNGT9vZ2REoQ6oYNpXYIJ6hj9FHxrjDwDtobSunoylZ4bYjhdINOvQ8HBUkjQctgriYtfJRh0xuyDEW5o0Kg1cRXk6ZcEe0LdU+88dZ6KiM6ulEz6Yov/4Y/+ltTuQdYvAd+xz6SUnPJnGCpfGPmRltzy7W0Qp1Th1iK6OUs8tWtxrGfA+4brVxs7kWlVdnc3MHsFA6XLZ71eeEz4Mx/69P5anwZGN9IZ/n3lZqJqAHqXAu8YQFKAGOBaQLrS5f/RVjeMYuCAE8LMsUW0En9CxVDMlq57Hvm8DJvu/HBgC8vZ9dyI7pcvL44gXIXuixjdZdLM4PHtUMxa9/OQYhnoZWPQPqLkyY7WzRCxm0cIrM1gO8oqZFVqEML7UlfB9W/1Etp1QXv2mXlyFafRGzlwEW/N/iffiJvH3eh92ZJN3b4XOAj9K9s+lto3y7CU9dI5gl3Ye88hzWc684g0I1E0MW4UV0gc2Plv2U/J+m3unDOGm2UUqJk0pMbPUL38qbgU+6BPv/0PhRV28gMVGPSuUK8IlNWp3tDPU60pPgh++wgl8ma56Rs8t3JjekSyEPos6F3TZh9xlGJamCIWBM7RsgLqTLSrLZikbPnVhkDWAzpj+E7YdLbXHWfno7FD9lG35em+MTxbw9ETMZeGlKSdiNY0wi5aYqe+Jm2Hub0k6ztQl89tL+NJo6kSaEIdDxlCrRJEBgmIG/5dUYOt0zAvwjW8zKopaBEj7PhQrKX34I7NRVQ3kXYCM4WE661QgM6aYNJKx4Wc2JXhKMIFuTqdWzSiecQ6PIgvGpRMG8CIW4AoXGUlBR54BmTYzcIMsepZNgFEZqXEpjNoiEkwfQrTmvyP20bc/mfjYxkZwHjkzMhEM7YU6NwnfaXswP99e7bDmkQp2Sm+2sQRQ/Q3IPeG4BSwBmvi1hAwuHVQroWrMK9FRZBWCeA63UioRHasUJnBCKQiiqJ2bshYZUAGmiZi4lzW+ytLEOYh0CMPEeUCRpz/vs3QC7RKuqQRvyfo8d7soLOQIZ1D4mugK3CBJMrnvP70AJkMQM5APww/TyCdvIKphMeJbySvztUQy87we9Ub2cns55OoF/YMv3CIOqRG3bKgu+TuK+PLNt4ZRltrtvvCQFYeFUuyuTa6kqWACOs4ZyyKBHJCRD4Ra4DMmRjlmL4DESg+XQDfT7vZh84fAhQUodMF7uEc/yr3j0rq+eAjBqeo2vG8fQlq19ukZdnN2/opYNdBg0OenmJk/Xvq2m8xaMufjO12ZeleXdB7vnqVmNnHCQQ6bTRRauzvvKhL++gWJ4ZQXd/Dfvq7plOkgdqHkH2CGkI4Y+0TvpIcY6cJhIw20mAsvE5jm29n9Qdfwf9jlF2EMhR48bb6kBRuuY0NHndxE1O30T2iYwHFEF3Z024PMZETkID4W7EqAOeZ3d28mljDGJfwVaMZvXH2iYresHvxEoV+oi+f07tn0B0HMxlAh+Hs95IgS+kUJszZYNs6w1mU/NW6z+trw9KF8D0RhEW0UagzcaCJSmPHxjMUEcVA4/JD8xGO8zw+nzrUg9FhyFGFCIILSBYwZAOViNYyWlXqQ0D2xv5Q1DVK8O3xAodE08hr428DOm99g7w6o14sLcxxkm0Zr2QAbvAmpvgz91LmiI7vwuEB6+aVEc3pZOwjCVOhbcmZBY5ISIlS2yuqpMneE2kQqf6XXJBYZT+rv5/t/lyk9moVgjgM7AXVzAPKYJrHlHjoxnxevw2mqEFWewOBINJdGZ41kNkEO86mSWj7zsCNXTe8aKt7OwVPmSO7XTzBkpQCPe/2DAzF5jb0C0dEbyF5mjViUTpLcmjiWH4I1n/z37fPXDXfSb/MPLlK7yWUebXqeRVOSSCP4IYKYkKreIXrDgBtt+M4hcDk9kNZrVH9Wpb9TM73c7qyWT0vRXWk1z204brjU9RLMUnfulx9UL61jcI3JTbP+u4LFy374/9V0SiWsM4GrOSxqau3kIyALRnpj6KDgFYkxcOdiZDQzs625pAAXDGXW/LtckmADgtnwDLxSiE1V3AyUL6QgmMoPOmfFEPsvoxdQZ74ob0gB34Fg1H0jsWHaKAJQNE78E8/qKohmfwws8CVnGjbaa5wCvA0vTb10xb1X0seIwc1Qwzkh2JM7VS71h2qk9r0h/6aqr8/F8qzcEKP7tuoz39sABYoA/m8JnTJPd07idZKia4cirdiTp3SBHe40dSMLAmDgDyB7EQ7ELchFXfWOfOzD+s8fXi7RSwDXNHlNTnjbLPzoHFbV3xBdx4zgRG0c65nZYDg/mcHPagtlW8wtZi/xb+iW0z680xVOz/NC0VQSJL/qmJimodSOZgOf04Fhot5ly/xmTjNdy1U9LN0nwNnaYefdJIqAExGqg24k2Hec/F+vZGlkiRoZb5JqGFnyXrS+gdg1CGyYtsDZt8bMD8I7SSHKyRCx05NmMQHb3+a1KrlfocbNrV2HT22jGQNY4dVqo80/6A2bDfg3ArPVFHNxwu+p9aWC/t7pZH/rXOxlkKIjjTggJXowY/BzNypf+TpqZV88HGWD8PligjnqVvASYDF1DLHhcYnzhd4AY1/5YHZ60i0C0Np6xEpcEq9qpnWv/i2OC2sf+KNDtVGB4gMWv8h+lhCzhw4gbQEbV6GWVLpnw5RudMPQEphwLwdPrvxil8gYaU1V/tLrgSR3DM75UpJXWogpup4dsuxg9CP926tZlBajyfTRCEgi79gaI4ekJmEolnfLlHdEFbZ/1SQGqi7oZmW5x0O6QRIcjTOAkdBNGNuci2a3Lo9XGNflXHo2DlvJebSImqgrZdidOJlupgVgpDhMTIx8aHC+bIdZG3XmTRT8s55x2wJTEpIaXh4gKDERKT9xnNDc6T/spFd7Ke0O8SvZ+pJROGlYeFuF+6X96nIdz8lkoREPTMupkHnH23rL8DwN6vKau3Mi/Hy56MsCZTuLInhQuwxL6FzZjGJbRX3iFNV/aL64XYxScN4BJ848PX37OBJ8y7Ga5YCd0JARNZqqUSN+9Cxq/Thkvo0RLXSKw0zIDPr/nxHzCP/mq7AOo+Sb4aHsUxCXDarCVJ3D8WgcG7W28Eqx4MIVsjDY0WKpa3XAnmwvWlm8x5/ba1MLfyc6E01Z/wp2qsTJjhwU4aD38QWBgzIOXDfdS91FmjapyShmxKQ1H/knr8vZHIlLpGtI2S9tRynPIQLRwtHyTct6hw09NvDAiG5RGBANcIyqMqvTfQULf7eAkdtqrVcLGpG90jhejm2LydRFm3vrDZgM9rHP17IM1JY7jtnsEpq+Ru1QmEwXNAPo/hUB8pXIl5SD4nDfmr9hmXZdHB+XwVbZsFbCCxyEbkn3AmJwfINEKSw/n7pS/mj1y5V5MyJhSyYbinDGBEYxQDjEGMIgko9S5OOXk5fLkOpcbjt2a/c2rRFxjsvII+IyQDqTOs6smu08xNnKvI23x2jQM0lSn88JjoQBPrQjsIRRhqyHg/DAZn/ZV76MmC1JOqI8Dan9z3cEmQm43ZX9OOsUb77+GGY5AiP8BU799aH38ENhdocWejcdlqzgsE9R8rAqj84apIZjLn1754u3hLrcl8VfHieJXXM2YDBHZ4P76r0X4daRs+OTV8XRCNVoF1Z8PvM6smDUe/0bxqYPrlRVsLaRURad9M5jMWhzS5qEfgp2cnWsYBK5HzwHuvBcIE9flHYfR8tqfTciu0ZsUnQPoBShBjhalHTz77NKHh3/QagyA5+lxrJUm/oOfNVvSUq7BfR2dR+JWba/s0h1wgumCpTkOBKKFfv9spZEkZ521kFzEee3tlYcDRJRLK59hBKd8qn2FBNrEofAkaXd70wgU72xo2SVqm5KHmhZy1xIyy1mpT/dfwYq1t6+EEmMrQBQ3Gj+EKzxYp5Qoxkdkb997w8l4Zl57EUiCjUQwrPgQodclmNkRoJWBMpjkAOsxLix6I6ABMsAQQKB49CjwDAoCHaLRHq/nvaRKfiPc2MHGI48hW+yy32RTcn1Pi+RuC0udRkFCI3hxErrP2MbvYwLLQ+RoxcYda3TVfdxZOUkwd5t9BV6JP8F7lMKBy4Klf0W0r/5lOyZpz0mBsQg7VTSDk+nmySQ2VTeabvYyslw1ND2ojtfHvjADG+k7FQFT5+c+nRUxQ+8bknzNyyeyjbVxvQJl7HRvA6FydxZcGvQXgKuhhWzybTNbTrA3l5lAfGPTMiktF0aUdvDYCcC/dmCruB1vj0fjhdJ74Xx8+pQSJtRYTY7KKxUrVWlirwtrW5KeEUgk7YiY8vzUFcjjT4HmZlkEO0X0msur+pKg3dS9oCeRws2zmKb12iR367zImJzQ6Gf9MddIYHShb7fjC3QqmhlJgepk81GzBcpv/i/knFyZ4W97S6UkgN3/tVxl9379KPJQBeKo5GvFUWvdNA6CufZzslUDKvtvIfPMy7JhmVMjh5OBrenmHaAXTEJAr+M1y535N06j0jwrA8/8TJpVN80U56m/u62kwdI6bi644i+fS32++C30zhpdh35732yds/REEz9aTCaqG3pGjZCCSBIR9uxSAMg2bHHtdT3W94TBPnTE/seiu4v/O9uDm4BwSvQu9cVnshn/pHMFLRZJSFgGoGNK+6uQS0PCfzsWIAbk6TAdai8EOUKiRgFy64ECdeq62RAEecle7k9YaUzeypxouBFf2LY8GBdIQpOm9MKFrl1oM8yietrlZRP5++UjzBT4SmyPjEbPHaXnPoLAg/ZlnA/0hdseFfENtzn62UcVkZDDLN86vKG6oUlxMpFUz21ash6fyd20Y7JPIm90hCbORTwmCgaSP27854GdIycV2jt6o/9kv30OSgFR8igg8Ixq6EEh5rcsMrFCdwKo/oKN08ofHX6LqQaqm9Npv2MUmqkE1WimqTNxAPBLHVqyGrVV7I9ZX/0SuNijdocW6E1UHQgf4cmopCbtXbIIX9LjV97tKafB8OU+XOYW5eo7JL4CETLz+wTX14qNSfozg9XYDZpEJfM7pDLTLmltvcy0jbMeSDo+uDknwzm0TIEzyVHLVaBt9Y4ftvji21bHKkJ6QBXeoHxxaOqjZYgjNPUxOq9EK3OGbY4vLwU8rmYw0Ur2Sy0VOlwZ8e9QFx3KAAVMWHbP7ACo4D93664BY644bBxnJUl0huWUfuH7HvtDU1d1U9ewdrvHpCh3pLHQvAmH4HuddPINyRvwgwJQdrQ5+xcEpKOgKUt6y3eaayP+w5SvYGwsSrVnfzxcOf9oi5jZi1rV3cWq3IGtPen5exOqGtjInJsLxJpkpa11v5rokcdsR/equKtFEyfV23uEBmtexWCUlYRGQxc8104Mrd/VpLP1RcqvQ5IEuNQIJb3qxdv+8kIhdZdtLg/tPpg51IdWkMIENDdsjBWddRPqzeq4Wh1mfZhxSb6l4GRcezxY7mc+Q+/5UQifKg3ScjAxyuQWH9ti+Z3ayHv3Etr6jEr4DPWv1B9IW2l9AdSabzmykNt49SirjqGbCVUs4jVfjhSSLBNQz1TBcljQhN32vXBaNleGzlJ06MgeVH2K8URCyZ5G8VT/jdR2wuUx+Vf/mtDHrZWb89hVyb86+E+KH71eVmavf7cocLU6LD7yZSahGjP20GpJJAvEEzJ6/xD0TXqop+vNzqb/bODMQSkBTpmAz6ZqGQ2kbkYjtwm7nvd7X41JcLW9Ccgj70gNLw1U8Iei9fAlhR1hi6VaRnh7BfjWUB/rl+Hal7w2plPAlfjh6OVdL5piNLpH59QEQm/HmTPaQLkGdolB1ZjQFlQML/TFC7dun+CQFuVMDGg5vixwP/Tl7ypEERXbtciZqpcKj4lQoMBily4WhV2+PSeb8dYIO8Ubygto5oib/izVBC/vB7yIXhINW/aqts1TBxOVPZZYwSR1NyrBgJZZhQnL4q58eChBkIPqbgJ5wJrUo1nqXBXkPzMJLGKXMgHu89BO7oLR+yfYo7lflU73dox25fBmeW3HfHaL8UbMs4XlLSBus1DXvNIxuhlnl5SqEINzucFrWhYGOL6fSEazkBXPXOPrjsu1EMaJ8e1zLHfjLVjbiBlyBZYz0aN+gqQSxL+9P2GXaV10gmDQrraBJV0RX0+0ONsOr/3Jy+ODOZEEzXVy3hGwGSVBZ75uuO0/zCne3NiNxivgnk1bJ6CMQQytYULB258wN2+JQVhk10ANWrRkxJjwwtvPhTHokZfGOGJqUmlUBOwnVsSn1tfgZGTheLZPOvOkctQftx5c+I6AAxZ6KDcsMOAASqQAVSwR+Ua3X8UPB7DBxtBV0sv+sd6Bnpz/57SC4k6UDM43kZzyPzVNZUKxbGf2CeroVe4Bd0YKlao6kKiKcUwHfPQKBV2ZaUMFWfElCiQ/XRKBWUmqhsIJU1mJpG7/yQu6aJGD1yA0PoBFLNcxubKR4//OHfTsk7P5kTR2qVh0F3KqCtMSQeZbdPlo2sIPAsoeJUg2FHfwk0WdD/pYCAz5AjT+kgYG53Ooau4AptqtT8ONfuNpQFI+a8PXbBLs7TcePq0iwWtEVd/0hwlbbIyuc+CwrivGV76p3ykRXZ3jfb6aJG+6aH2Pb4HvuHVpbrlVhHeLOfMjvqc1AoUkPT0pdk2A6xDV0eHLMoBSOe64kKh/HHnGqtG+SMT5DqTqIzKFIJ+E9K1hgIPVwoM4gIRkyRh1FoQgAnkcSFEpJ/j9ioxo/29x9sX22pqwEkMCdWQZWal08OXGvAeKM2pTxwHYQwAByyb0ozXfBuqGBwYXE94yZT7VAXuLggLGy8jrCdLM74gAW5TU+F6j6e015i9tBnu3EKaiWrYGGM/8MqTzctM343EQU33rI79nOykpYQzGHOaXxdq87AzOifrBlrJbd2YZxH2B36uaoC3yOJce5eKhlihRyxeXBKpteIFJ7WLvbqwJN8WdEUTiMTbIuyUsnkBOr3mEGSvKAT1GsxtSZI6w9UYAz8QKuVOI/Jv2TJgUE4+x1Vh8WNg46hRXWuU/d3EhN/asvtjS9UlLqcFplkZslEZ2zj9VGdANFJtr5eRuHFh/csgvIc5LRjqnDoXCtdiQuHuXi9hRD0EmqoTT3OWf0CwOHZQdQZItPtzXFTdfsdhupxWblf86HEKrmS6e4qnw8ZB1rxP4/Q25dz+uphDzG1PiOqGVRy4AAIYnsZUkZhIFYFg5gvH1qKP1PDDQw1Md6pWDHnAGbMrDBsnIKh3aH27pLQiNjK3unJKdtwQs8Z4C0ntUaDRifGndR/qTwdq0zh+1i/F4rfOzhXziP+RjvbG9mt9k8/z4+8G5UTBvfdDr6nwQIsYIpGt7M8+srOaSACLVqFIy0TCUPcvC8NnS7k1cVXY/zT34zPKfrKNp0f68K7ca25HUglqEqvC0uRBTuxulgXhBQjC8O6iUntU7Vbgi0UKSw7zBPCTMvotEe6rMk1cTk2OMdKqsz/2QTYerF7r7jQpFHBQBF9n+G+c64zJpaqmxOgC3lgfqF9tq/j9Ywbjxly7FR4pPaLc6NawKglxBHFZlEatN5GHZECCUIrBAmW7kANsfgPo9yzmKW3bYG/DL08zy5ye5UWSqeo48XB6t7xSuntl8chfvSQqXKi9AVKLGImh+GXFenePy4gUr3Wu1L/EcI1iy9wMH5ddiaNlj17E7Ntrm8tuRzG7PsdmuKKXJnHaqo4vIILlC74VRbUgsOJgbpaAItiE8T5Q/mmM3bXGDZHs++9m6DZxbmubGRX19JMlcInz8pZvkz7TBRaPgM2tffyB3s1wQbWiBaFUF4wswVrPuVAE3jykFa9Ceo7pe34vq0lyvfrun1qwp/OISvscqJDB/THF7AxcM4Y2UZr4VDdUgM2TJ7zyTSInNcTnW25m7KpdnJacYyWsCT/kQF69ydbjyU54DsKNEXqD26kv9sqQQ7KjGQD0wOEmkQYMZLa7A6N84s3O0EafDTCOX7pFeLJN+n7S5+yMlmz7UaPcbJ9aSP94l2SrwJFOh9lHezP91yOVC7d7DVvE5ry8eV11bIk8dbzihYoIsgPWol9iNwg5l7fGlAcTxsot4PrUsewTWWar83g1SLQ3yTndJIzQ9LhDOE8RzMTZ43Ri6XWW46LGHPtD+/iY2IOvudn7fb5VdiqcKwFWpoySCrtAI0yOkaeOT3TRF4//cNAMXrVOwvzVkhsNghE6avxEd6vBv9aAgChPb1hQQ2HjjfExjMtVdEaN/q/dOWMImcL3thZleO9x5XawMlXfR+xaA7Hr8sR7l/9BP1uZamCF04eKmq3XSueYFf//gNu4YtqcUYTSLquhiiLKFqrkjtG4Z5UEuW860k52p86unIQ+M/rD2qlSLsFu85sXJ5drmWFTUaGsPthEKwvJ0S5440+4B1MUzX5oJ28Ui35TEKsk0k7WCTtm2K/1+PYVXieYOXT0jJzDU0fLwNN3kppjzY1uSAHXAngAAoRfSQP6j1DZYYCE0cugHD4mn/+Bmq6WkSiz6myDBQXdB4QkmoMmYAsZwHpqknlQWIuFZ93i7Sctfmykygt6oMXd8FDqm2hL4/qeN6xMEH2Nc3XPdh+XWeNepbtSw/fhbL91unp3s8RDADC0Qs7PQ0wgYGmyeBeApQkhOfG/MyoCy98nLRPln40Nv0nWE2QebXnJMYsGaqoGiS7njljFluzEC9xFUgos76ENws+fW/wLWXgHAW1hWY3eipnWifhRoou8363LSun4pOdIIGsmpQjqrYvWgUFF6pqHTMRB/McyhVqi7wMObrGZLO/VJn75ljBPcQub1kjX5GNo0fsyICNAq+gBEa0NcOXzdf53Rp/tmC/VacNmZcW0peU9YiHj//rsMSQ71HnzoipucjRvFFyavq6aAcC1JJcVHinUwrvcjLkJfellFEHDyOWFkPODZWE+qKQ7Xt08fBGEtczHMR9IDGFKx9eGWVb9DzP+T1fDxiyVKr9wB0ds8pEmQTkAGHCSc65NxZDzcSgBVtppM3KIqbKe6Q/MwKky5+J/5Cn94s0LbIYrlYA4opvTQ2vK/z0c8ePa78gUST3pPoOPQEW828iV2LcG3z21teklL5/I5sWgAQIwGeaJYU985KJxmmpjliUPbEJ5Y793Z7duNwd3CYS4YmfpmhoetuYNfPqeB6Lm5yPJwFDrHJcUdnMTm1FOcpmTnnRxGy96WU4XpyLU/tniL/UZ7ZUBU/4GdhCT/VxnMqeyhvlehPtXeuP8P+9Nv/RgDkQV+ZOXf5qgCC494qzstSkg+1xW4HioAy60c0DFIrWzNfbD6W0w6BQrFeYuP9QfWIqJeeR3QXX258xdZNssjlkMo9y00DDRECJ+SC7bfZ2dqYqlAC0EmNCHLXFfp+cnb45fpJUowc9og8iCt8TTAPntImgoPpb15twBP/pLdepob/lXoMCxX+IYj0YJo06GIchFQxR9FaDVwXtBHA9Ov0I07d6+7XPcGZqLK8DOovkq5rFvsCwpmIkvLMhF+N3QbX4gqO0ZIhowUJ/WAuIS8iabVs6hXeBGFIWajZd2w1kMzyDzM7mohrTVRAUCYVqmGP8JKHzHNkCs5pQWRcJ9eqQ3x//0cPETRxLXZ2nua6no2884ACT8blNp4+kx2lwgJ6Pv+1n1Bd/3/zICSIFjfoeU+t0WEPgEuRBB8Lo0LXAREJbShJb5s887qgav2M3jB8+9054E/NyjfFumzEYUW3PTD/C9Uzyepvr8vdCgmFQvKkFyZGoqrcpBMO9Rvs9ArQTq7zRpeeWxSEx+Hx2+oD9c/tmrvsbpXhk1rpJMDKHqHaozybuTQUeKKmb0xPJN+juL7274B65xAOsnmitycblEgjDx/DvZOHDV0KkBMag44G80MCPXAv1eI+ERZ9ErUjigXJ+dTK4qIoU1hk57u5wos9+gQCyyOH+L0Y7Mu0zj4eP0VEvF3RpqqTX9yP3jFNVsUoABE/QoW23NNnXktoofbovpGgfTd+oZWYoZFloqsGTm5kldTGHGhe4R9EjCSf6E5P6fhm6YupryamZkObX/I07NkPK3BKDmlI0iZG+kbltlQP7nNlkO3VfNDrOqNV00zrCWSF6h6WmMAAFd8gkorean9JKxLL/91dueTg33dnmbkFDHC5tW9OIk2Z4cTaG5Mi6tb8EFN23CH2LbpoN3VvwanVitMjyozF7TIKLiwp5EFy74+M+0ID/eXOAAvLLqbZYX7l0459RCRiTN97RwpaF4aV3rueUXrd3W91Q4+0kdfCh2ytoSTPZ2OGKq0SmX982pZWQnOm4jklqfi10CFGwVZTfPyT/J+CQ8qT3khI8pn6w3nL40wAf4ACuE4N7DEwwy/ZMY8UfJvBWEWZ0eY/OS+ofJAf/9ywhJNU6SUOcbfYbXBlQunGjNVvLfXt7Uv9soKYt163KPmw+14+rf558ILdEAn7swNNoXyy9CwEXv+wGchc39S9QP0eZ8YekLKCKx+zdyTX4sgEHudiu1+bb7lVQQovl4BwZr95qIcrTQI0ei/VtqIqAAm2h4HJ8bmnWfKwA24+GAJUagp+gHa0DsTMYwkJ9eWddwcVuRMi5MExw4DK7mMvnrkNyiS1/dEvkMOgrKfqL8kqFroWnqnLgZRrMbZNR0blCXytR9DVj04T07VHRU0wAHS+1yNGpVdAmvExk9DtHaP271AAlyXbTQ3XXZu6AFiyPsFvE1/YJytxUMDa7xajRAK2Fs0mJ6VGtzwrW7+TwtvUjccG8PnwmUpBst+Z9u25naOwgZmWyHSDNWHt7YknJBEDK4Dz7s1cZ2ND/8eW64B+w6TooUztgnFyMADanZSnXygU+GHsV0kXqtteszDvByNlNZA7DjxjU8G29wRcqesCjbbR0wkab5k/GE6prSyf38B9dVecF69TiS8kAVI71cQAnYQ/OIjjnIcnOv4wBN2ygNuUuQtdUe0ikiuD+/1+wMRGEgmdBsCFn2A/oW9MrjDkbYB1mWMjt/bOQJWG0XE/LhbuXUfQQvglL4fYzCJ5iZIFLxeLWwQjQH7nlSPN7Zirxfq8UFk8Xl0Tib3MPIei8J9VWOYjyuJThqVpXlT2httapmWkS/H4hUiRqpaMotRLXwEls9hu2handQh5WtH5Ol5NHeoZvcWkSVpdUnGxoARUsERlZAnJ2yPOubP0iCNVqLt3PyKMTRvHN+epkeVpQYhIJOxyHMIoJzjqcNCegFLzsDqU8/mItcZyExhqpAMbKH7e70dQVFBWgRSCo9pcwDv2b23PP3gjke587dJf+Oz/NX8LU4teKah1waA2SK3WJbjaVlydPAhQS1cBI6uMmV6Z3S0EShI8CCtNkoGtbcCrFKNZjWLdIa85S+REz5nyEoqPSDyou8gjbZ3RcF8u/HoHfAS16KxcOX2OMNC+Y1TqN3OTW65EJ4kiF6UU2iiiAXN9hBmyce3K6au02Q5fLhxUsflOsT1KrB0g8pFB99WpZRown46SzdPUEk9RU20MAiOe5cC/aeM5u97FUHU1ot1T2yxPmINU2VsIAsM1TBWtGDbmH/PJJ/g+CkvabS3iAp7uBeXkmqIPM60DJCrQk8ip+U0KiqMZdaMOw0hORVRb+Uxz5ZNVnU8WvMyQ+JlBl76+0OvK6asRCie7ZEgzkO6vB+qFZVCzNjStOtSorDvzUf8bXiyb4HgQ3wxre+CPVHPXi6gTdz+0e5Fkfwl/zr2ItJKSx54WcZ62cULjq2FZ5Af18mVAKNzK973lwDh+Rwhfgo8wzXXbht78btDkCrQlvyVWzSmMK+uXcMwQ/vr6Zihfhp+yJ5cxdjWjRJGsDDyaGqPQa9gaUe+8FSmkQQd29ub6ColuTgZ8QEbR/fWyFogGGIPA4EUQX5wJvsRpubNVPeXTY1FOv3sKVUESiENksXrpZLK0I72j62H38Q0AzvQK0GvDA6kO3xgR7m1WU0HwQ08ZgsufMhFmrbC0OGdZWkGZ6d3tjCtTIR5Fk4RA1SdWhWBOD8gVm11lsEDBC7rCvqVmdscQATnlAqnGm+E+niOc9LWl7xVT3xk6iNfP4v7nIr7IaNNmgj4svxr5Qz6Va8imwq8FGV5YBV8x4/ZqyT2WsYUZovcdCK5dCjTpqE1oF3wNf4LQTfBGRRtJFndnIkgg6ZxIwxS9Vk++dTfP6PGBtnPnjhI2HBAD9m1pfryW4rR+sSP2YpN+0s7OSvMCnkEgYjSCnaMq+o1rBvvT+TDTRu6tExHL1eB3SC1xOk/VTedd+uOduXmgcHffWwmFNnmNzsAzxI4BK0k36rvB7DeB2vfx/qSFN3pUMB41VTt85psTA6Flsth9mRhRDCgJwlxF8pVS0qnrVp/dg29QLV5f6SCcNQh+2Qkhj8xY7iIIr0HQvKdfM1lJxEGIvmsmSdlSzIkLpVNdaL54fsi3WKnwDfHkXCFVuCMbSChRH0ha4COzO5sDzldl5yiIdIs4Tf7kI3YiaaqNMyQUTbWW+V2SfITZLipIl7dBqKCrsMlXlmcU8/OlsJZ+D8SCnooJpIWue7DobidSFCaFJQjfc8VFChTsB+1EyUuAVgHww+n0VBhZOf9LGh8NpFBLzmovh1587Qb/QG/ax7y4xs6OkQGT5G/Pdw3/NOljv0EZFgrYPw7m3USNBIEYEkPumnBeSKp7fUrHISAjHDSCZPi3ikEG3oodIG2jAcfb9WSKuvWC5l4GTOyOLOsjsCr3s+Wl3Fq3DTALM28m69sqnqGXjfZNanmLd/Fuo/wDBExgp51+oJNiuTVg/ICXW8HCKfIC8sX4OrMQegioReQIiju0YA9r9IHep12po2wGWyAv5ypJjfHpcmMrH9zfpFCiY5b8Xq4IvLs0/FnYcTTLvobKkRW+0fIp6I9Y5NQmrldvvNO1IFCy6iJLIcK20ZXCF/88GCW952HacfyvomILqF3ZJaVSJUgMhBRv5/1o2KeGltumMHcJ+EwmvvfiuQOAfTvLDaWm4h4+KpiFaXUlLdYJJxQqSwJxRTeDyQVXlvI7DD0bZcq85MC1wR620y4uMXjYEpHEK6d8GDnJ2Xw426YsOrcF+ooVcewkxaSVmuQXzO67DPlpy8j+SVgipUAYQSWrDI7SMqoog2P0H/xD3+iFayUvP9c0JhmJGD7XHdCgllL6O1bZi0R41GDXwg5kTwL+qbVbEFe3rHhHCJrGFpVQNWTztVgT95nhDPiG6USq6G/4q+AyXFqMcd7Th8kZ6ngiVIjztUE4LlF/iRT00c75S5dQFDVGq2As+v6qwJJmQEoUHZmFNT/Gw0E+eSH7/TdlA7Y/Or2Rf9wIXh1F1giOnOmqocyXqwvis2FerDve6hs+/WcwzYgDfzlVRSiLspQm+uGveA3NlfrcbP2vaK0/dh1P7bxold80bsATJ+1L1OHcnjS21GJedT/yu4eFc0jYKyUyxvQ0xSz2g2LMmCujJd2uuw8NZ8bBbu7K8Nu3jYIWXerEX9sFeZwbogP3iFXC75ckD55zE6PVeRL33i+KKAxd/PheaFsLNav1l1y6lgqvd3Di83K3m7kgrAdThHgPUlroUe79cm4wf35DtsCozZHgWShwTZhjI+kjEeV6QTkwverIT0U1Tdh7RtWfXNCKWGLoSWPf962QwuiAVqyi/ej05D7jMr9CGxqkzZfDKNbHXcisVkXTNsc/5GPj0RtJaKAtWAMxDXA5y/ex34qOVb612LGLqrBzQ7RKwlXi7wQkMAOU/RLqyNlYPNIiSddsPwlF2fECPSRHocE4p1Sa3Jqs/HEacUKI/lmPg0x9kXQlQPLkHgkhlZSC/v2qg3/WygQny6kNX5SVXxCvGxgstOKeGSKGpdF15pQ/o/y9qESdGTnErgQ/AAF9H6AhIGJgz+HbeUskIQxYeuunjL1OrNEP84CWUVz4imrTspSkjfJqTf2di/znMmYKCiVbD2OJ2vUPgFniYSaKd1QTlDPdWTvjubEWPEofVlkim417Lqdmy1N5Q1BRcxYib4lSHpLBaF1BWiJMVW1l0AojnSAJN0azxum+gMKX72JEsk8nm36xH2hlib78f2Q4ZKLMY8QsQhMauAbsrjdNJc2ugGWrVlc/1DNErzQQvzK7j9TpGs6xSh98MNkIuLzUnhXtRKThRZsE0HXYb04rRON4U2ioTDh0imbaxk/HYgUedpDIWG6b0EyLiW51ikuwZaeux/L50UqjIlwULqgiu0vVJMIyFkgjc6YrmggFvSo7Z+PRyX//nY1nU5U2c0AKcDulHHHniskgEkqJCcVE7aRQW8uC6R+yHbuKlB5bPp69G1tB8rIMax5NLjOuXfnxN3XmQR+W/sL6Ebyv4oL4PAqCU9M37c0voIsp6xz5op8cE/yM3Ycmj9Jch1ngi5InQYs9lujMeF40/MQJbGswW2UMrX4ivlLvZzg1ilcmzNejL0jnbiP3DG1Ox3jXk1LYRNYFqp/iuzmgjJtBb+haflW6EUEX7MqptqiaKGCFarSSDwL+S1QeGSGk3/X2UxjUDazV4LmYu0BAyD6NYLs3c9kltui8r2pCIclUK5NQOA1UZrR8IP2QIemHje6uUAXYLAdauqhmJ9ImMWmMnwmlSi3l8JFqnRvSOYrl/keCNKMveLzbGvF+Nj1gFOs4iONIsccLxcE/C7dulmdsAj1xxFFhyfrLoF+MaKlMCp6sR3UfFv9AtipoDGIPfi9hbxmRanD/UYE0NklVLz4YqbWpP31igDOpYUEpX86PF+164nyvRLnc3M+nCKMMPq9HTSfV1F1B+AbioU1QlRjDo4rlk1DLCuFt3ZTiSsElbtKpQi1JfK/rhcQ/pTk76jOdBIYyN/h8zlyivgIwhbL5kjuK/KPORebcYSiE9HlH4v7QRP2ndH5InbT8wlmdjk/he3ZbVwdZ6PDmVTI7A2mmHUKktkhkf04QVTXjR6pw4Tk+FFWhYS6quhkPIDtpFWUlRtRzJTtzAfSxEWOnB3npQnBAOIxV2GIZV67g7tMpO5n34xNzmC+TDKq0FPyHIICMjANvtVWHC1W5KNd3cgWHYdggOU/knp0Z79JH7n5f/EmnIkFXFLHBSrho/aO877slQ88R34cHrsYqNPLaXpFpV6hZgflywxfqRWvnrQxHuMLciNPNVMQnJUJIaAU0Sp1Z4LqcnrJuFL1AZTizsmlihfP7DQUptgm0USSGpn9lpf+V2FLtePXpJhfXvmJYq/KoaWk97gF/wzrZLQ0Qq1hY+T0IuWEnirXxNwG8gvF+sDcthzwPmzLojs19zPnuSvr2vn+Tf5PelSek0+Ir5JQ0lGw+OzEAHcjOrVIsKacqIOscq8Ilrf2EAJ5PMAor8qo3f9cYG3ZkjnuYS4bdw+LNexx55/diYQji9ToXHb/Q4GMBY1sr0VbGnR4Bvftz5lG+a8ylg64Im3RdNMUQY4n/NHzBj4nskYGTnni2Mfi9eB6xSb5Qm/Gq1Zycjn7J8guS/mh/5HVHBoVrSlb02QwVzXSHpCdoiamD0EsOoQgD4tb3bwxy9i+0wpuY9qW48l6ZmNgxJRg6L6Yb9WLGG1ZIRYSxkd9Zps9fTFI0cCGeNiOOwvaUY88iBoZ6oedeeK2+a8MW+u9AqSuZtxBD9/mnph+evDf5yKP9vzg1X2nBzjWEFvs0B7+D502cnpLg0JIWNHAr+8T+s/ehz9dEQE0X3ODVj5x7wJ+XkRtb0vvLq0m7np/qhH+u39/yB+pEhpjQF+XJDb1ZEwDeqE9IvFHL2ZWY1kjIAt/UX2APHjUIHI36P/V1VoBKTwrbHm63H0mBF99TTywThcW2IZunoxCZTm4feasJ1Ua+D/JZsjhAUsPUPu0s4O4pRxhVSnzH3XX31bMSPzu15Hl9DtaS8+gFF17RCQZ3DW2oeSOxL7LWvJJTDSKoq4lpR66MCxin/v2IBZzv1L4VKBIAcA7IF7E3BFDglg+sAk3/3OUGFKY6ezX5ta6ELJxuH9T5/3m5S4zXvNGK8kJIxn9QX0TOGa5SL06nRnMybMIAch4FOa8LH2cxs7dZX72mGkTFzNH2J8dU6VcSaZdqRlFSlfDovctQG5C4Qp0eFpnWs5QHnTMjxlccwSh0XIXmUN+WUM7C96cOTBO009iOOQd9kA16xu3Tc5VJf8lfWxEAfOpROwIBkZrRSv5xnqiVgy/GI72ACviPJUBbGNzqlMWOUcULq5Ur39nxYG50YAqdujTqwDOWrueZMf8L5pvRJD63lxC+obxgpwKWTENYUCpOg4nUWjDqQGao08XxvIm/kLQ99MUfNyTWLYsKNEQ50RNKOweRfzf5yO+g1EQ/VUvCJemcIWDcgulT8GAEhjTOH1FfaApC4hQASAeB1O++ChfRMqrCB3gnKq+joNCyvCuC4Ln8yS9mekgefMzlBavEq0yzj5eoEPPoYyWb/1HdH2SaIDwlPuYPceawlyq/vc+oH0b6rJ9IZv3Pmdkyd1OJXRZF/P0Y/Ay35qw4OcRwO3v43+MmCJkEIh8goJ/QFbIAXF+jHtv/7itLnzRvyhujjWDRq8HhyHLFrp+Ur7w9yyXCAqh1YtaxKVazcA6CulpNH0ky33fmD+8Isc437CNP/2Ls3EaIYqpV3f2jqC54rS466i1lqGwfaiAaWDWXkD/mamLHQxmPa+R1t7ulsF1AOKQ0rz9RgNxsGO2i2NfjXdqccStxjTnxVGXIEi8pNB+BMlKsX1x1bGTUODPsBPT+DsHD+TG8sMaTUo+OGn3dquhQlpyc681A+pRfFGPZkmw2C0fb/kEgvZpMmbO/3NubzIrmD6Z2fwigKBT4ELCCwLeT5cizIJqY+me2DTmJ0N55u7WCm4d423We2aLcZEjDOfm4Cv5mK1KQmUudfX7dNr6V397BIFlki+zL1lUNKgfVBfIoz5TVBzaTmUr+I0T1i7Hp+iMOU24HsQKjMKpGfd9AG6nW59Vm7S/4ghPOcb3oDdsdMlp4jy9N2ksYG8BsBLZVxxYz/Ayy/r7RFYMhK5ONFyQX97wsA4f6JjirIstZnUMw7zQHnrQXF7Bo1zW8HrbjnivyVaNPE1n7byFubt1QpGhh4FNzfGR2sHMMIXGlGb4PUOoclAH87K3wh5KuklGvV8sA4s1v5Ff4Fi2Hv0wQ3eOly3TvXHsB+Xz8v94uoiysiZ7/R369i3XiOUCevLDcMl1CT0Am+QUxbMZkE8u992ekBRduQZMRzGyILzZ2ExfI5vLzf2ZwKbVCnfKFO1ic/+OFDMt2hu51xfkhRe2Mn/Q9ymX8V5453/+7L6+N9Cat3uL4dylKwnlnRg5MdBBYZaunOGS+MOi+IOLJf3m9ncGnsI9haa9H5m6/3sZivG2PGz1Cf9pD/9nCtI4djHpnXkBn26aHcHg1a9JRlE07Hn1j2D2ZCoBEnBlvqvx+QhW2Q6ikMk24TKKlqofCzf4h6reseWpCcNZum06iinPqdlFzdpSqBiITU5+gSF48DYi/mXQHaWQPje+Cb2O5IrRwz+o9XVzjmL7fE+hd98nohhH5pvqRVJJOgn1Vv4f8xidt80ScKg76OhaiYd/2ndxT2sqf6+CuoS/fds7xPjHp6N/z2KTgo9yVkpLXpJ7hyUOMVAFWqmU7evB++r5dikNL8LOQ4vbbQFNcH3Lo+r5e3b7TTP2zNtJFw/a2M6402zY/dIthXBFWLGd7SwVKqNO4CuFJJG56ZrtgEFWCWHHnSMTgJgLzrzWbtv9wFQqCbbvesfx33HrI52KHZ76D7U156YAx9C6aJP4uIut1K/dwDv4rqmAu0+RQQ8tWykZWkjUjX1tMMedwZdqGlKAepbtLrmcymVTpW/G/sfEf2YW6yJKvd4HWhhuTZ3Z0fSSSNfqdydybqUXPrPexEQG/MTqS61aMlRMuirWv2j51Ax/24sYhLsPOOdo4vj96Lefu1fsMAT5HJIcK0Yab8Hi/bGnisDI//AZY6k1SpUj6udkXTv9o7n+8j3oulUXEi6xOMForzjj9Ke1AgcCkSe4id3/wrMSGGtXg7HcknwcoKfMbvuY2WD2jhQHBjACYbH6DWiZ20nUvFAbnAyMGfIMUzc7016RIoyFioxfR48MipBEPaC5d5IAwNMnp/MTBaESbAOTx52TOcKUoYLMy2pG4iFYXZJQsORyDqR/jPKi9N0eNkE5XDJ/H5u+FFL+kj8kPTpAkX6ZLJZAKJ0L05s/6xWupMnFDq8Gf5Cd0b1Nz9Tbm73Ab6RDP76LCZo3ddnwQZc7fLWI3SpayPqhZOpmPk6bolmsh7cx/EfKYsu3F3FGblFlMgj93hpC/WwtGCRd8bEc/TpGEErpV4MHU8LvBmNZC8W6MC3YYiPpCpjqcqUrdN63VMZ/2x9rKAGxZRSRPk0sVhulutOfrMRvZuoRHzs78qMGnkuvCotHDr4Yah+pcgXJFezZDMOQxCn60jtJfgD4D2Y22mF9ZVmDkllFMeR9ElNVYwU1bR2glslJmg1ejRHgnA8+1FKKfAZXwgvSSoyQgDyZw3BkC0xcdko3qtnS/4b8iHbrT9D4AAOXQMVMOqpzRf9DNOoTW3oil8oalz0zyK6PT7V96uQtPtfB3W+IpLtk2TutYw8aSCTEP0rqtbxN6ApFi5UFyKDwWzQZOXjnmU/uAF7b1FgebupiJAgsMBoVN8imyDxLk/QfALmtq8chpCMOSKYxt/YwNdyM9QM+27A3B+x1Ws5QEtWEj67/IfN/HJHSs2UmUcTYQqB45B+VEKSIx57aGwL30Ul2K804vskfR8PEI36adM4MmPhV7KXyeAaD43nEuvrtSMLzW0i/mmBQTh4c6QW0AttAbXT1DuFsUNt0eKlHQV37KGMxwOIijh9LZyXvWKi3p++AcZL+vOJlSbk+F8cPjDNZzZRXV1+2KeNNsLmApiEeNbojMd2vcHvyBs7jYXtTVaoVGhiUBwc9AinCR4gMXCyqULjB7IjFtXbLOxpBnCxOkBS0oL0Cxd+RcWjMXkqURvPLAiGzXiirQKeoL3IL6r3Isq0My+kBwekspxZxXF0TVLSEYt4v+VqMJfXJUIjMqGx6cM+iGSaJnVFNuweJI5bp2MjgfpDlZyc5cQ9YCQN0YtO+Os9HxbTCirsLH4OkA2XbxBclGl3u0equrDun2lp+Hn33AK7oAHgL+L0MRjXzRAvSpuGi/yo8VeQai2LnVP+11mkVQfHY7SpSGMsqrnim0tovZMBuNRg2oR8FRaPWe+QiKXHrG8yQg9v75beANzKEW+rjcM2693zRplZM7bpHo96TetkXwjr86PfPReJd/GnWTAf8GSMb0P2nGtY0mn+ve7+2u3v4kqgA/SZ3g6NLS9AZD2QRMzMyjOL3MT+cemVjzieUTvFm31AJ9Yq2rrNM4nHVyeYO0Z1eQRb3evKaBjBAd6ixQwJ/tUYeMtHaH29BYQuD4WPQalcAowYtcg3xdI/2v3M9+0XoFlqqjhYn9NBitILml5otevCrYx6vFvT5J+S30ulOk+/+RW73uz02CXphQjeREEgDeZAp8biQjZC+JCSogFCNtDgeO99cZ3ZOUu1Dq93BoMv2zITAhsrtK1nZPT61JoSOC/Yv560mYrhURQYC3E4WoG6q+49t0EDMKad/0j6/BFOBxHtonULOuHsGjqIAtuxsWyIhxj5oWKtVX2ZlhESSqWx0opB82KurPESvRO6NNLFDbbKtpLera6gSpt/4Cmkcm87h/11by3i0zoIMNwnnrxFk39hV7EyTNokezKxMa1DkVNZJAZw7rE4sQqe0gY9AgboR2x/W0tJQE46/lPamDgnNAuDlewj6CsQTM1x7SskxSFlOUXQzYTHvN+9S+LDN2VZYq97/mpi9s4CRakA+7zk/1pGvR9pZXhTgS+bU+n8UxDLaqEaB1GU0jcTC84UTbIF5h707IX0vfBMqfvdLS4jwNVcJHputr0dOYu7zuhElz1ZL/PNC1FCXkZstyEaWqvq9oE7YkpP9511soeAW+jxlQFieWbM1qxDR4RmzDI0sC8ivE9v5F8KmBnsLiVlh6/s7oGGo26zJm3cQI2uXOH4zPLtAQ0ObGGp4aYz06/lcxHb+N3bJHEIp0gH0QPcS107KXDbkjuD8ug6yOrQXadEX14sRTBg6O5MJHt8ipZnA4vsOaeq3CVtPswXRqTF4V+v0bUCVeTQHB3XXhvuWh+ORvEexP8UjsG7lpq6kGFaA1q584CjhFLcSCYyS/vJpKr1mo7jj3KsKaydStHK6Y+FzXOT0YRdrVno0us7OhzyuMYW3R5E0MWybgJ+rODBdzm7dTTf6Php1If3hUtzKdCPFYBv+T58Tko8KO90H+j9dHylPsXVjfctjKy7Gnvg8vCkJdeTEwmhQVLqyGp/A5N/3dpcqEwPg9QsHLpVTiD/x45muvVoQmV3hOz5PfkXasOdntIUfPB4jXdFzWESskXhhkHPfngm7K99LTk2bmu6+finuKQnsD/gJtWETWjc9q9/iBqWmoVeDum/+oAKxFD4a7jdwkJqLdsbuAcUf387oho1xHhX/EIwYyjT/jG31SlJAadp8KCrRxmgs2T4Ms9L0mm+Kv9dW8hxFzQVM7ih2KFfqDr3ICOxVkprIiyidZvkjtuLtpd7Ohwl2XW5VFXPyRLYD+Cs2mp9U+UAzzn+X+zL4lSlBfSX66uCW0ERqzFp3RMwuSHEpAdr98fIHfz8m4giPtQ5pXbqZ2mG2EIGeykv4KhO9kdy1SezdwDjsj806hXKZJ/bfoiAgyux56yeXpaQTcbr+5nsY0NCIndUNKRiVMRE/N6cLHCsXIfEXefdoaWe/B+gS9fqnuv37QJGhtkBMn9MCyvDkBCw4xIODG38Jufs7BogHlT0L+VsFhBRnTDJjKQRI5R1a1tCo7ytowb8ofsNpQ3eihq9tmH0qUzWMGvzprddcPKCmk4lVkDHVKkKQy6P3CgBueyNkppLAk0UP5ixuv5dD/+x7lMw2HWCYmaqnGfqM+7VNdHOgAUfOjnOKTs5iIP+wEU39hTI94HujGL7+5TuHob7m0TC0YQqnbrDXt1BW2D73JuMZ7wBrY5THOHiSc8gpkhkDrus2uxUSrMbMWVi4Z91Ai6taf+IwIzsv5Dx82N0f9Icfcn11eu5QwBx+6Qw3vqfiCtXh5Bo3T9FtIgnQFOkys/CT9hT3T9uVkuP57A6uy0hVHwa58V/pBEVH3lXtlAAMSzVB1zN+PTfjdqzDDu+AYcjy0O+gzrR/3sYTpLChkgLG2EMShQdGCKhbgNwu0jtPHrXvYD+F1QUWc4Ywm+AP6DXExUC8Fp7M4UYYpRZ98ipajW4JyzbnRe9F6PmanZBLOCP8SYuk05uH59oirgn2wUF0okD4Ouca0NZXaeF5QR/IlJoG3Cn+pImQBUcNSy+xzyYyvjSxiLSQFTTTxPxfTDfTR7JHCMamkU64QDZMRASM06g7aTVy2ZKaIdL9i1R1TWbrh8x6W/vP6OG576+c0rJlMTd6pZA85y5CtAUIu3lvq9LH3fqVAdwPNWdJaMOkSuct6rxH3qHffikXK8l0ph81zDCbS4c61EQcgFoGdUCgUTT0R8iURtQWjBHGo5FuM3Nd1xwyAg9PXclb8ZoGaJqYuteyQ/HUXKlWVTp4rhvCYC+D2WnZAuvoNtmZkwvHnM+J6BJbX4/0sW85V+4a3cR9DoPCYNXYakPnT8Q8ScU1a4uybueDdTBqHHH65PtA14sIFjTH3v6R0t4r3F1O0m2KCAFFcXb01bs4aIBj1zDvHzkvYIkfpZUZNYpyYUyd5Ct8vf55AFRHhI2comeDzwK39909pgvzT6UFSJD70JhYP6yTyiaZqdEVyFaSY7ugfPdyEEm1XbaXprDngPZ82aaCM6m0appj0w+T/Vig7491+VVUORpf84U42mDVUllPMmUx1vd48NqBGnWQHdTvJwoI23qUEWMYuJ0vfsNt+W/cyrWEgaM7TkwoMERPe8eTBCToujM9tDwi1g5KEclz0/RUrYeJp/74u596zI0MfW17F8nqIGIEQ1AEKrghAdp7sfz5/2h8SBSoA2FhiFScmpia0ODPotuUydG+Zqd3sYfPVaUubZZQOjzdh4Qhfo3clOXyyf6PRUF2TF8ODMFDMSqFULJBUivIYUoUHVY1VLI9FbCyLaQBcvwCaP18RGHQms0AknxQ2GAhB92rmQ4zzOdkihbeNfo0n4MqSneCWCaJybUuI/KjH83R6kdBx4PFEjuUwUQEViLmywiILOlOVxn7douCSPJEDJkmmg4uyF4BVKYFRHjChlkCe8fON/1GmdBtSu6JLpNz0tVqI/J1cU1thvrh95FANE2uZMibRhhknOkW7kgsWwoypIlqyqd68OifRzI0v8/hmZlKK1b3SWQUa3vHSiwyRVPH/L8hMJnHqGBDW1kZPQmsQhXd08Nfz1IE23WEDWbxCSnuZeZcoZitneap/EEBzXzSLtAxPebaQYN0TyjNSIk59msnzW7OF7Hgp4T1NQK4LfOMu/9zaZuoRmhMc8J7FP85NgRhmUWqTrusE0faBFzBH2aFig2+VnS7NLmKZbnj4KNWAn78qbwxLfSOndYQbcFW8oOqe6jLGAoa6C7jTz6zaw+CoXJni9BDoiqlWtx58biQ8hxG+kmJN7zi4f4Lo4c0mZ4JStGfmGWAT/ZtHj2X7gC4h8kvLY3ds/jl9SNskmz3tdaxijePGDF+9DpF+pBsTtNNdGNz9DvunORgSyBURfJO0m13rbLLPOfO1fAxEtfaXQpvuCtkCEFSaO88xu8ePdt1jVRX1J58j52Ly3n2ngmiQN+/HRjSblar1FOmxosfGXYMDrXFMXwks5wz9y9FW6ROG2wqKeH4ZFmje1W2wiaSscOGqdWvWT5/bsm8Dsvt/Q9Cv2cFd9Dry7psyClWb02U5NztJWl0brA+JSwpo1aiz+wfUzq45azM7kLvrB9MiCveclLM63sRpGwZc+ZTJMnIe1jZXMkOVKpNW+ANn7jecpHOBwcQNTZxdcA5XeUIrzIlP/ln5Vp/vbCOug+JQIMWsFb/FZ+OmcZMea6l9+qacPMWZFMiOzMP1a9R1Y5U1+oX9EeP3uFhYtZzW+Hhr8xpDd9NJjEK9K7+j/EzPnbOlulSp19lHSSKg/Hw6KV+CRjsnnz6OCYp8pBqjc5ShR4Q8xgWI+5F0vLfx2SJtCnCEZkII9Dr2AnnPuwDfgaxO/5XRtCUCnqlb8xsUAWJ84QA7foxYYgGff4w8EQMOzQyYcoe7olN/LzCEhtoUC0VFkBezT8jtZAAKVAAvWV8S8BZ1GYdPbouzqnNnQDSEnv9J1xuiP/40+1+yDCUnCoPlJfTTL6cbIU6qJOV8GEot6PAc/Wg0hvMNTbW35A54m6sUb5PyWgD8Ymzsq+L+2x5TvfKF3a2i0Zyhi2CEUKGz3oWDeCUh64xzuN2FPHxMGDlYyS5tqyha0irPuTCMoanT7jLmde9BwtTIpiHnqTyrfzx4XGVG79qWFA3ZXpgExbwTcK8uK2EVZi6TMfw17J+9J06JzT7GnZRNg+1KuNiyaxLqJ/S2Z+uLLRE9a8g/qNCWO2vLNbH4EZ4szOv+32g+4ajY1VWoziOAD/U+gInh5AA43Fdjgp4TmHwsrYsDwqLj0L+UIyf81FLW5gnGYqcMj0HJCitpOJBdI1PmPnODO+jgAkVTL0cKW+oyW6WYOf+VoKRSZbRjDQkJ3b+QWuk0Vjl1f3iwDxpSQeLckMMB1tF8JXMxGYmikB+R577+D3wEFBySdUQAXXz4kNxIR+OPUATMK1HMe1c9GBLOwR430ROucK37E1wL5Lwntm41djnM7s/TtYq9lKhBx04G3d6SqAI3XJTo+0ihjQjwVxcGWOU+dCpI4zaeQkk5SlD6F5C6qUojfcAo6ALXyW6EbdqI4NObVLEzcUsM8b43T41vMz1rWmV7vQcxh4U6dLsFElgr98rIp9um7Pvhb7RVgV5Ntu2MPesAiL+Mv7SeEjcb+KmBnfAa8y7GGHyUfZVfdBdZeSS+WjG9jPNDVV36xynwa5O78zxQbwi/LgX/k5STjQU4TkPk23HqD9nf3mx8SMHPrX8zSiUuJrz/P5orEbSf97kWgveYfnPvStI30ZPPiaVhmr5tp0WIc4dGYUMCTNSmiWdy55oUl0YlJib3IUpxOQSwXCkwzBhQ+GazIq/WtGtU1rIzrSKKtkYgmNL+39OVu+4Z8ms3uCp6PToyOEoNACAbkI2V58G+5PEuKfMOQoDP3KBpvxDUJk+ZpMZV6jj1mj/YfrYODTuNK7/RyMKboEwBtEi1iNA6StsN2CaJ31Kflm0ki07+I6i/on2hyTXf5Ud0fpNQKK7B1pJrR58Kt1T9U+KDKaqj904+pn7YOLBRvVLVSYfAOV7WGoNNJGSGWB90m38OzqhoRHpnz3qcbIV8p9PEILdhXvESFERihSMF4434kA8R2ZUAT27j0Lli4HoZde8eEpYqB1Kf9KetojXmZbJnfIIIRQF/pCYlHxeaTTdmQFFlOneQAL5TFJGjble/zq/fe8tiiNTuVJKM/2vPyI0EoP6XQLyhyp+KZdyjC3Zp2vYlIE+m+7GNoxCllIzLNeQqrcZDvE0Sgn21drNhe2Rm4JzuQKVFowW1Ygwj5jJpk1jxTPihoVND7ztA4JJUFpkju1U+5xn3MabyPBtcZvvFKsvyfIdVKoYdbylPYg7OUSJHajYMsas2PBY4hXou0DRJmQt5dEsFZudjuNbjRfjBl8r010X+6JYRRol4RxozM3uP4us2w8foQDpyj7NXkaN3fefdDJ0n2PnpZYQv0bpzSH7UoXOBdLR178bPRQZWpI6kvFI8oRM7+X1RU/wngSqqbj3Wlw1Dtg9Iiy/9VJs5w5tvPmu6Zh5c2jwiCrgmtKmpkguM4Jemn1GyRUJ7mkCiMc+iRWwu9652+ZsC1/3WLVAXj37wK4f3oMEBFwplcWdijIrFoZJtLCU2ulK8W3xCUcGE5orgb4Td7ijYrIIdK2j4yZghp4dXa41CdczPl5PIdk49eb5a2ejOgeJlOp3trwTl1BluJ/g0mMgK9xFXauBIhKlLZP0x9GIbM00mJXdr+7Q2NqLqkX3ahp+IyV5eZNj1+ISxh6GlmuUppu+imFHyywjckRsPn79kcJQGR4OCyy3d6rvF2Hs+Gs5BMVnUDnnAngxfZT2H2bBtYV6KBKJzNx695IB806Zi1j3R7zUu+2W16PnWmRXPTuSTzJisMzSuCBdODum1I9LF9lHzfCoiygAXq97xorW6v2jvJ+aKxO1kz+u3VlnFNw7dQv8V0KK3Sa9zzevNjtwbZ8EdbJ4XAtjPSOUTknqFwQ7Sq1oYAIjcUJmxN0o8V8Pq4+Qx4G1VABPxy5VbQT4dpqtHzEhQW2oXmkYPfZaj9F4iY5LWR6n+tjBwJ2xXYakvKzRrwDvBCtUAhLCKuIxu7cgxWy+VkZ7K4ofZbJAA2of54OP/X2qrM6zpeNPWg9VZWK94zo0gDJD5Qi2OG4pXjxTS+JPJpXcZmuiJzt51eP/Fz9X/iQmdscvo2WrFKs0QxNkunDPw230uX+JPQEdX7qGAG/EXmNuYA/EqBZ1DKQKb2EPNeaIHNDQcKb40F73MOvedVXiVOxoOLY/8h4kNNZu/LBenOR1TCcYQp0XN+JeBV0olcpaVEl1Y38O6UTcCjjs7wYt9i9dZ6pMUTUdMgMx9jlqsSmkmqrMHixCUGrAedgT5jKUGhcD/iVqGrUM7C6ib9pV/yrBb3krL0vuMhXe2Dm8JpIolQtMEB7oAcWFXIAceSw5x6t6ba+0PB5U8BbsujGwkHfYrpAc63Q67OQrCRFucdjCMx4JLzWdHdYEAsvhPhh3fDgJShEN48z5RTJFG2N+lfIi7reQbJbV+UCDgvsDFhqiVFyPAVl6XFl/dXtTzCgxOqYVpIZ+/t2hDde3kPgi//jLFbVzCsz3eotUhDAUAja+h6nibtIpR6vlU03cHjB7gVOwqixvpDDuF+fTfv4qNV6u9KhbmJG4eAz4RVYvLyIKF0jDXpr/yBvJkm8MDzamEdAkQ7lSxInFAc7IdnA7aILfdIJ0EPOQLsGgW8Cplagyuyn8SVoAzxTDyF0UVB3TRpvqw9TWQz1WYjysx5KZb2EGZAIzAZjA8lJ8vHoalPYB9DVnkZi6uV95jndCtxdE0ZwQtgJ+2B3z0nn4I7AVIS4ttQU372Datpdn9VkhwPVEHszTRSTSNob0ZfDuHUUQiRwcqcRzPDVWp97mPfTDV0ZuPkZ+ClydKcXvNkUTxp1NRDnXTIV5qYbNC3+qJUSXGlKJvPNwdADTP4IGuRoZjvH5MYfFrWu81HgFlAH4BzL7z/Bki0nhFYEeHWeSzoAKNvWI1sBk1nGCMlM4442yBzIqys3er0v6aAPkGMyKGLOdUmiKH3gQSA/QjOhRSe5iXCpLDLrCtuQpyWpc0Wzkh7qJAg4dZh5XcJE7dhxYx+9vV59T1Tjmgy7Z03temuA8Ypl7qLp+yvtcQFpz5SM/EhxQou8MzwZNaDL8ZzI8sjAnS+yuR6DxP9nR7LbV4AbqZOQxoA7zDXnd1uDvpGy/Ey8np4P0/U2dSjJVf+f9EVDhTbnGEwhMDka/NmwHIuGPsaJNSxoA5q4XkKshaSxV9iX7x0ioFGjnN5fMrm+PUmHRB91U+63jTOpw2wF+RNEsJqc1jUvqWhfvnp2CEJo7I32pLLPQdCvE3H4tiaEIpLE6EId1GJ76OQ+kBRtJLSzDlFyKkVO0MsYbufXoCCrpDzNc9oM8w37WsgjIQXyK7MYFu1JCdK+Q0dHXop7pszWFHSfUOaKZW6cubEkiqO5NHjnMSClqLhbPJOFDU63rqbUzBa0VvHBP0l7vd1eo96ip/6hoYjwltv01Kj3ai22d97pejmD4oRzMv7YPirSsGU9D4w+6g5SkNXjMdgzXkH8AqC4RTxZwRtoNzU8qXDAi/ZofBx0MDIjUAP196dHuGzBB3JxtKy6U1UBP+nKKg9DalQIQlAWe1HicZWU2JHLIe7l1D6X64Ll7vnffZCmS5qAYh/uZR+LJq31cpNEYMfmNqcJDglW6pQKw2kS5DsTQzPzMVQJsItvjTUklXiNyd2ucqNamaJjm9N0LmCcGkQrLqtCuBAeRJZx9Jb6dQFXoY4EgkVPM0d9cIFjgSKUIT1Pn3Ck8wB7IluUkI9Gyp7Z8n3oh13DY9b+mugHtddrRU0fA2nbkCuKs7m63NpIZ+bkAvPEoC+mHeIj8ZhX2YVYjfg2Q/jTIs1pcCyaiuCBVUD2KNpXDYZG0QQoJJ1YZpYiKmi+AIbVmU/NsTm7563WoeiYg5PWDMVLjAacuQla17FzumRUZGyyl/H8IfAOArbTbbLVPJVFA1VCM+pFDkPj4nTq5vE2jtD7AiAZn+xZ9kLifMwM2TbwWuJF+jSbz7jCjR2ScgJrMytxodDTsUruhp/QpwsptkUoqBsXN+2UdgBhsBLD6wINRhSG0kW9mO7wlv7PSKhVv2+cWJ3QvK2jVKc+JCkzkGt1nA9FjIb0otronPBIbNQk2jxR0AjCANT0wmq0IS5gh6cKsvKUAA=" alt="Atlas Cloud 3D Trading Engine" />
-    <div class="hero-bg-vignette"></div>
-    <div class="lap-sheen"></div>
-    <div class="track-sweep"></div>
-    <canvas id="scene"></canvas>
-
-    <!-- EXACT DEXCODERS HEADER WITH ATLAS CLOUD + ORIGINAL DOCK LOGO -->
-    <nav class="nav">
-      <div class="nav-left brand" data-go="inicio">
-        <svg viewBox="0 0 120 120" width="26" height="26" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="120" height="120" rx="24" fill="#111216"/><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="2.4" stroke-linecap="round"/><circle cx="46" cy="90" r="3.4" fill="#F4F1EA"/></svg>
-        <div><strong>Atlas</strong><span class="thin"> Cloud</span></div>
-      </div>
-
-      <div class="nav-pill">
-        <button class="nav-btn on" data-go="inicio">Inicio</button>
-        <button class="nav-btn" data-go="planes">Planes</button>
-        <button class="nav-btn" data-go="motores">Motores</button>
-        <button class="nav-btn" data-go="compania">Compañía</button>
-        <button class="nav-btn" data-go="faq">FAQ</button>
-        <button class="nav-btn" data-go="soporte">Soporte</button>
-      </div>
-
-      <div class="nav-right-spacer"></div>
-    </nav>
-
-    <div class="views">
-      <!-- 1. INICIO -->
-      <section class="view active" id="view-inicio">
-        <div class="hero-box">
-          <h1 class="headline">
-            Super Inteligente <span class="hi">IA</span><br/>
-            Potenciado <span class="hi">Trading BOT</span>
-          </h1>
-          <p class="sub">
-            Trading simple, seguro y líquido en Spot, Futuros y OTC con el motor cuantitativo de Atlas Cloud.
-          </p>
-        </div>
-      </section>
-
-      <!-- 2. PLANES -->
-      <section class="view" id="view-planes">
-        <div class="panel-wrap">
-          <div>
-            <div class="sec-eyebrow">Acceso y modos</div>
-            <h2 class="sec-title">Planes Atlas Cloud</h2>
-            <p class="sec-sub">Empieza probando en modo DEMO sin riesgo y escala cuando tu estrategia y tu Worker estén listos.</p>
-          </div>
-          <div class="grid-3">
-            <div class="card">
-              <div class="card-tag">Inicio</div>
-              <h3>Demo Sandbox</h3>
-              <p>Ideal para validar señales en vivo, calibrar parámetros y probar el panel de rendimiento con datos reales de mercado.</p>
-              <ul>
-                <li>Acceso a Spot y Futuros en vivo</li>
-                <li>Worker en modo `dry_run: true`</li>
-                <li>Sin arriesgar capital real</li>
-              </ul>
-            </div>
-            <div class="card">
-              <div class="card-tag">Activo</div>
-              <h3>Atlas Pro</h3>
-              <p>Configuración completa de bots multi-confluencia con conexión a IQ Option, ExNova o Quotex (SSID en memoria).</p>
-              <ul>
-                <li>Gestión de riesgo diaria estricta</li>
-                <li>Métricas honestas de historial</li>
-                <li>Extensión OTC v15 sincronizada</li>
-              </ul>
-            </div>
-            <div class="card">
-              <div class="card-tag">24/7</div>
-              <h3>Worker Dedicado</h3>
-              <p>Ejecución continua e independiente en tu PC o VPS sin depender de tener pestañas del navegador abiertas.</p>
-              <ul>
-                <li>Baja latencia de análisis M1 / M5</li>
-                <li>Logs transparentes en tiempo real</li>
-                <li>Control total de tus llaves</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. MOTORES -->
-      <section class="view" id="view-motores">
-        <div class="panel-wrap">
-          <div>
-            <div class="sec-eyebrow">Arquitectura</div>
-            <h2 class="sec-title">Motores Cuantitativos</h2>
-            <p class="sec-sub">Tres módulos separados para lectura de liquidez, filtros de tendencia y ejecución automatizada.</p>
-          </div>
-          <div class="grid-3">
-            <div class="card">
-              <div class="card-tag">Spot</div>
-              <h3>Live Feed Dual</h3>
-              <p>Lectura de velas japonesas y ticker en tiempo real usando <code>data-api.binance.vision</code> más respaldo directo en navegador.</p>
-            </div>
-            <div class="card">
-              <div class="card-tag">Futuros</div>
-              <h3>Estructura Intradía</h3>
-              <p>Filtros de momentum (RSI, EMA, MACD, Bollinger) y rupturas de volatilidad con control de riesgo/beneficio.</p>
-            </div>
-            <div class="card">
-              <div class="card-tag">OTC</div>
-              <h3>Confluencia & Worker</h3>
-              <p>Evaluación multi-confluencia de velas en <code>atlas_worker.py</code> separada de la interfaz web para máxima estabilidad.</p>
-            </div>
-          </div>
-          <div style="margin-top:8px;">
-            <div class="sec-eyebrow">Mercados y brókers integrados</div>
-            <div class="grid-3" style="margin-top:10px;">
-              <div class="card"><div class="card-tag">Directo</div><h3>IQ Option</h3><p>Opciones Binarias · Digitales · Modo DEMO y REAL separado.</p></div>
-              <div class="card"><div class="card-tag">Directo</div><h3>ExNova</h3><p>Conexión rápida de 1 solo intento seguro en memoria.</p></div>
-              <div class="card"><div class="card-tag">SSID</div><h3>Quotex & Binance</h3><p>Sesión Quotex en memoria y datos públicos Binance Live.</p></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. COMPAÑÍA -->
-      <section class="view" id="view-compania">
-        <div class="panel-wrap">
-          <div>
-            <div class="sec-eyebrow">Rojas Corporation</div>
-            <h2 class="sec-title">Atlas Cloud</h2>
-            <p class="sec-sub">Construimos herramientas de trading directas, rápidas y transparentes. Sin tasas de éxito inventadas ni promesas falsas.</p>
-          </div>
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-tag">Transparencia</div>
-              <h3>Métricas 100% reales</h3>
-              <p>Cada número del panel de Rendimiento y Wallet proviene exclusivamente de operaciones registradas. Cuando no hay datos, muestra `0`.</p>
-            </div>
-            <div class="card">
-              <div class="card-tag">Seguridad</div>
-              <h3>Sesiones aisladas</h3>
-              <p>Las credenciales y tokens SSID de Quotex se mantienen en memoria y nunca se muestran en texto público.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. FAQ -->
-      <section class="view" id="view-faq">
-        <div class="panel-wrap">
-          <div>
-            <div class="sec-eyebrow">Preguntas frecuentes</div>
-            <h2 class="sec-title">Respuestas Directas</h2>
-          </div>
-          <div class="faq-item open">
-            <button class="faq-q">¿Cómo entro a iniciar sesión o registrarme? <span class="ico">−</span></button>
-            <div class="faq-a">Haz clic en <b>INICIAR SESIÓN</b> o <b>REGISTRARSE</b> en la esquina superior derecha para abrir tu acceso real de Atlas Cloud.</div>
-          </div>
-          <div class="faq-item">
-            <button class="faq-q">¿El bot opera con la web cerrada? <span class="ico">+</span></button>
-            <div class="faq-a">Sí, mediante el <b>Worker 24/7 independiente</b> (`atlas_worker.py`) corriendo en tu PC o servidor VPS.</div>
-          </div>
-          <div class="faq-item">
-            <button class="faq-q">¿Qué brókers son compatibles? <span class="ico">+</span></button>
-            <div class="faq-a">IQ Option, ExNova (login directo) y Quotex mediante token SSID en memoria.</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. SOPORTE -->
-      <section class="view" id="view-soporte">
-        <div class="panel-wrap">
-          <div>
-            <div class="sec-eyebrow">Soporte</div>
-            <h2 class="sec-title">Asistencia Técnica</h2>
-            <p class="sec-sub">Ayuda directa con la instalación del Worker, la extensión OTC v15 y la configuración de tu workspace.</p>
-          </div>
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-tag">Acceso</div>
-              <h3>Tu cuenta Atlas Cloud</h3>
-              <p>Usa los botones superiores derechos <b>INICIAR SESIÓN</b> o <b>REGISTRARSE</b> para entrar al panel completo.</p>
-            </div>
-            <div class="card" id="supportWaCard">
-              <div class="card-tag">Contacto</div>
-              <h3>Canal directo</h3>
-              <p>Soporte para despliegue en Linux, Windows y sincronización con GitHub.</p>
-            </div>
-          </div>
-        </div>
-      </section>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg viewBox="0 0 120 120" width="18" height="18"><polygon points="56,17 64,17 86,74 75,74" fill="#F4F1EA"/><path d="M 58 19 L 35 70 C 33 76 39 78 42 72 C 51 54 78 52 88 68 C 96 82 86 101 68 102 C 56 103 48 96 46 90" fill="none" stroke="#F4F1EA" stroke-width="4" stroke-linecap="round"/><circle cx="46" cy="90" r="4" fill="#F4F1EA"/></svg>
+      </span>
+      ATLAS CLOUD
     </div>
-  </div>
+    <nav class="nav-links">
+      <a class="nav-link active" href="#inicio">Inicio</a>
+      <a class="nav-link" href="#como-funciona">Cómo funciona</a>
+      <a class="nav-link" href="#beneficios">Beneficios</a>
+      <a class="nav-link" href="#comparativa">Comparativa</a>
+      <a class="nav-link" href="#faq">FAQ</a>
+    </nav>
+  </header>
+
+  <section class="hero" id="inicio">
+    <div class="sphere-wrap" aria-hidden="true">
+      <div class="orbit"></div>
+      <div class="orbit-2"><span class="orbit-dot"></span></div>
+      <div class="sphere-core"></div>
+    </div>
+
+    <div class="hero-top">
+      <div class="eyebrow">Atlas Cloud · Trading Quant &amp; IA</div>
+      <h1 class="hero-title">Gestiona tus estrategias<br><span>con disciplina real</span></h1>
+    </div>
+
+    <div class="hero-bottom">
+      <div class="hero-kpis">
+        <div><div class="kpi-num">100%</div><div class="kpi-lbl">Datos reales en vivo</div></div>
+        <div><div class="kpi-num">3</div><div class="kpi-lbl">Spot · Futuros · OTC</div></div>
+        <div><div class="kpi-num">24/7</div><div class="kpi-lbl">Worker independiente</div></div>
+      </div>
+      <div class="hero-cta-box">
+        <p class="hero-desc">
+          Analiza velas cerradas en tiempo real, valida confluencia multi-factor y supervisa BOTs en modo DEMO o señales REAL sin métricas inventadas.
+        </p>
+        <div class="btn-row">
+          <a class="btn-primary" href="#como-funciona">Ver cómo funciona →</a>
+          <a class="btn-ghost" href="#comparativa">Comparativa</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="como-funciona">
+    <div class="sec-head">
+      <div class="sec-pill">Paso a paso</div>
+      <h2 class="sec-h2">Una forma clara de operar con ATLAS</h2>
+      <p class="sec-p">Sin promesas irreales ni configuraciones oscuras: tres pasos directos para empezar en DEMO y auditar cada decisión.</p>
+    </div>
+    <div class="steps-stage">
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">01</div>
+          <div class="step-t">Crea tu cuenta</div>
+          <div class="step-d">Regístrate arriba a la derecha. Tu sesión, memoria y preferencias quedan aisladas en SQLite/Supabase con RLS.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">02</div>
+          <div class="step-t">Configura tu BOT o análisis</div>
+          <div class="step-d">Elige par, temporalidad, vencimiento y gestión de riesgo. El motor evalúa únicamente velas cerradas.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">03</div>
+          <div class="step-t">Audita cada señal</div>
+          <div class="step-d">Revisa puntaje, acuerdo entre factores, régimen de mercado y resultado en Wallet y Perfil.</div>
+        </div>
+      </div>
+      <svg class="steps-arc" viewBox="0 0 1100 120" preserveAspectRatio="none">
+        <path d="M 0 100 Q 520 12 1100 84" fill="none" stroke="rgba(129,140,248,0.42)" stroke-width="1.6"/>
+        <circle cx="340" cy="54" r="4" fill="#93C5FD"/>
+        <circle cx="720" cy="52" r="4" fill="#FDBA74"/>
+      </svg>
+    </div>
+  </section>
+
+  <section class="section" id="beneficios">
+    <div class="sec-head">
+      <div class="sec-pill">Beneficios</div>
+      <h2 class="sec-h2">Lo que nos diferencia</h2>
+      <p class="sec-p">Arquitectura enfocada en claridad, verificación y control del riesgo desde el primer día.</p>
+    </div>
+    <div class="ben-grid">
+      <div class="ben-card">
+        <div class="ben-ico">01</div>
+        <div class="ben-t">Motor multi-factor sin repaint</div>
+        <div class="ben-d">Tendencia EMA/ADX, MACD, RSI, Bollinger, estocástico, ROC y rechazo de vela evaluados solo al cierre.</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-ico">02</div>
+        <div class="ben-t">Filtro de mercado lateral</div>
+        <div class="ben-d">Detecta rangos sucios con ADX y Choppiness Index real para evitar entradas en serrucho.</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-ico">03</div>
+        <div class="ben-t">Cero P/L inventado</div>
+        <div class="ben-d">Cada operación en Wallet, Perfil y Rendimiento sale exclusivamente de registros reales o simulaciones DEMO etiquetadas.</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-ico">04</div>
+        <div class="ben-t">Guardarraíles de riesgo</div>
+        <div class="ben-d">Pérdida máxima diaria, una simulación abierta por bot, pausa automática a Atención y control de martingala.</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-ico">05</div>
+        <div class="ben-t">Voz natural de ATLAS</div>
+        <div class="ben-d">Asistente hablado con ritmo calmado ajustable (Pausada, Natural, Ágil) y limpieza fonética para términos de trading.</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-ico">06</div>
+        <div class="ben-t">Seguridad en memoria</div>
+        <div class="ben-d">Contraseñas con PBKDF2-HMAC-SHA256, tokens SSID solo en memoria y sin almacenamiento de claves compartidas en disco.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="comparativa">
+    <div class="sec-head">
+      <div class="sec-pill">Comparativa</div>
+      <h2 class="sec-h2">¿Cómo se compara ATLAS?</h2>
+    </div>
+    <div class="cmp-wrap">
+      <table class="cmp">
+        <thead>
+          <tr>
+            <th>Característica</th>
+            <th class="hi">Cuando operas con ATLAS</th>
+            <th>Operando sin sistema</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Evaluación en velas cerradas</td><td class="hi"><span class="yes">Sí · Anti-repaint</span></td><td class="no">Entradas impulsivas</td></tr>
+          <tr><td>Filtro de mercado lateral (Choppiness/ADX)</td><td class="hi"><span class="yes">Automático</span></td><td class="no">Manual / subjetivo</td></tr>
+          <tr><td>Desglose auditable por señal</td><td class="hi"><span class="yes">Score, factores y régimen</span></td><td class="no">Sin registro</td></tr>
+          <tr><td>Límite diario de pérdida</td><td class="hi"><span class="yes">Pausa a Atención</span></td><td class="no">Depende del ánimo</td></tr>
+          <tr><td>Simulación DEMO separada de REAL</td><td class="hi"><span class="yes">Siempre etiquetada</span></td><td class="no">Mezclada</td></tr>
+          <tr><td>Watchlist y heatmap en vivo</td><td class="hi"><span class="yes">Integrado en Inicio</span></td><td class="no">Varias pestañas</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="preview-cta">
+      <div class="sec-pill">Panel en vivo</div>
+      <h2 class="sec-h2">Comienza hoy con ATLAS</h2>
+      <p class="sec-p" style="max-width:520px;margin:10px auto 0 auto;">Haz clic en <b>Iniciar Sesión</b> o <b>Registrarse</b> en la esquina superior derecha para abrir tu panel.</p>
+      <div class="mock-frame">
+        <div class="mock-top">
+          <span>ATLAS · Vista de Inicio y Analítica</span>
+          <span style="color:#4ADE80;">● Binance Live Feed</span>
+        </div>
+        <div class="mock-grid">
+          <div class="mock-box">
+            <div style="font-size:11px;color:#64748B;">Estado del motor</div>
+            <div style="font-size:20px;font-weight:700;color:#F8FAFC;margin:4px 0 12px 0;">Multi-Factor</div>
+            <div style="font-size:11.5px;color:#94A3B8;line-height:1.7;">
+              <div>• Spot &amp; Futuros</div>
+              <div>• Escáner visual OTC</div>
+              <div>• Wallet &amp; Perfil Radar</div>
+            </div>
+          </div>
+          <div class="mock-box">
+            <svg viewBox="0 0 420 96" width="100%" height="96" style="display:block;">
+              <defs><linearGradient id="mG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22C55E" stop-opacity="0.28"/><stop offset="100%" stop-color="#22C55E" stop-opacity="0"/></linearGradient></defs>
+              <line x1="0" y1="24" x2="420" y2="24" stroke="rgba(148,163,184,0.10)"/>
+              <line x1="0" y1="56" x2="420" y2="56" stroke="rgba(148,163,184,0.10)"/>
+              <path d="M 0 78 L 40 66 L 80 70 L 125 48 L 165 54 L 210 34 L 255 40 L 300 22 L 350 28 L 420 12 L 420 96 L 0 96 Z" fill="url(#mG)"/>
+              <path d="M 0 78 L 40 66 L 80 70 L 125 48 L 165 54 L 210 34 L 255 40 L 300 22 L 350 28 L 420 12" fill="none" stroke="#22C55E" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <div class="sec-head">
+      <div class="sec-pill">FAQ</div>
+      <h2 class="sec-h2">Preguntas frecuentes</h2>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item open">
+        <button class="faq-q">¿El motor garantiza ganancias? <span class="ico">−</span></button>
+        <div class="faq-a">No. Ningún sistema puede prometer aciertos constantes. ATLAS prioriza confluencia, filtros de régimen y gestión del riesgo para operar menos y con criterio verificable.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q">¿Qué diferencia hay entre DEMO y REAL? <span class="ico">+</span></button>
+        <div class="faq-a">En DEMO el worker abre y liquida operaciones simuladas usando precios reales de mercado. En REAL solo registra señales; la ejecución en bróker requiere sesión web conectada.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q">¿Cómo funciona el worker 24/7? <span class="ico">+</span></button>
+        <div class="faq-a">Los BOTs se guardan en SQLite (`data/atlas_bots.db`) y un hilo en segundo plano los evalúa al cierre de cada vela mientras el servidor permanezca encendido.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>© ATLAS Cloud · Rojas Corporation</span>
+    <span id="supportWaFoot">Herramienta de análisis y automatización. El trading conlleva riesgo financiero.</span>
+  </footer>
 
   <script>
     (function(){
-      // --- 1. SPA TABS ---
-      const views = document.querySelectorAll('.view');
-      const navBtns = document.querySelectorAll('.nav-btn');
-      function goView(name){
-        views.forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
-        navBtns.forEach(b => b.classList.toggle('on', b.dataset.go === name));
-      }
-      document.querySelectorAll('[data-go]').forEach(el => {
-        el.addEventListener('click', () => goView(el.dataset.go));
-      });
       document.querySelectorAll('.faq-q').forEach(btn => {
         btn.addEventListener('click', () => {
           const item = btn.parentElement;
@@ -2679,99 +2639,16 @@ if st.session_state["user"] is None:
           btn.querySelector('.ico').textContent = isOpen ? '−' : '+';
         });
       });
-
       const waHref = "__WA_HREF__";
       if (waHref) {
-        const c = document.getElementById('supportWaCard');
-        if (c) {
+        const f = document.getElementById('supportWaFoot');
+        if (f) {
           const a = document.createElement('a');
           a.href = waHref; a.target = '_blank';
-          a.textContent = 'Abrir WhatsApp →';
-          a.style.cssText = 'display:inline-block;margin-top:14px;color:#B8DCE4;font-size:13px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,0.22);padding:8px 16px;border-radius:4px;';
-          c.appendChild(a);
+          a.textContent = 'Soporte WhatsApp →';
+          a.style.cssText = 'color:#7DD3FC;font-weight:600;margin-left:12px;';
+          f.appendChild(a);
         }
-      }
-
-      // --- 2. ULTRA-LIGHT 60FPS SPARKS & GLASS PARTICLES OVER 8K WEBP BACKDROP ---
-      const cv = document.getElementById("scene");
-      const ctx = cv.getContext("2d", { alpha: true });
-      let W = 0, H = 0, dpr = 1;
-      function resize(){
-        dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        W = Math.max(320, window.innerWidth);
-        H = Math.max(240, window.innerHeight);
-        cv.width = Math.round(W * dpr);
-        cv.height = Math.round(H * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-      resize();
-      let rt = null;
-      window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 90); });
-
-      // Subtle drifting translucent data particles rising from the laptop screen area
-      const sparks = Array.from({ length: 22 }, (_, i) => ({
-        phase: i / 22,
-        spread: (Math.sin(i * 3.7) * 0.5),
-        speed: 0.08 + (i % 5) * 0.018,
-        size: 1.8 + (i % 3) * 1.1,
-        isCube: i % 4 === 0
-      }));
-
-      let rafId = null, paused = false;
-      const t0 = performance.now();
-      function frame(now){
-        if (paused) return;
-        const t = (now - t0) * 0.001;
-        ctx.clearRect(0, 0, W, H);
-
-        // Anchor roughly over the laptop screen in the WebP backdrop
-        const lx = W * 0.65;
-        const ly = H * 0.55;
-
-        for (let i = 0; i < sparks.length; i++) {
-          const sp = sparks[i];
-          const life = (sp.phase + t * sp.speed) % 1;
-          const x = lx + sp.spread * W * 0.16 + Math.sin(t * 0.8 + i) * 12;
-          const y = ly + H * 0.05 - life * H * 0.24;
-          const a = Math.sin(life * Math.PI) * 0.72;
-          ctx.globalAlpha = a;
-          if (sp.isCube) {
-            ctx.strokeStyle = "rgba(220, 245, 252, 0.85)";
-            ctx.fillStyle = "rgba(180, 228, 240, 0.16)";
-            ctx.lineWidth = 0.9;
-            const s = sp.size * 1.8;
-            ctx.fillRect(x - s/2, y - s/2, s, s);
-            ctx.strokeRect(x - s/2, y - s/2, s, s);
-          } else {
-            ctx.fillStyle = "rgba(235, 248, 255, 0.9)";
-            ctx.fillRect(x, y, sp.size, sp.size);
-          }
-        }
-        ctx.globalAlpha = 1;
-        rafId = requestAnimationFrame(frame);
-      }
-
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
-          paused = true;
-          if (rafId) cancelAnimationFrame(rafId);
-        } else {
-          paused = false;
-          rafId = requestAnimationFrame(frame);
-        }
-      });
-      rafId = requestAnimationFrame(frame);
-
-      // Silky 60fps mouse parallax (GPU translate3d only)
-      const bgImg = document.querySelector('.hero-bg-img');
-      if (bgImg) {
-        let tx = 0, ty = 0;
-        window.addEventListener('mousemove', (e) => {
-          const rx = (e.clientX / Math.max(1, W)) - 0.5;
-          const ry = (e.clientY / Math.max(1, H)) - 0.5;
-          tx = -rx * 14; ty = -ry * 10;
-          bgImg.style.transform = `scale(1.04) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-        }, { passive: true });
       }
     })();
   </script>
@@ -2779,7 +2656,7 @@ if st.session_state["user"] is None:
 </html>
 """.replace("__WA_HREF__", _wa_href)
 
-            components.html(_hero_html, height=900, scrolling=False)
+            components.html(_hero_html, height=900, scrolling=True)
 
         elif cur_lt == "habla":
             st.markdown(
@@ -4574,47 +4451,269 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
     # --- VISTA DE PERFIL ---
 
 if st.session_state["active_view"] == "profile":
+    import html as _html_p
     _p_av_b64 = user.get("avatar_b64", "")
     _p_av_em = user.get("avatar", "🦊")
     if _p_av_b64:
-        _p_av_html = f'<img src="data:image/png;base64,{_p_av_b64}" style="width:62px;height:62px;border-radius:999px;object-fit:cover;border:2px solid rgba(56,189,248,0.45);box-shadow:0 0 24px rgba(56,189,248,0.22);"/>'
+        _p_av_html = f'<img src="data:image/png;base64,{_p_av_b64}" style="width:74px;height:74px;border-radius:999px;object-fit:cover;border:1px solid #2A2D35;"/>'
     else:
-        _p_av_html = f'<div style="width:62px;height:62px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:1.85rem;background:linear-gradient(135deg,rgba(56,189,248,0.22),rgba(236,72,153,0.18));border:1px solid rgba(56,189,248,0.38);">{_p_av_em}</div>'
-    _p_created = user.get("created_at", "—")
-    _p_hdr = f'<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:18px 22px;margin-bottom:14px;border-radius:14px;background:linear-gradient(135deg,rgba(11,17,29,0.92),rgba(15,24,42,0.82));border:1px solid rgba(148,163,184,0.16);box-shadow:0 16px 40px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,255,255,0.06);"><div style="display:flex;align-items:center;gap:16px;">{_p_av_html}<div><div style="font-size:0.68rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#38BDF8;margin-bottom:2px;">Perfil · Atlas Cloud</div><div style="font-size:1.32rem;font-weight:700;color:#F8FAFC;letter-spacing:-0.025em;">{user["name"]}</div><div style="font-size:0.80rem;color:#94A3B8;font-variant-numeric:tabular-nums;">{user["email"]} · Miembro desde {_p_created}</div></div></div><div style="padding:5px 12px;border-radius:999px;font-size:0.72rem;font-weight:600;color:#7DD3FC;background:rgba(56,189,248,0.10);border:1px solid rgba(56,189,248,0.30);">Cuenta Activa · Rojas Corporation</div></div>'
-    st.markdown(_p_hdr, unsafe_allow_html=True)
-    st.markdown('<div class="bento-white-card" style="padding:18px 22px;">', unsafe_allow_html=True)
-    st.subheader("Personalización de Avatar y Cuenta")
+        _p_av_html = f'<div style="width:74px;height:74px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:2.1rem;background:#16181D;border:1px solid #2A2D35;">{_p_av_em}</div>'
 
-    new_name = st.text_input("Editar nombre", value=user["name"])
-    new_avatar = st.selectbox(
-        "Elige tu avatar",
-        options=AVATAR_OPTIONS,
-        index=AVATAR_OPTIONS.index(user.get("avatar", "🦊")) if user.get("avatar", "🦊") in AVATAR_OPTIONS else 0,
+    _p_created = _html_p.escape(str(user.get("created_at", "—"))[:10])
+    _p_name = _html_p.escape(str(user.get("name", "Trader")))
+    _p_email = _html_p.escape(str(user.get("email", "")))
+    _p_mode = st.session_state.get("broker_acct_mode", "DEMO")
+    _p_ops_raw = list(st.session_state.get("atlas_ops_log", []))
+
+    # Merge any settled DEMO trades from bot_worker bots if available
+    try:
+        from core.bot_worker import load_bots as _lb_p
+        _p_bots = _lb_p(user.get("email", ""))
+    except Exception:
+        _p_bots = st.session_state.get("atlas_bots", [])
+    _p_bot_closes = []
+    for _bt in _p_bots:
+        for _cv in (_bt.get("closes") or []):
+            _p_bot_closes.append({
+                "activo": _bt.get("par", "BTCUSDT"),
+                "cuenta": _bt.get("cuenta", "DEMO"),
+                "pnl": float(_cv),
+                "fecha": _bt.get("last_refreshed", "—"),
+                "estado": "BOT DEMO" if str(_bt.get("cuenta", "DEMO")).upper() == "DEMO" else "BOT",
+                "tf": _bt.get("tf", "5m"),
+            })
+    _p_all_ops = list(reversed(_p_ops_raw)) + _p_bot_closes
+    _p_total = len(_p_all_ops)
+    _p_wins = [float(o.get("pnl", 0)) for o in _p_all_ops if float(o.get("pnl", 0)) > 0]
+    _p_losses = [abs(float(o.get("pnl", 0))) for o in _p_all_ops if float(o.get("pnl", 0)) < 0]
+    _p_decided = len(_p_wins) + len(_p_losses)
+    _p_wr = (len(_p_wins) / _p_decided * 100.0) if _p_decided > 0 else 0.0
+    _p_avg_win = (sum(_p_wins) / len(_p_wins)) if _p_wins else 0.0
+    _p_avg_loss = (sum(_p_losses) / len(_p_losses)) if _p_losses else 0.0
+    _p_net = sum(float(o.get("pnl", 0)) for o in _p_all_ops)
+    _p_avg_ret = (_p_net / _p_total) if _p_total > 0 else 0.0
+    _p_rr = (_p_avg_win / _p_avg_loss) if _p_avg_loss > 0 else (2.0 if _p_avg_win > 0 else 0.0)
+
+    # Compute 5-axis radar values normalized 0..1 (honest baseline when 0 trades)
+    import math as _math_p
+    _r_trades = min(1.0, _p_total / 50.0)
+    _r_rr = min(1.0, _p_rr / 3.0)
+    _r_dd = max(0.08, 1.0 - min(0.92, _p_avg_loss / max(1.0, _p_avg_win + _p_avg_loss))) if _p_decided else 0.15
+    _r_wr = (_p_wr / 100.0) if _p_decided else 0.15
+    _r_ret = max(0.10, min(1.0, 0.5 + (_p_avg_ret / 50.0))) if _p_total else 0.15
+    _radar_vals = [_r_trades if _p_total else 0.15, _r_rr if _p_decided else 0.15, _r_dd, _r_wr, _r_ret]
+
+    def _pent_pts(vals, radius=74.0, cx=120.0, cy=108.0):
+        pts = []
+        for idx, v in enumerate(vals):
+            ang = -_math_p.pi / 2 + idx * (2 * _math_p.pi / 5)
+            pts.append(f"{cx + _math_p.cos(ang) * radius * v:.1f},{cy + _math_p.sin(ang) * radius * v:.1f}")
+        return " ".join(pts)
+
+    _grid_1 = _pent_pts([1.0] * 5)
+    _grid_2 = _pent_pts([0.66] * 5)
+    _grid_3 = _pent_pts([0.33] * 5)
+    _data_poly = _pent_pts(_radar_vals)
+    _axes_svg = ""
+    for _idx in range(5):
+        _ang = -_math_p.pi / 2 + _idx * (2 * _math_p.pi / 5)
+        _x2 = 120.0 + _math_p.cos(_ang) * 74.0
+        _y2 = 108.0 + _math_p.sin(_ang) * 74.0
+        _axes_svg += f'<line x1="120" y1="108" x2="{_x2:.1f}" y2="{_y2:.1f}" stroke="#23262E" stroke-width="1"/>'
+
+    st.markdown(
+        """
+        <style>
+        .tt-shell {
+            background: #0A0B0D;
+            border: 1px solid #1E2026;
+            border-radius: 16px;
+            padding: 22px 24px;
+            color: #F3F4F6;
+        }
+        .tt-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 9px; border-radius: 5px;
+            background: #15171C; border: 1px solid #262932;
+            font-size: 0.68rem; font-weight: 600; color: #C9CDD6;
+            letter-spacing: 0.04em; text-transform: uppercase;
+        }
+        .tt-card {
+            background: #101114; border: 1px solid #1F2229;
+            border-radius: 12px; padding: 14px 16px; margin-bottom: 10px;
+        }
+        .tt-stat {
+            background: #101114; border: 1px solid #1F2229;
+            border-radius: 10px; padding: 13px 15px;
+        }
+        .tt-stat-lbl { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.08em; color: #7C828E; text-transform: uppercase; }
+        .tt-stat-val { font-size: 1.25rem; font-weight: 700; color: #F9FAFB; margin-top: 4px; font-variant-numeric: tabular-nums; }
+        .tt-track { position: relative; height: 6px; background: #1B1D24; border-radius: 999px; margin-top: 10px; overflow: hidden; }
+        .tt-fill { height: 100%; border-radius: 999px; background: #E5E7EB; }
+        .tt-fill-g { height: 100%; border-radius: 999px; background: #22C55E; }
+        .tt-fill-r { height: 100%; border-radius: 999px; background: #EF4444; }
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
-    uploaded_av = st.file_uploader("O sube tu propia foto de perfil (PNG/JPG)", type=["png", "jpg", "jpeg"])
 
-    col_sv, col_bk = st.columns(2)
-    with col_sv:
-        if st.button("Guardar cambios", type="primary", use_container_width=True):
-            b64_data = user.get("avatar_b64", "")
-            if uploaded_av is not None:
-                img = Image.open(uploaded_av).convert("RGB")
-                img.thumbnail((200, 200))
-                buf = io.BytesIO()
-                img.save(buf, format="PNG")
-                b64_data = base64.b64encode(buf.getvalue()).decode("utf-8")
-            update_user_profile(user["email"], new_name, new_avatar, b64_data)
-            st.session_state["user"]["name"] = new_name.strip()
-            st.session_state["user"]["avatar"] = new_avatar
-            st.session_state["user"]["avatar_b64"] = b64_data
-            st.success("Perfil actualizado.")
-            st.rerun()
-    with col_bk:
-        if st.button("Volver al Tablero", use_container_width=True):
-            st.session_state["active_view"] = "dashboard"
-            st.rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
+    st.markdown('<div class="tt-shell">', unsafe_allow_html=True)
+    _pc_left, _pc_right = st.columns([0.62, 0.38], gap="large")
+
+    with _pc_left:
+        st.markdown(
+            f"""<div style="display:flex;align-items:center;gap:18px;margin-bottom:18px;">
+              {_p_av_html}
+              <div>
+                <div style="font-size:1.45rem;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">{_p_name}</div>
+                <div style="font-size:0.80rem;color:#7C828E;margin-top:2px;">{_p_email} · Miembro desde {_p_created}</div>
+                <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;">
+                  <span class="tt-badge">Atlas Cloud</span>
+                  <span class="tt-badge">{_p_mode}</span>
+                  <span class="tt-badge">{_p_total} Trades</span>
+                </div>
+              </div>
+            </div>""",
+            unsafe_allow_html=True,
+        )
+
+        _tab_trades, _tab_edit = st.tabs(["Mis Trades", "Editar perfil"])
+        with _tab_trades:
+            _pf_col1, _pf_col2, _pf_col3, _ = st.columns([0.22, 0.24, 0.26, 0.28])
+            _p_flt = st.session_state.get("profile_trade_flt", "Recientes")
+            with _pf_col1:
+                if st.button("Recientes", key="pf_flt_rec", type="primary" if _p_flt == "Recientes" else "secondary", use_container_width=True):
+                    st.session_state["profile_trade_flt"] = "Recientes"; st.rerun()
+            with _pf_col2:
+                if st.button("Rentables", key="pf_flt_win", type="primary" if _p_flt == "Rentables" else "secondary", use_container_width=True):
+                    st.session_state["profile_trade_flt"] = "Rentables"; st.rerun()
+            with _pf_col3:
+                if st.button("Con pérdida", key="pf_flt_los", type="primary" if _p_flt == "Con pérdida" else "secondary", use_container_width=True):
+                    st.session_state["profile_trade_flt"] = "Con pérdida"; st.rerun()
+
+            _filtered_ops = _p_all_ops
+            if _p_flt == "Rentables":
+                _filtered_ops = [o for o in _p_all_ops if float(o.get("pnl", 0)) > 0]
+            elif _p_flt == "Con pérdida":
+                _filtered_ops = [o for o in _p_all_ops if float(o.get("pnl", 0)) < 0]
+
+            if not _filtered_ops:
+                st.markdown(
+                    '<div class="tt-card" style="text-align:center;padding:28px 18px;color:#7C828E;">'
+                    '<div style="font-size:0.95rem;color:#D1D5DB;font-weight:600;margin-bottom:4px;">Sin operaciones registradas en este filtro</div>'
+                    '<div style="font-size:0.78rem;">Activa un BOT en DEMO o guarda una operación en Rendimiento para construir tu historial y el gráfico radar.</div>'
+                    '</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                for _op in _filtered_ops[:8]:
+                    _sym_o = _html_p.escape(str(_op.get("activo", "BTCUSDT")))
+                    _pnl_o = float(_op.get("pnl", 0))
+                    _dt_o = _html_p.escape(str(_op.get("fecha", "—")))
+                    _st_o = _html_p.escape(str(_op.get("estado", _op.get("cuenta", "CERRADA"))))
+                    _col_o = "#22C55E" if _pnl_o >= 0 else "#EF4444"
+                    _pts_o = "0,30 18,26 36,28 54,18 72,20 90,10 110,8" if _pnl_o >= 0 else "0,10 18,14 36,12 54,22 72,19 90,28 110,32"
+                    _ico_txt = _sym_o.replace("/", "")[:3].upper()
+                    st.markdown(
+                        f"""<div class="tt-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+                          <div style="display:flex;align-items:center;gap:12px;">
+                            <div style="width:32px;height:32px;border-radius:8px;background:#181A20;border:1px solid #2A2E38;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;color:#E5E7EB;">{_ico_txt}</div>
+                            <div>
+                              <div style="font-size:0.94rem;font-weight:700;color:#F9FAFB;">{_sym_o}</div>
+                              <div style="font-size:0.74rem;color:#7C828E;font-variant-numeric:tabular-nums;">{_dt_o} · <span style="color:{_col_o};font-weight:600;">{_pnl_o:+.2f} USD</span></div>
+                            </div>
+                          </div>
+                          <div style="display:flex;align-items:center;gap:16px;">
+                            <svg viewBox="0 0 110 38" width="96" height="34" style="display:block;">
+                              <polyline points="{_pts_o}" fill="none" stroke="{_col_o}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span class="tt-badge">{_st_o}</span>
+                          </div>
+                        </div>""",
+                        unsafe_allow_html=True,
+                    )
+
+        with _tab_edit:
+            st.markdown('<div class="tt-card">', unsafe_allow_html=True)
+            new_name = st.text_input("Editar nombre", value=user["name"])
+            new_avatar = st.selectbox(
+                "Elige tu avatar",
+                options=AVATAR_OPTIONS,
+                index=AVATAR_OPTIONS.index(user.get("avatar", "🦊")) if user.get("avatar", "🦊") in AVATAR_OPTIONS else 0,
+            )
+            uploaded_av = st.file_uploader("O sube tu propia foto de perfil (PNG/JPG)", type=["png", "jpg", "jpeg"])
+            col_sv, col_bk = st.columns(2)
+            with col_sv:
+                if st.button("Guardar cambios", type="primary", use_container_width=True):
+                    b64_data = user.get("avatar_b64", "")
+                    if uploaded_av is not None:
+                        img = Image.open(uploaded_av).convert("RGB")
+                        img.thumbnail((200, 200))
+                        buf = io.BytesIO()
+                        img.save(buf, format="PNG")
+                        b64_data = base64.b64encode(buf.getvalue()).decode("utf-8")
+                    update_user_profile(user["email"], new_name, new_avatar, b64_data)
+                    st.session_state["user"]["name"] = new_name.strip()
+                    st.session_state["user"]["avatar"] = new_avatar
+                    st.session_state["user"]["avatar_b64"] = b64_data
+                    st.success("Perfil actualizado.")
+                    st.rerun()
+            with col_bk:
+                if st.button("Volver al Inicio", use_container_width=True):
+                    st.session_state["active_view"] = "home_ui"
+                    st.rerun()
+            st.markdown("</div>", unsafe_allow_html=True)
+
+    with _pc_right:
+        _radar_note = "Datos reales" if _p_decided > 0 else "Sin historial aún"
+        st.markdown(
+            f"""<div class="tt-card" style="padding:16px 16px 10px 16px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <span style="font-size:0.74rem;color:#9CA3AF;">Perfil de desempeño</span>
+                <span style="font-size:0.68rem;color:#6B7280;">{_radar_note}</span>
+              </div>
+              <svg viewBox="0 0 240 216" width="100%" style="max-height:220px;display:block;margin:0 auto;">
+                <polygon points="{_grid_1}" fill="none" stroke="#22252E" stroke-width="1"/>
+                <polygon points="{_grid_2}" fill="none" stroke="#1B1E25" stroke-width="1"/>
+                <polygon points="{_grid_3}" fill="none" stroke="#1B1E25" stroke-width="1"/>
+                {_axes_svg}
+                <polygon points="{_data_poly}" fill="rgba(229,231,235,0.14)" stroke="#E5E7EB" stroke-width="1.5"/>
+                <text x="120" y="20" text-anchor="middle" fill="#6B7280" font-size="8.2" font-weight="600">TRADES TOTALES</text>
+                <text x="206" y="84" text-anchor="middle" fill="#6B7280" font-size="8.2" font-weight="600">RIESGO/BEN.</text>
+                <text x="184" y="188" text-anchor="middle" fill="#6B7280" font-size="8.2" font-weight="600">DRAWDOWN</text>
+                <text x="58" y="188" text-anchor="middle" fill="#6B7280" font-size="8.2" font-weight="600">WIN RATE</text>
+                <text x="34" y="84" text-anchor="middle" fill="#6B7280" font-size="8.2" font-weight="600">RETORNO</text>
+              </svg>
+            </div>""",
+            unsafe_allow_html=True,
+        )
+
+        _c1, _c2 = st.columns(2, gap="small")
+        with _c1:
+            st.markdown(f'<div class="tt-stat"><div class="tt-stat-lbl">Avg. Win</div><div class="tt-stat-val" style="color:#4ADE80;">${_p_avg_win:,.2f}</div></div>', unsafe_allow_html=True)
+        with _c2:
+            st.markdown(f'<div class="tt-stat"><div class="tt-stat-lbl">Avg. Loss</div><div class="tt-stat-val" style="color:#F87171;">${_p_avg_loss:,.2f}</div></div>', unsafe_allow_html=True)
+
+        _ret_pct_bar = max(4, min(100, round(50 + _p_avg_ret))) if _p_total else 0
+        _ret_cls = "tt-fill-g" if _p_avg_ret >= 0 else "tt-fill-r"
+        st.markdown(
+            f'<div class="tt-stat" style="margin-top:8px;">'
+            f'<div class="tt-stat-lbl">Avg. Return</div>'
+            f'<div class="tt-stat-val">{_p_avg_ret:+.2f} USD</div>'
+            f'<div class="tt-track"><div class="{_ret_cls}" style="width:{_ret_pct_bar}%;"></div></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="tt-stat" style="margin-top:8px;">'
+            f'<div class="tt-stat-lbl">Win Rate</div>'
+            f'<div class="tt-stat-val">{_p_wr:.2f}%</div>'
+            f'<div class="tt-track"><div class="tt-fill" style="width:{_p_wr:.1f}%;"></div></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown('</div>', unsafe_allow_html=True)
     st.stop()
 
 
@@ -4644,13 +4743,13 @@ if st.session_state["active_view"] == "home_ui":
         candles = []
         vols = []
         tickers = {}
-        rk = _bget("/api/v3/klines", {"symbol": "BTCUSDT", "interval": "1h", "limit": 60}, timeout=6)
+        rk = _bget("/api/v3/klines", {"symbol": "BTCUSDT", "interval": "1h", "limit": 64}, timeout=6)
         if rk:
             for row in rk:
                 dt_lbl = _dt_vx.utcfromtimestamp(int(row[0]) / 1000.0).strftime("%d %b %H:%M")
                 candles.append([float(row[1]), float(row[4]), float(row[3]), float(row[2]), dt_lbl])
                 vols.append(float(row[5]))
-        syms = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT")
+        syms = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "ADAUSDT", "AVAXUSDT")
         batch = _bget("/api/v3/ticker/24hr", {"symbols": _json_vx.dumps(list(syms), separators=(",", ":"))}, timeout=6)
         if isinstance(batch, list):
             for dj in batch:
@@ -4659,38 +4758,18 @@ if st.session_state["active_view"] == "home_ui":
                     tickers[sym] = {
                         "price": float(dj.get("lastPrice", 0)),
                         "chg": float(dj.get("priceChangePercent", 0)),
+                        "chgAbs": float(dj.get("priceChange", 0)),
                         "high": float(dj.get("highPrice", 0)),
                         "low": float(dj.get("lowPrice", 0)),
                         "qvol": float(dj.get("quoteVolume", 0)),
                     }
         return candles, vols, tickers
 
-    @st.cache_data(ttl=45, show_spinner=False)
-    def _fetch_vx_sparks():
-        sp = {}
-        for sym in ("ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT"):
-            rs = _bget("/api/v3/klines", {"symbol": sym, "interval": "1h", "limit": 20}, timeout=4)
-            if isinstance(rs, list) and len(rs) > 1:
-                sp[sym] = [float(r[4]) for r in rs]
-        return sp
-
     _vx_candles, _vx_vols, _vx_ticks = _fetch_vx_live()
-    _vx_sparks = _fetch_vx_sparks()
-    _ops_h = st.session_state.get("atlas_ops_log", [])
-    _wins_h = sum(1 for o in _ops_h if float(o.get("pnl", 0)) > 0)
-    _losses_h = sum(1 for o in _ops_h if float(o.get("pnl", 0)) < 0)
-    _has_ops = (_wins_h + _losses_h) > 0
-    _wr_pct = round((_wins_h / (_wins_h + _losses_h)) * 100.0, 1) if _has_ops else 0.0
-
     _init_json = _json_vx.dumps({
         "candles": _vx_candles,
-        "vols": _vx_vols[-22:],
+        "vols": _vx_vols,
         "ticks": _vx_ticks,
-        "sparks": _vx_sparks,
-        "hasOps": _has_ops,
-        "wins": _wins_h,
-        "losses": _losses_h,
-        "wr": _wr_pct,
     })
 
     components.html(
@@ -4699,148 +4778,152 @@ if st.session_state["active_view"] == "home_ui":
         <html><head><meta charset="utf-8"/>
         <style>
           *{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}}
-          html,body{{background:transparent;color:#F3F5EF;overflow:hidden;}}
-          .monitor{{
-            border-radius:18px;padding:16px 18px 15px 18px;
-            background:
-              radial-gradient(ellipse at 50% -15%, rgba(184,255,60,0.08) 0%, transparent 48%),
-              #040504;
-            border:1px solid rgba(255,255,255,0.075);
-            box-shadow:0 26px 65px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,255,255,0.05);
+          html,body{{background:transparent;color:#E5E7EB;overflow:hidden;}}
+          .shell{{
+            background:#070B14;
+            border:1px solid #182235;
+            border-radius:16px;
+            padding:12px;
+            box-shadow:0 20px 50px rgba(0,0,0,0.65);
           }}
-          .top-row{{
-            display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;
+          .chart-card{{
+            background:#050811;
+            border:1px solid #162033;
+            border-radius:12px;
+            overflow:hidden;
           }}
-          .lbl{{font-size:10.5px;color:#737D6C;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;display:flex;align-items:center;gap:8px;}}
-          .live-dot{{color:#B8FF3C;font-size:9.5px;font-weight:800;letter-spacing:0.06em;}}
-          @keyframes atlasB{{0%,100%{{transform:scale(0.92);}}50%{{transform:scale(1.1);}}}}
-          .px-line{{display:flex;align-items:baseline;gap:10px;margin-top:2px;}}
-          .px{{font-size:30px;font-weight:700;letter-spacing:-0.03em;color:#F6F9F2;}}
-          .chg{{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;}}
-          .up{{color:#B8FF3C;background:rgba(184,255,60,0.11);border:1px solid rgba(184,255,60,0.26);}}
-          .dn{{color:#FB7185;background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.26);}}
-          .tfs{{display:flex;gap:5px;align-items:center;}}
-          .tf{{
-            font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;
-            background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:#86907E;
+          .toolbar{{
+            display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+            padding:8px 12px;border-bottom:1px solid #131C2E;background:#080D18;
           }}
-          .tf.on{{background:#F3F5EF;color:#050605;border-color:#F3F5EF;}}
-          .chart-box{{position:relative;width:100%;height:268px;}}
+          .tb-group{{display:flex;align-items:center;gap:5px;}}
+          .sym-pill{{
+            display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:6px;
+            background:#0F172A;border:1px solid #223047;color:#F8FAFC;font-size:12px;font-weight:700;
+          }}
+          .tf-btn{{
+            padding:4px 8px;border-radius:5px;font-size:11px;font-weight:600;color:#8292AC;
+            background:transparent;border:1px solid transparent;cursor:pointer;
+          }}
+          .tf-btn:hover{{color:#E5E7EB;background:#11192A;}}
+          .tf-btn.on{{color:#FFFFFF;background:#162238;border-color:#263754;}}
+          .sep{{width:1px;height:16px;background:#1A2438;margin:0 4px;}}
+          .px-info{{display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums;}}
+          .px-big{{font-size:16px;font-weight:700;color:#F8FAFC;}}
+          .px-chg{{font-size:11px;font-weight:600;}}
+          .up{{color:#4ADE80;}} .dn{{color:#F87171;}}
+          .live-dot{{font-size:10px;font-weight:600;color:#4ADE80;letter-spacing:0.04em;}}
+
+          .chart-body{{display:flex;height:360px;}}
+          .rail{{
+            width:38px;border-right:1px solid #131C2E;background:#070B14;
+            display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:10px;
+          }}
+          .rail-btn{{
+            width:26px;height:26px;border-radius:6px;border:1px solid transparent;background:transparent;
+            color:#6B7A94;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;
+          }}
+          .rail-btn:hover{{color:#E5E7EB;background:#111827;}}
+          .rail-btn.on{{color:#38BDF8;background:#0F1E33;border-color:#1E3A5F;}}
+          .cv-wrap{{position:relative;flex:1;min-width:0;}}
           #tip{{
-            display:none;position:absolute;top:6px;left:8px;pointer-events:none;
-            background:rgba(8,10,8,0.94);border:1px solid rgba(184,255,60,0.3);
-            border-radius:8px;padding:4px 9px;font-size:10px;color:#E7EFE0;
+            display:none;position:absolute;top:10px;left:12px;pointer-events:none;
+            background:rgba(7,11,20,0.94);border:1px solid #24324B;border-radius:7px;
+            padding:5px 10px;font-size:10.5px;color:#E2E8F0;font-variant-numeric:tabular-nums;
           }}
-          /* Bright white pill slider directly under hero chart (exact photo detail) */
-          .slider{{margin:8px 0 14px 0;height:4px;border-radius:999px;background:rgba(255,255,255,0.06);position:relative;}}
-          .thumb{{position:absolute;left:36%;width:28%;height:100%;border-radius:999px;background:#F3F5EF;box-shadow:0 0 12px rgba(243,245,239,0.55);}}
 
-          /* Exact 4-column lower deck from the monitor photo */
-          .deck{{display:grid;grid-template-columns:1.12fr 1fr 1.05fr 0.98fr;gap:11px;}}
-          .col-stack{{display:flex;flex-direction:column;gap:9px;}}
-          .card{{
-            background:#0A0C09;border:1px solid rgba(255,255,255,0.06);
-            border-radius:12px;padding:11px 12px;overflow:hidden;
+          .deck{{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin-top:12px;}}
+          .panel{{
+            background:#050811;border:1px solid #162033;border-radius:12px;padding:12px 14px;
           }}
-          .ct{{font-size:10px;color:#737D6C;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}}
-          .ac-row{{display:flex;justify-content:space-between;align-items:center;}}
-          .ac-l{{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;color:#EEF2EA;}}
-          .ico{{width:20px;height:20px;border-radius:5px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);color:#B8FF3C;font-size:9.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}}
-          .ac-px{{font-size:14px;font-weight:700;color:#F3F5EF;margin-top:2px;letter-spacing:-0.02em;}}
-          .kv{{font-size:19px;font-weight:700;color:#F3F5EF;letter-spacing:-0.02em;}}
-          .gwrap{{display:flex;flex-direction:column;align-items:center;justify-content:center;}}
-          .gpct{{font-size:20px;font-weight:800;color:#F3F5EF;margin-top:-22px;letter-spacing:-0.02em;}}
-          .gsub{{font-size:9.5px;color:#737D6C;font-weight:600;margin-top:2px;}}
-          .hl2{{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%;margin-top:12px;}}
-          .hp{{background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.055);border-radius:8px;padding:6px 7px;text-align:center;}}
-          .hpl{{font-size:9px;color:#6E7867;font-weight:600;}}
-          .hpv{{font-size:11px;color:#EBF2E4;font-weight:700;margin-top:2px;}}
-          .wrow{{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.048);cursor:pointer;}}
-          .wrow:last-child{{border-bottom:none;padding-bottom:2px;}}
-          .wrow:hover{{opacity:0.9;}}
-          .wl{{display:flex;align-items:center;gap:8px;}}
-          .ws{{font-size:11.2px;font-weight:700;color:#EEF2EA;}}
-          .wn{{font-size:9px;color:#687260;}}
-          .wr{{text-align:right;}}
-          .wp{{font-size:11.2px;font-weight:700;color:#F3F5EF;}}
+          .panel-head{{
+            display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;
+          }}
+          .panel-title{{font-size:12.5px;font-weight:700;color:#F8FAFC;display:flex;align-items:center;gap:7px;}}
+          table.wl{{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;}}
+          table.wl th{{
+            text-align:left;font-size:10px;font-weight:600;color:#64748B;text-transform:uppercase;
+            letter-spacing:0.05em;padding:5px 6px 7px 6px;border-bottom:1px solid #131C2E;
+          }}
+          table.wl th.r, table.wl td.r{{text-align:right;}}
+          table.wl tr.wrow{{cursor:pointer;border-bottom:1px solid #0E1525;}}
+          table.wl tr.wrow:hover{{background:#0C1322;}}
+          table.wl tr.wrow.active{{background:#101B30;}}
+          table.wl td{{padding:7px 6px;color:#CBD5E1;}}
+          .ico{{
+            width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
+            font-size:9px;font-weight:800;color:#FFF;margin-right:7px;vertical-align:middle;
+          }}
+          .hex-legend{{display:flex;justify-content:center;gap:12px;font-size:10px;color:#6B7A94;margin-top:4px;}}
+          .hex-legend span{{display:inline-flex;align-items:center;gap:4px;}}
+          .ldot{{width:7px;height:7px;border-radius:50%;display:inline-block;}}
         </style></head><body>
-        <div class="monitor">
-          <!-- TOP: FULL-WIDTH JAPANESE CANDLESTICK CHART -->
-          <div class="top-row">
-            <div>
-              <div class="lbl"><span style="width:14px;height:14px;border-radius:50%;display:inline-block;background:radial-gradient(circle at 32% 30%,#E0F2FE,#38BDF8 45%,#0369A1);box-shadow:0 0 10px rgba(56,189,248,0.65);animation:atlasB 2.4s ease-in-out infinite;"></span> <span id="sym_title">BTC / USDT</span> <span class="live-dot" id="feed_lbl">● CONECTANDO...</span></div>
-              <div class="px-line">
-                <span class="px" id="main_px">—</span>
-                <span class="chg up" id="main_chg">+0.00%</span>
+        <div class="shell">
+          <div class="chart-card">
+            <div class="toolbar">
+              <div class="tb-group">
+                <span class="sym-pill" id="sym_pill">BTC / USDT</span>
+                <span class="sep"></span>
+                <button class="tf-btn" data-tf="1m">1M</button>
+                <button class="tf-btn" data-tf="5m">5M</button>
+                <button class="tf-btn" data-tf="15m">15M</button>
+                <button class="tf-btn on" data-tf="1h">1H</button>
+                <button class="tf-btn" data-tf="4h">4H</button>
+                <button class="tf-btn" data-tf="1d">1D</button>
+                <span class="sep"></span>
+                <button class="tf-btn on" id="btn_mode_candle" title="Velas">Velas</button>
+                <button class="tf-btn" id="btn_mode_line" title="Línea">Línea</button>
+                <button class="tf-btn on" id="btn_ema" title="EMA 20/50">f EMA</button>
+              </div>
+              <div class="px-info">
+                <span class="px-big" id="main_px">—</span>
+                <span class="px-chg up" id="main_chg">+0.00%</span>
+                <span class="live-dot" id="feed_lbl">● LIVE</span>
               </div>
             </div>
-            <div class="tfs" id="tfs">
-              <span class="tf" data-tf="15m">15m</span>
-              <span class="tf on" data-tf="1h">1H</span>
-              <span class="tf" data-tf="4h">4H</span>
-              <span class="tf" data-tf="1d">1D</span>
+            <div class="chart-body">
+              <div class="rail">
+                <button class="rail-btn on" id="r_cross" title="Cursor">+</button>
+                <button class="rail-btn on" id="r_ema" title="EMA 20/50">ƒ</button>
+                <button class="rail-btn" id="r_sr" title="Soporte / Resistencia">≡</button>
+                <button class="rail-btn on" id="r_vol" title="Volumen">▮</button>
+                <button class="rail-btn" id="r_mode" title="Cambiar velas/línea">∿</button>
+                <button class="rail-btn" id="r_refresh" title="Actualizar">↻</button>
+              </div>
+              <div class="cv-wrap">
+                <canvas id="jc" style="width:100%;height:360px;display:block;"></canvas>
+                <div id="tip"></div>
+              </div>
             </div>
           </div>
 
-          <div class="chart-box">
-            <canvas id="jc" width="1120" height="268" style="width:100%;height:268px;display:block;"></canvas>
-            <div id="tip"></div>
-          </div>
-          <div class="slider"><div class="thumb"></div></div>
-
-          <!-- BOTTOM: EXACT 4-COLUMN DECK FROM THE PHOTO -->
           <div class="deck">
-            <!-- Col 1: 3 stacked asset sparkline cards -->
-            <div class="col-stack">
-              <div class="card">
-                <div class="ac-row"><span class="ac-l"><span class="ico">E</span> ETH</span><span id="c_eth" class="chg up">+0%</span></div>
-                <div class="ac-px" id="p_eth">—</div>
-                <canvas id="sp_eth" width="220" height="28" style="width:100%;height:26px;margin-top:3px;"></canvas>
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">Watchlist <span style="font-size:10px;color:#64748B;font-weight:500;">(clic para cambiar gráfico)</span></div>
+                <span style="font-size:10px;color:#64748B;">Binance 24h</span>
               </div>
-              <div class="card">
-                <div class="ac-row"><span class="ac-l"><span class="ico">S</span> SOL</span><span id="c_sol" class="chg up">+0%</span></div>
-                <div class="ac-px" id="p_sol">—</div>
-                <canvas id="sp_sol" width="220" height="28" style="width:100%;height:26px;margin-top:3px;"></canvas>
-              </div>
-              <div class="card">
-                <div class="ac-row"><span class="ac-l"><span class="ico">X</span> XRP</span><span id="c_xrp" class="chg up">+0%</span></div>
-                <div class="ac-px" id="p_xrp">—</div>
-                <canvas id="sp_xrp" width="220" height="28" style="width:100%;height:26px;margin-top:3px;"></canvas>
-              </div>
+              <table class="wl">
+                <thead>
+                  <tr><th>Symbol</th><th class="r">Last</th><th class="r">Change</th><th class="r">Change %</th></tr>
+                </thead>
+                <tbody id="wl_body"></tbody>
+              </table>
             </div>
 
-            <!-- Col 2: Volume bars + Volatility range wave -->
-            <div class="col-stack">
-              <div class="card" style="flex:1;">
-                <div class="ct"><span>Volumen 24h</span><span style="color:#B8FF3C;">LIVE</span></div>
-                <div class="kv" id="v_kpi">—</div>
-                <canvas id="vbars" width="220" height="72" style="width:100%;height:70px;margin-top:6px;display:block;"></canvas>
+            <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;">
+              <div class="panel-head">
+                <div class="panel-title" id="hex_title">BTC · Mapa de calor</div>
+                <span style="font-size:10px;color:#64748B;">64 velas</span>
               </div>
-              <div class="card" style="flex:1;">
-                <div class="ct"><span>Rango 24h</span><span>Máx–Mín</span></div>
-                <div class="kv" id="r_kpi">—</div>
-                <canvas id="sp_bnb" width="220" height="50" style="width:100%;height:48px;margin-top:6px;display:block;"></canvas>
+              <canvas id="hexcv" style="width:100%;height:205px;display:block;"></canvas>
+              <div class="hex-legend">
+                <span><i class="ldot" style="background:#FACC15;"></i>+Fuerte</span>
+                <span><i class="ldot" style="background:#F97316;"></i>+Mod</span>
+                <span><i class="ldot" style="background:#DC2626;"></i>Mixto</span>
+                <span><i class="ldot" style="background:#4C1D95;"></i>-Mod</span>
+                <span><i class="ldot" style="background:#1E293B;"></i>-Bajo</span>
               </div>
-            </div>
-
-            <!-- Col 3: Double-arc radial gauge + 2 mini boxes -->
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
-              <div class="ct"><span id="g_title">Posición 24h</span><span style="color:#B8FF3C;">●</span></div>
-              <div class="gwrap">
-                <canvas id="gauge" width="200" height="112" style="width:190px;height:106px;display:block;"></canvas>
-                <div class="gpct" id="g_pct">50.0%</div>
-                <div class="gsub" id="g_sub">Precio vs rango 24h</div>
-                <div class="hl2">
-                  <div class="hp"><div class="hpl" id="g_ll">Mín 24h</div><div class="hpv" id="g_lv">—</div></div>
-                  <div class="hp"><div class="hpl" id="g_rl">Máx 24h</div><div class="hpv" id="g_rv">—</div></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Col 4: Watchlist -->
-            <div class="card">
-              <div class="ct"><span>Watchlist</span><span>24H</span></div>
-              <div id="wlist"></div>
             </div>
           </div>
         </div>
@@ -4850,16 +4933,20 @@ if st.session_state["active_view"] == "home_ui":
             const INIT = {_init_json};
             const HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
             const SYMS = [
-              {{sym:"BTCUSDT", short:"BTC", name:"Bitcoin", dec:2, ico:"₿"}},
-              {{sym:"ETHUSDT", short:"ETH", name:"Ethereum", dec:2, ico:"E"}},
-              {{sym:"SOLUSDT", short:"SOL", name:"Solana", dec:2, ico:"S"}},
-              {{sym:"BNBUSDT", short:"BNB", name:"BNB Chain", dec:2, ico:"B"}},
-              {{sym:"XRPUSDT", short:"XRP", name:"Ripple", dec:4, ico:"X"}}
+              {{sym:"BTCUSDT", short:"BTC", name:"Bitcoin", dec:2, col:"#F59E0B", ico:"₿"}},
+              {{sym:"ETHUSDT", short:"ETH", name:"Ethereum", dec:2, col:"#6366F1", ico:"Ξ"}},
+              {{sym:"SOLUSDT", short:"SOL", name:"Solana", dec:2, col:"#14B8A6", ico:"S"}},
+              {{sym:"BNBUSDT", short:"BNB", name:"BNB", dec:2, col:"#EAB308", ico:"B"}},
+              {{sym:"XRPUSDT", short:"XRP", name:"Ripple", dec:4, col:"#64748B", ico:"X"}},
+              {{sym:"DOGEUSDT", short:"DOGE", name:"Dogecoin", dec:4, col:"#A16207", ico:"Ð"}},
+              {{sym:"ADAUSDT", short:"ADA", name:"Cardano", dec:4, col:"#2563EB", ico:"A"}},
+              {{sym:"AVAXUSDT", short:"AVAX", name:"Avalanche", dec:2, col:"#DC2626", ico:"Λ"}}
             ];
             let activeSym = "BTCUSDT", activeTf = "1h";
-            let candles = INIT.candles || [], vols = INIT.vols || [], ticks = INIT.ticks || {{}}, sparks = INIT.sparks || {{}};
-            const fmtP = (v, d=2) => (v > 0 ? "$" + v.toLocaleString("en-US", {{minimumFractionDigits:d, maximumFractionDigits:d}}) : "—");
-            const fmtB = v => (v >= 1e9 ? "$" + (v/1e9).toFixed(2) + "B" : (v >= 1e6 ? "$" + (v/1e6).toFixed(1) + "M" : "—"));
+            let chartMode = "candle", showEma = true, showSR = false, showVol = true;
+            let candles = INIT.candles || [], vols = INIT.vols || [], ticks = INIT.ticks || {{}};
+
+            const fmtP = (v, d=2) => (v > 0 ? v.toLocaleString("en-US", {{minimumFractionDigits:d, maximumFractionDigits:d}}) : "—");
             const metaOf = s => SYMS.find(x => x.sym === s) || SYMS[0];
 
             async function bFetch(p) {{
@@ -4869,162 +4956,225 @@ if st.session_state["active_view"] == "home_ui":
               return null;
             }}
 
-            function fit4K(el) {{
+            function fit(el) {{
               const rect = el.getBoundingClientRect();
-              const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-              const w = Math.max(60, Math.round(rect.width));
-              const h = Math.max(24, Math.round(rect.height));
+              const dpr = Math.min(window.devicePixelRatio || 1, 2);
+              const w = Math.max(60, Math.round(rect.width)), h = Math.max(40, Math.round(rect.height));
               if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {{
-                el.width = Math.round(w * dpr);
-                el.height = Math.round(h * dpr);
+                el.width = Math.round(w * dpr); el.height = Math.round(h * dpr);
               }}
               const ctx = el.getContext("2d");
               ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-              ctx.imageSmoothingEnabled = true;
-              ctx.imageSmoothingQuality = "high";
-              return {{ ctx, W: w, H: h }};
+              return {{ctx, W:w, H:h}};
             }}
 
-            function drawCandles(hi) {{
+            function emaArr(vals, len) {{
+              const k = 2 / (len + 1), out = [];
+              let prev = vals[0];
+              for (let i = 0; i < vals.length; i++) {{
+                prev = i === 0 ? vals[i] : vals[i] * k + prev * (1 - k);
+                out.push(prev);
+              }}
+              return out;
+            }}
+
+            function drawChart(hi) {{
               const cv = document.getElementById("jc");
-              const {{ ctx, W, H }} = fit4K(cv);
-              const pL = 8, pR = 76, pT = 14, pB = 22;
+              const {{ctx, W, H}} = fit(cv);
+              const pL = 10, pR = 74, pT = 18, pB = 26;
               const pW = W - pL - pR, pH = H - pT - pB;
               ctx.clearRect(0, 0, W, H);
               if (!candles.length) return;
+
               let mn = Infinity, mx = -Infinity;
-              candles.forEach(d => {{ if(d[2] < mn) mn = d[2]; if(d[3] > mx) mx = d[3]; }});
-              const rng = Math.max(1e-6, mx - mn), sy = v => pT + (1 - (v - mn) / rng) * pH;
+              candles.forEach(d => {{ if (d[2] < mn) mn = d[2]; if (d[3] > mx) mx = d[3]; }});
+              const pad = (mx - mn) * 0.08 || 1;
+              mn -= pad; mx += pad;
+              const rng = Math.max(1e-6, mx - mn);
+              const sy = v => pT + (1 - (v - mn) / rng) * pH;
+              const cw = pW / candles.length;
               const meta = metaOf(activeSym);
 
-              // ZERO vertical stripes — ONLY whisper-thin horizontal price lines
-              ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.045)"; ctx.setLineDash([3, 6]);
-              ctx.fillStyle = "#687260"; ctx.font = "600 9.5px Inter,sans-serif";
-              for (let i = 0; i <= 4; i++) {{
-                const y = pT + (pH * i) / 4, val = mx - (rng * i) / 4;
+              // Subtle dashed vertical + horizontal grid (Image 2 aesthetic)
+              ctx.save();
+              ctx.strokeStyle = "rgba(148,163,184,0.065)";
+              ctx.setLineDash([2, 5]);
+              ctx.fillStyle = "#64748B";
+              ctx.font = "500 10px Inter,sans-serif";
+              for (let i = 0; i <= 5; i++) {{
+                const y = pT + (pH * i) / 5, val = mx - (rng * i) / 5;
                 ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
-                ctx.fillText(val.toLocaleString("en-US", {{maximumFractionDigits: meta.dec === 4 ? 4 : 0}}), W - pR + 8, y + 3);
+                ctx.fillText(fmtP(val, meta.dec === 4 ? 4 : 2), W - pR + 7, y + 3);
+              }}
+              const vstep = Math.max(1, Math.floor(candles.length / 8));
+              for (let i = 0; i < candles.length; i += vstep) {{
+                const x = pL + i * cw + cw * 0.5;
+                ctx.beginPath(); ctx.moveTo(x, pT); ctx.lineTo(x, pT + pH); ctx.stroke();
+                ctx.fillText((candles[i][4] || "").slice(0, 11), x - 18, H - 8);
               }}
               ctx.restore();
 
-              const cw = pW / candles.length, bw = Math.max(4, Math.min(12, cw * 0.56));
-              candles.forEach((d, i) => {{
-                const [o, c, l, h] = d, x = pL + i * cw + cw * 0.5, bull = c >= o;
-                const col = bull ? "#B8FF3C" : "#F43F5E";
-                ctx.strokeStyle = col; ctx.lineWidth = hi === i ? 2 : 1.3;
-                ctx.beginPath(); ctx.moveTo(x, sy(h)); ctx.lineTo(x, sy(l)); ctx.stroke();
-                const y1 = sy(Math.max(o, c)), y2 = sy(Math.min(o, c));
-                ctx.fillStyle = bull ? (hi === i ? "#DBFF8A" : "#B8FF3C") : (hi === i ? "#FB7185" : "#E11D48");
-                ctx.beginPath(); ctx.roundRect(x - bw/2, y1, bw, Math.max(2.5, y2 - y1), 1.8); ctx.fill();
-              }});
+              // Optional volume histogram at bottom
+              if (showVol && vols.length === candles.length) {{
+                const maxV = Math.max(...vols, 1e-6);
+                vols.forEach((v, i) => {{
+                  const bh = (v / maxV) * (pH * 0.18);
+                  const bull = candles[i][1] >= candles[i][0];
+                  ctx.fillStyle = bull ? "rgba(34,197,94,0.16)" : "rgba(239,68,68,0.16)";
+                  ctx.fillRect(pL + i * cw + cw * 0.18, pT + pH - bh, Math.max(2, cw * 0.64), bh);
+                }});
+              }}
 
+              // Optional Support / Resistance dashed lines
+              if (showSR) {{
+                const hiSR = Math.max(...candles.slice(-40).map(d => d[3]));
+                const loSR = Math.min(...candles.slice(-40).map(d => d[2]));
+                ctx.save(); ctx.setLineDash([5, 5]); ctx.lineWidth = 1.2;
+                ctx.strokeStyle = "rgba(248,113,113,0.55)"; ctx.beginPath(); ctx.moveTo(pL, sy(hiSR)); ctx.lineTo(W - pR, sy(hiSR)); ctx.stroke();
+                ctx.strokeStyle = "rgba(74,222,128,0.55)"; ctx.beginPath(); ctx.moveTo(pL, sy(loSR)); ctx.lineTo(W - pR, sy(loSR)); ctx.stroke();
+                ctx.restore();
+              }}
+
+              // Candlesticks or Line
+              if (chartMode === "candle") {{
+                const bw = Math.max(3, Math.min(11, cw * 0.58));
+                candles.forEach((d, i) => {{
+                  const [o, c, l, h] = d, x = pL + i * cw + cw * 0.5, bull = c >= o;
+                  const col = bull ? "#22C55E" : "#EF4444";
+                  ctx.save();
+                  if (bull) {{ ctx.shadowColor = "rgba(34,197,94,0.42)"; ctx.shadowBlur = hi === i ? 14 : 9; }}
+                  ctx.strokeStyle = col; ctx.lineWidth = hi === i ? 1.8 : 1.2;
+                  ctx.beginPath(); ctx.moveTo(x, sy(h)); ctx.lineTo(x, sy(l)); ctx.stroke();
+                  const y1 = sy(Math.max(o, c)), y2 = sy(Math.min(o, c));
+                  ctx.fillStyle = bull ? (hi === i ? "#4ADE80" : "#22C55E") : (hi === i ? "#F87171" : "#DC2626");
+                  ctx.fillRect(x - bw/2, y1, bw, Math.max(2, y2 - y1));
+                  ctx.restore();
+                }});
+              }} else {{
+                ctx.beginPath();
+                candles.forEach((d, i) => {{
+                  const x = pL + i * cw + cw * 0.5, y = sy(d[1]);
+                  i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                }});
+                ctx.strokeStyle = "#4ADE80"; ctx.lineWidth = 2; ctx.stroke();
+              }}
+
+              // Optional EMA 20 / EMA 50 overlays
+              if (showEma && candles.length > 20) {{
+                const closes = candles.map(d => d[1]);
+                const drawE = (arr, col) => {{
+                  ctx.beginPath();
+                  arr.forEach((v, i) => {{ const x = pL + i * cw + cw * 0.5, y = sy(v); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }});
+                  ctx.strokeStyle = col; ctx.lineWidth = 1.25; ctx.stroke();
+                }};
+                drawE(emaArr(closes, 20), "rgba(56,189,248,0.75)");
+                drawE(emaArr(closes, 50), "rgba(251,191,36,0.68)");
+              }}
+
+              // Crosshair
+              if (hi >= 0 && hi < candles.length) {{
+                const hx = pL + hi * cw + cw * 0.5;
+                ctx.save(); ctx.strokeStyle = "rgba(148,163,184,0.35)"; ctx.setLineDash([3,3]);
+                ctx.beginPath(); ctx.moveTo(hx, pT); ctx.lineTo(hx, pT + pH); ctx.stroke();
+                ctx.restore();
+              }}
+
+              // Last price pill
               const lc = candles[candles.length - 1][1], ly = sy(lc);
-              ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(184,255,60,0.45)";
+              ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = "rgba(74,222,128,0.45)";
               ctx.beginPath(); ctx.moveTo(pL, ly); ctx.lineTo(W - pR, ly); ctx.stroke(); ctx.restore();
-              ctx.fillStyle = "#F3F5EF"; ctx.beginPath(); ctx.roundRect(W - pR + 4, ly - 9, 68, 18, 5); ctx.fill();
-              ctx.fillStyle = "#050605"; ctx.font = "bold 10px Inter,sans-serif";
-              ctx.fillText(lc.toLocaleString("en-US", {{maximumFractionDigits: meta.dec === 4 ? 4 : 1}}), W - pR + 8, ly + 3.5);
-
-              ctx.fillStyle = "#5F6858"; ctx.font = "600 9px Inter,sans-serif";
-              const st = Math.max(1, Math.floor(candles.length / 6));
-              for (let i = 0; i < candles.length; i += st) ctx.fillText(candles[i][4] || "", pL + i * cw + cw * 0.5 - 18, H - 5);
+              ctx.fillStyle = "#16A34A"; ctx.beginPath(); ctx.roundRect(W - pR + 3, ly - 9, 68, 18, 4); ctx.fill();
+              ctx.fillStyle = "#FFFFFF"; ctx.font = "600 10px Inter,sans-serif";
+              ctx.fillText(fmtP(lc, meta.dec === 4 ? 4 : 2), W - pR + 7, ly + 3.5);
             }}
 
-            function drawSpark(id, arr, bull) {{
-              const el = document.getElementById(id); if (!el || !arr || arr.length < 2) return;
-              const {{ ctx: c, W: w, H: h }} = fit4K(el); c.clearRect(0, 0, w, h);
-              const mn = Math.min(...arr), mx = Math.max(...arr), r = Math.max(1e-6, mx - mn);
-              c.beginPath();
-              arr.forEach((v, i) => {{ const x = (i / (arr.length - 1)) * w, y = h - 3 - ((v - mn) / r) * (h - 6); i === 0 ? c.moveTo(x, y) : c.lineTo(x, y); }});
-              const col = bull ? "#B8FF3C" : "#F43F5E";
-              c.strokeStyle = col; c.lineWidth = 1.7; c.stroke();
-              c.lineTo(w, h); c.lineTo(0, h); c.closePath();
-              const g = c.createLinearGradient(0, 0, 0, h);
-              g.addColorStop(0, bull ? "rgba(184,255,60,0.18)" : "rgba(244,63,94,0.18)"); g.addColorStop(1, "rgba(0,0,0,0)");
-              c.fillStyle = g; c.fill();
-            }}
-
-            function drawBars() {{
-              const vb = document.getElementById("vbars"); if (!vb || !vols.length) return;
-              const {{ ctx: c, W: w, H: h }} = fit4K(vb); c.clearRect(0, 0, w, h);
-              const mx = Math.max(...vols, 1e-6), bw = w / vols.length;
-              vols.forEach((v, i) => {{
-                const bh = Math.max(4, (v / mx) * (h - 8));
-                c.fillStyle = i >= vols.length - 4 ? "#B8FF3C" : "rgba(255,255,255,0.15)";
-                c.beginPath(); c.roundRect(i * bw + 1.5, h - bh, Math.max(3, bw - 3.5), bh, 1.5); c.fill();
+            function drawHexMap() {{
+              const cv = document.getElementById("hexcv");
+              const {{ctx, W, H}} = fit(cv);
+              ctx.clearRect(0, 0, W, H);
+              const rets = [];
+              for (let i = 1; i < candles.length; i++) {{
+                rets.push((candles[i][1] - candles[i-1][1]) / Math.max(1e-9, candles[i-1][1]) * 100);
+              }}
+              const cx = W / 2, cy = H / 2, r = Math.min(W, H) / 14.5;
+              const rings = 4;
+              const cells = [];
+              for (let q = -rings; q <= rings; q++) {{
+                for (let s = -rings; s <= rings; s++) {{
+                  const t = -q - s;
+                  if (Math.max(Math.abs(q), Math.abs(s), Math.abs(t)) <= rings) {{
+                    const dist = Math.max(Math.abs(q), Math.abs(s), Math.abs(t));
+                    const x = cx + r * 1.72 * (q + s / 2);
+                    const y = cy + r * 1.50 * s;
+                    cells.push({{x, y, dist}});
+                  }}
+                }}
+              }}
+              // Sort by distance from center so newest/strongest returns sit in the core
+              cells.sort((a, b) => a.dist - b.dist);
+              const heatColor = (ret) => {{
+                if (ret > 0.7) return "#FACC15";
+                if (ret > 0.25) return "#F97316";
+                if (ret > 0.0) return "#DC2626";
+                if (ret > -0.25) return "#7E22CE";
+                if (ret > -0.6) return "#3B0764";
+                return "#1E293B";
+              }};
+              cells.forEach((cell, i) => {{
+                const ret = rets.length ? rets[(rets.length - 1 - (i % rets.length))] : (cell.dist === 0 ? 0.8 : -0.1);
+                ctx.beginPath();
+                for (let k = 0; k < 6; k++) {{
+                  const ang = (Math.PI / 180) * (60 * k - 30);
+                  const px = cell.x + (r - 1.2) * Math.cos(ang);
+                  const py = cell.y + (r - 1.2) * Math.sin(ang);
+                  k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+                }}
+                ctx.closePath();
+                ctx.fillStyle = heatColor(ret);
+                ctx.fill();
+                ctx.strokeStyle = "#050811";
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
               }});
-            }}
-
-            function drawGauge(pct) {{
-              const gv = document.getElementById("gauge"); if (!gv) return;
-              const {{ ctx: c, W: w, H: h }} = fit4K(gv); c.clearRect(0, 0, w, h);
-              const cx = w / 2, cy = h - 10, rOut = Math.min(cx - 10, h - 18), rIn = rOut - 13;
-              const endA = Math.PI + (Math.max(0, Math.min(100, pct)) / 100) * Math.PI;
-              c.lineCap = "round";
-              c.beginPath(); c.arc(cx, cy, rOut, Math.PI, 2 * Math.PI); c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 2.8; c.stroke();
-              c.beginPath(); c.arc(cx, cy, rOut, Math.PI, endA); c.strokeStyle = "#F3F5EF"; c.lineWidth = 2.8; c.stroke();
-              c.beginPath(); c.arc(cx, cy, rIn, Math.PI, 2 * Math.PI); c.strokeStyle = "rgba(255,255,255,0.07)"; c.lineWidth = 8.5; c.stroke();
-              c.beginPath(); c.arc(cx, cy, rIn, Math.PI, endA); c.strokeStyle = "#B8FF3C"; c.lineWidth = 8.5; c.stroke();
             }}
 
             function renderUI() {{
-              const meta = metaOf(activeSym), tk = ticks[activeSym] || {{price:0, chg:0, high:0, low:0, qvol:0}};
-              document.getElementById("sym_title").textContent = `${{meta.short}} / USDT`;
+              const meta = metaOf(activeSym);
+              const tk = ticks[activeSym] || {{price:0, chg:0, chgAbs:0}};
+              document.getElementById("sym_pill").textContent = `${{meta.short}} / USDT`;
+              document.getElementById("hex_title").textContent = `${{meta.short}} · Mapa de calor`;
               document.getElementById("main_px").textContent = fmtP(tk.price, meta.dec);
               const ch = document.getElementById("main_chg");
-              ch.textContent = `${{tk.chg>=0?'▲':'▼'}} ${{tk.chg>=0?'+':''}}${{tk.chg.toFixed(2)}}%`;
-              ch.className = "chg " + (tk.chg >= 0 ? "up" : "dn");
-              document.getElementById("feed_lbl").textContent = (candles.length && tk.price > 0) ? `● EN VIVO · ${{activeTf.toUpperCase()}}` : "● CONECTANDO...";
-              document.getElementById("v_kpi").textContent = fmtB(tk.qvol);
-              const rngP = tk.low > 0 ? ((tk.high - tk.low) / tk.low * 100) : 0;
-              document.getElementById("r_kpi").textContent = rngP > 0 ? rngP.toFixed(2) + "%" : "—";
+              ch.textContent = `${{tk.chg >= 0 ? "+" : ""}}${{tk.chg.toFixed(2)}}%`;
+              ch.className = "px-chg " + (tk.chg >= 0 ? "up" : "dn");
+              document.getElementById("feed_lbl").textContent = (candles.length && tk.price > 0) ? `● LIVE · ${{activeTf.toUpperCase()}}` : "● CONECTANDO";
 
-              [["eth","ETHUSDT",2],["sol","SOLUSDT",2],["xrp","XRPUSDT",4]].forEach(([k,s,d]) => {{
-                const t = ticks[s] || {{price:0, chg:0}};
-                document.getElementById("p_" + k).textContent = fmtP(t.price, d);
-                const el = document.getElementById("c_" + k);
-                el.textContent = `${{t.chg>=0?'+':''}}${{t.chg.toFixed(2)}}%`;
-                el.className = "chg " + (t.chg >= 0 ? "up" : "dn");
-                drawSpark("sp_" + k, sparks[s], t.chg >= 0);
-              }});
-              drawSpark("sp_bnb", sparks.BNBUSDT, (ticks.BNBUSDT?.chg || 0) >= 0);
-
-              if (INIT.hasOps) {{
-                document.getElementById("g_title").textContent = "Win Rate";
-                document.getElementById("g_pct").textContent = INIT.wr.toFixed(1) + "%";
-                document.getElementById("g_sub").textContent = "Sesión actual";
-                document.getElementById("g_ll").textContent = "Ganadas"; document.getElementById("g_lv").textContent = String(INIT.wins);
-                document.getElementById("g_rl").textContent = "Perdidas"; document.getElementById("g_rv").textContent = String(INIT.losses);
-                drawGauge(INIT.wr);
-              }} else {{
-                const pos = (tk.high > tk.low && tk.price > 0) ? Math.max(0, Math.min(100, (tk.price - tk.low) / (tk.high - tk.low) * 100)) : 50;
-                document.getElementById("g_title").textContent = "Posición 24h";
-                document.getElementById("g_pct").textContent = pos.toFixed(1) + "%";
-                document.getElementById("g_sub").textContent = `${{meta.short}} vs rango 24h`;
-                document.getElementById("g_ll").textContent = "Mín 24h"; document.getElementById("g_lv").textContent = fmtP(tk.low, meta.dec === 4 ? 4 : 0);
-                document.getElementById("g_rl").textContent = "Máx 24h"; document.getElementById("g_rv").textContent = fmtP(tk.high, meta.dec === 4 ? 4 : 0);
-                drawGauge(pos);
-              }}
-
-              const wl = document.getElementById("wlist");
-              wl.innerHTML = SYMS.map(m => {{
-                const t = ticks[m.sym] || {{price:0, chg:0}}, bull = t.chg >= 0;
-                return `<div class="wrow" data-sym="${{m.sym}}">
-                  <div class="wl"><span class="ico">${{m.ico}}</span><div><div class="ws">${{m.short}}</div><div class="wn">${{m.name}}</div></div></div>
-                  <div class="wr"><div class="wp">${{fmtP(t.price, m.dec === 4 ? 4 : 0)}}</div><div style="font-size:9.5px;font-weight:700;color:${{bull?'#B8FF3C':'#FB7185'}};">${{bull?'+':''}}${{t.chg.toFixed(2)}}%</div></div>
-                </div>`;
+              const tbody = document.getElementById("wl_body");
+              tbody.innerHTML = SYMS.map(m => {{
+                const t = ticks[m.sym] || {{price:0, chg:0, chgAbs:0}};
+                const bull = t.chg >= 0;
+                const on = m.sym === activeSym ? "active" : "";
+                return `<tr class="wrow ${{on}}" data-sym="${{m.sym}}">
+                  <td><span class="ico" style="background:${{m.col}};">${{m.ico}}</span><b style="color:#F8FAFC;">${{m.short}}</b> <span style="color:#64748B;font-size:10px;">${{m.name}}</span></td>
+                  <td class="r" style="color:#F8FAFC;font-weight:600;">${{fmtP(t.price, m.dec)}}</td>
+                  <td class="r" style="color:${{bull ? '#4ADE80' : '#F87171'}};">${{bull ? '+' : ''}}${{fmtP(Math.abs(t.chgAbs || 0), m.dec).replace(/^/, t.chgAbs < 0 ? '-' : '')}}</td>
+                  <td class="r" style="color:${{bull ? '#4ADE80' : '#F87171'}};font-weight:600;">${{bull ? '+' : ''}}${{t.chg.toFixed(2)}}%</td>
+                </tr>`;
               }}).join("");
-              wl.querySelectorAll(".wrow").forEach(el => el.addEventListener("click", () => {{ activeSym = el.dataset.sym; loadCandles(); }}));
+              tbody.querySelectorAll(".wrow").forEach(tr => tr.addEventListener("click", () => {{
+                activeSym = tr.dataset.sym;
+                loadCandles();
+              }}));
 
-              drawCandles(-1);
-              drawBars();
+              drawChart(-1);
+              drawHexMap();
             }}
 
             async function loadCandles() {{
-              const rk = await bFetch(`/api/v3/klines?symbol=${{activeSym}}&interval=${{activeTf}}&limit=60`);
+              const rk = await bFetch(`/api/v3/klines?symbol=${{activeSym}}&interval=${{activeTf}}&limit=64`);
               if (Array.isArray(rk) && rk.length) {{
                 candles = rk.map(r => [parseFloat(r[1]), parseFloat(r[4]), parseFloat(r[3]), parseFloat(r[2]), new Date(r[0]).toISOString().slice(5, 16).replace("T", " ")]);
-                vols = rk.slice(-22).map(r => parseFloat(r[5]));
+                vols = rk.map(r => parseFloat(r[5]));
                 renderUI();
               }}
             }}
@@ -5033,46 +5183,65 @@ if st.session_state["active_view"] == "home_ui":
               const sp = encodeURIComponent(JSON.stringify(SYMS.map(s => s.sym)));
               const batch = await bFetch(`/api/v3/ticker/24hr?symbols=${{sp}}`);
               if (Array.isArray(batch)) batch.forEach(dj => {{
-                ticks[dj.symbol] = {{price:parseFloat(dj.lastPrice||0), chg:parseFloat(dj.priceChangePercent||0), high:parseFloat(dj.highPrice||0), low:parseFloat(dj.lowPrice||0), qvol:parseFloat(dj.quoteVolume||0)}};
+                ticks[dj.symbol] = {{
+                  price: parseFloat(dj.lastPrice || 0),
+                  chg: parseFloat(dj.priceChangePercent || 0),
+                  chgAbs: parseFloat(dj.priceChange || 0),
+                }};
               }});
               await loadCandles();
-              SYMS.forEach(async m => {{
-                if (!sparks[m.sym] || sparks[m.sym].length < 2) {{
-                  const rs = await bFetch(`/api/v3/klines?symbol=${{m.sym}}&interval=1h&limit=20`);
-                  if (Array.isArray(rs)) {{ sparks[m.sym] = rs.map(r => parseFloat(r[4])); renderUI(); }}
-                }}
-              }});
             }}
 
-            document.querySelectorAll("#tfs .tf").forEach(el => el.addEventListener("click", () => {{
+            document.querySelectorAll(".tf-btn[data-tf]").forEach(el => el.addEventListener("click", () => {{
               activeTf = el.dataset.tf;
-              document.querySelectorAll("#tfs .tf").forEach(x => x.classList.toggle("on", x.dataset.tf === activeTf));
+              document.querySelectorAll(".tf-btn[data-tf]").forEach(x => x.classList.toggle("on", x.dataset.tf === activeTf));
               loadCandles();
             }}));
+            const toggleMode = (m) => {{
+              chartMode = m;
+              document.getElementById("btn_mode_candle").classList.toggle("on", m === "candle");
+              document.getElementById("btn_mode_line").classList.toggle("on", m === "line");
+              drawChart(-1);
+            }};
+            document.getElementById("btn_mode_candle").onclick = () => toggleMode("candle");
+            document.getElementById("btn_mode_line").onclick = () => toggleMode("line");
+            document.getElementById("r_mode").onclick = () => toggleMode(chartMode === "candle" ? "line" : "candle");
+            const toggleEma = () => {{
+              showEma = !showEma;
+              document.getElementById("btn_ema").classList.toggle("on", showEma);
+              document.getElementById("r_ema").classList.toggle("on", showEma);
+              drawChart(-1);
+            }};
+            document.getElementById("btn_ema").onclick = toggleEma;
+            document.getElementById("r_ema").onclick = toggleEma;
+            document.getElementById("r_sr").onclick = (e) => {{ showSR = !showSR; e.currentTarget.classList.toggle("on", showSR); drawChart(-1); }};
+            document.getElementById("r_vol").onclick = (e) => {{ showVol = !showVol; e.currentTarget.classList.toggle("on", showVol); drawChart(-1); }};
+            document.getElementById("r_refresh").onclick = () => refreshAll();
 
             const jc = document.getElementById("jc"), tip = document.getElementById("tip");
             jc.addEventListener("mousemove", e => {{
               if (!candles.length) return;
               const r = jc.getBoundingClientRect(), x = e.clientX - r.left;
-              const idx = Math.floor((x - 8) / ((r.width - 84) / candles.length));
+              const idx = Math.floor((x - 10) / ((r.width - 84) / candles.length));
               if (idx >= 0 && idx < candles.length) {{
-                drawCandles(idx);
+                drawChart(idx);
                 const [o, c, l, h, dt] = candles[idx];
+                const meta = metaOf(activeSym);
                 tip.style.display = "block";
-                tip.innerHTML = `<b style="color:${{c>=o?'#B8FF3C':'#FB7185'}}">${{dt}}</b> · O:$${{o.toFixed(2)}} · H:$${{h.toFixed(2)}} · L:$${{l.toFixed(2)}} · C:$${{c.toFixed(2)}}`;
+                tip.innerHTML = `<b style="color:${{c>=o?'#4ADE80':'#F87171'}}">${{dt}}</b> · O:${{fmtP(o,meta.dec)}} · H:${{fmtP(h,meta.dec)}} · L:${{fmtP(l,meta.dec)}} · C:${{fmtP(c,meta.dec)}}`;
               }}
             }});
-            jc.addEventListener("mouseleave", () => {{ drawCandles(-1); tip.style.display = "none"; }});
+            jc.addEventListener("mouseleave", () => {{ drawChart(-1); tip.style.display = "none"; }});
 
             renderUI();
             refreshAll();
             window.addEventListener("resize", () => renderUI());
-            setInterval(refreshAll, 12000);
+            setInterval(refreshAll, 15000);
           }})();
         </script>
         </body></html>
         """,
-        height=690,
+        height=725,
         scrolling=False,
     )
     st.stop()
@@ -5533,320 +5702,270 @@ if st.session_state["active_view"] == "bots":
     st.stop()
 
 
-# --- VISTA: WALLET (v133, estilo BotsStrike) ---
+# --- VISTA: WALLET (v155 · estilo Finexis Wealth Portal) ---
 if st.session_state["active_view"] == "wallet":
+    import html as _html_w
     _mode_w = st.session_state.get("broker_acct_mode", "DEMO")
     _ops_w = st.session_state.get("atlas_ops_log", [])
     _brk_w = st.session_state.get("atlas_brokers", [])
-    _bots_w = st.session_state.get("atlas_bots_list", [])
-    _ops_mode = [o for o in _ops_w if o.get("cuenta") == _mode_w]
-    _pnl_w = sum(float(o.get("pnl", 0)) for o in _ops_mode)
-    _gross_w = sum(float(o.get("pnl", 0)) for o in _ops_mode if float(o.get("pnl", 0)) > 0)
-    _gross_l = abs(sum(float(o.get("pnl", 0)) for o in _ops_mode if float(o.get("pnl", 0)) < 0))
-    _wins_w = sum(1 for o in _ops_mode if float(o.get("pnl", 0)) > 0)
-    _loss_w = sum(1 for o in _ops_mode if float(o.get("pnl", 0)) < 0)
-    _wr_w = (_wins_w / (_wins_w + _loss_w) * 100.0) if (_wins_w + _loss_w) > 0 else 0.0
+    try:
+        from core.bot_worker import load_bots as _lb_w
+        _bots_w = _lb_w(user.get("email", ""))
+    except Exception:
+        _bots_w = st.session_state.get("atlas_bots", [])
+
+    _ops_mode = [o for o in _ops_w if str(o.get("cuenta", "DEMO")).upper() == _mode_w]
+    _bots_mode = [b for b in _bots_w if str(b.get("cuenta", "DEMO")).upper() == _mode_w]
+    _pnl_ops = sum(float(o.get("pnl", 0)) for o in _ops_mode)
+    _pnl_bots = sum(float(b.get("pnl", 0)) for b in _bots_mode)
+    _pnl_w = _pnl_ops + _pnl_bots
+    _base_cap = float(st.session_state.get("wallet_base_capital", 10000.0 if _mode_w == "DEMO" else 0.0))
+    _total_bal = max(0.0, _base_cap + _pnl_w) if _mode_w == "DEMO" else _pnl_w
+    _pct_chg = (_pnl_w / _base_cap * 100.0) if (_base_cap > 0 and _mode_w == "DEMO") else 0.0
+    _in_bots = sum(float(b.get("stake", 0) or 0) for b in _bots_mode if b.get("estado") == "En marcha")
+    _in_spot = sum(abs(float(o.get("monto", 0) or 0)) for o in _ops_mode if "spot" in str(o.get("mercado", "")).lower())
+    _in_fut = sum(abs(float(o.get("monto", 0) or 0)) for o in _ops_mode if "fut" in str(o.get("mercado", "")).lower())
+    _in_otc = sum(abs(float(o.get("monto", 0) or 0)) for o in _ops_mode if "otc" in str(o.get("mercado", "")).lower())
+    _avail = max(0.0, _total_bal - _in_bots)
     _conn_w = [b for b in _brk_w if b.get("status") == "Conectada"]
-    _in_pos = sum(abs(float(o.get("monto", 0))) for o in _ops_mode if o.get("estado") in ("Abierta", "En curso"))
-    _in_bots = float(st.session_state.get("pref_trade_amount", 0.0)) * max(0, len([b for b in _bots_w if b.get("estado") == "En marcha"]))
+    _range_w = st.session_state.get("wal_range_sel", "1M")
 
-    # Donut ring math (100% honest real ratios)
-    _tot_ring = max(1.0, abs(_pnl_w) + _gross_w + _gross_l)
-    _c_circ = 2 * 3.14159 * 48
-    if (_wins_w + _loss_w) == 0:
-        _len_cyan = _c_circ * 0.45
-        _len_green = _c_circ * 0.30
-        _len_pink = _c_circ * 0.25
+    # Stacked dot-matrix bar chart (pure HTML/CSS, reflects real cumulative equity progression)
+    _series_vals = []
+    _acc_w = _base_cap if _mode_w == "DEMO" else 0.0
+    for _o in _ops_mode[-26:]:
+        _acc_w += float(_o.get("pnl", 0))
+        _series_vals.append(_acc_w)
+    for _b in _bots_mode:
+        for _cv in (_b.get("closes") or [])[-12:]:
+            _acc_w += float(_cv)
+            _series_vals.append(_acc_w)
+    if len(_series_vals) < 12:
+        _series_vals = [_total_bal] * 24
     else:
-        _len_cyan = max(6.0, _c_circ * (abs(_pnl_w) / _tot_ring))
-        _len_green = max(6.0, _c_circ * (_gross_w / _tot_ring))
-        _len_pink = max(6.0, _c_circ - _len_cyan - _len_green)
+        _series_vals = _series_vals[-24:]
+    _smin, _smax = min(_series_vals), max(_series_vals)
+    _sspan = (_smax - _smin) if (_smax - _smin) > 0 else 1.0
+    _dot_cols_html = ""
+    for _i_d, _v_d in enumerate(_series_vals):
+        _rows_n = 4 if (_smax == _smin) else max(2, min(11, round(2 + ((_v_d - _smin) / _sspan) * 9)))
+        _cells = ""
+        for _r_d in range(_rows_n):
+            _alpha = 0.25 + (_r_d / max(1, _rows_n)) * 0.65
+            _bg_dot = f"rgba(232, 121, 169, {_alpha:.2f})" if _i_d >= len(_series_vals) - 4 else f"rgba(196, 181, 209, {_alpha * 0.72:.2f})"
+            _cells += f'<span style="display:block;width:100%;height:7px;border-radius:2px;background:{_bg_dot};"></span>'
+        _dot_cols_html += f'<div style="flex:1;display:flex;flex-direction:column-reverse;gap:3px;">{_cells}</div>'
 
-    # Sparkline bars from real ops (or calm baseline)
-    _last_ops = list(reversed(_ops_mode))[-7:]
-    _max_abs = max([abs(float(o.get("pnl", 0))) for o in _last_ops] + [1.0])
-    _mini_bars = ""
-    if _last_ops:
-        for _o in _last_ops:
-            _bh = max(18, round(abs(float(_o.get("pnl", 0))) / _max_abs * 100))
-            _mini_bars += f'<span style="width:4px;height:{_bh}%;background:rgba(255,255,255,0.68);border-radius:3px;"></span>'
-    else:
-        for _bh in [22, 34, 28, 42, 38, 52, 60]:
-            _mini_bars += f'<span style="width:4px;height:{_bh}%;background:rgba(255,255,255,0.28);border-radius:3px;"></span>'
-
-    # SVG line chart points from real cumulative PnL
-    _cum = []
-    _acc = 0.0
-    for _o in _ops_mode[-12:]:
-        _acc += float(_o.get("pnl", 0))
-        _cum.append(_acc)
-    if len(_cum) < 2:
-        _cum = [0, 0, 0, 0, 0, 0, 0]
-    _mn, _mx = min(_cum), max(_cum)
-    _span = (_mx - _mn) if (_mx - _mn) > 0 else 1.0
-    _pts_svg = []
-    for _i, _v in enumerate(_cum):
-        _px = 12 + (_i / max(1, len(_cum) - 1)) * 396
-        _py = 94 - ((_v - _mn) / _span) * 68
-        _pts_svg.append(f"{_px:.1f},{_py:.1f}")
-    _poly_line = " ".join(_pts_svg)
-    _poly_area = f"12,108 {_poly_line} 408,108"
-
-    # Bots cards (real bots or connected brokers, honest fallback)
-    _bot_cards_html = ""
-    if _bots_w:
-        for _bi, _bt in enumerate(_bots_w[:3]):
-            _is_hi = (_bi == 1)
-            _cls = "ab-bot-hi" if _is_hi else "ab-bot-row"
-            _bname = _bt.get("nombre", "BOT ATLAS")
-            _basset = _bt.get("activo", "BTC-USDT")
-            _bstate = _bt.get("estado", "Detenido")
-            _bcol = "#4ADE80" if _bstate == "En marcha" else "#F472B6"
-            _bot_cards_html += (
-                f'<div class="{_cls}">'
-                f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">'
-                f'<div style="display:flex;align-items:center;gap:9px;">'
-                f'<span style="width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:0.78rem;font-weight:800;color:#FFF;">◈</span>'
-                f'<div><div style="font-size:0.86rem;font-weight:700;color:#FFF;">{_basset}</div>'
-                f'<div style="font-size:0.68rem;color:rgba(226,232,240,0.68);">{_bname}</div></div></div>'
-                f'<span style="font-size:0.74rem;font-weight:700;color:{_bcol};">{_bstate}</span></div>'
-                f'<div style="display:flex;justify-content:space-between;font-size:0.74rem;color:rgba(226,232,240,0.75);">'
-                f'<span>Modo <b>{_mode_w}</b></span><span>Ops <b>{len(_ops_mode)}</b></span></div></div>'
+    # Live prices for Ideas de inversión (real Binance 24h feed, cached)
+    @st.cache_data(ttl=30, show_spinner=False)
+    def _wal_live_ideas():
+        out = []
+        meta = [
+            ("BTCUSDT", "BTC", "Bitcoin", "Cripto · Spot / Futuros", "#F59E0B", "₿"),
+            ("ETHUSDT", "ETH", "Ethereum", "Cripto · Smart Contracts", "#6366F1", "Ξ"),
+            ("SOLUSDT", "SOL", "Solana", "Cripto · Alta velocidad", "#14B8A6", "S"),
+            ("BNBUSDT", "BNB", "BNB Chain", "Cripto · Exchange", "#EAB308", "B"),
+        ]
+        try:
+            r = requests.get(
+                "https://data-api.binance.vision/api/v3/ticker/24hr",
+                params={"symbols": '["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT"]'},
+                timeout=4,
             )
-    else:
-        for _bi, (_bpair, _bdesc, _bico, _bbg, _bhi) in enumerate([
-            ("BTC - USDT", "Spot · Live Feed", "₿", "#5B6478", False),
-            ("ETH - USDT", "Confluencia Multi-TF", "◆", "#F07167", True),
-            ("EUR - USD", "OTC · Worker 24/7", "€", "#3B82F6", False),
-        ]):
-            _cls = "ab-bot-hi" if _bhi else "ab-bot-row"
-            _bot_cards_html += (
-                f'<div class="{_cls}">'
-                f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">'
-                f'<div style="display:flex;align-items:center;gap:9px;">'
-                f'<span style="width:28px;height:28px;border-radius:8px;background:{_bbg};display:flex;align-items:center;justify-content:center;font-size:0.82rem;font-weight:800;color:#FFF;">{_bico}</span>'
-                f'<div><div style="font-size:0.86rem;font-weight:700;color:#FFF;">{_bpair}</div>'
-                f'<div style="font-size:0.68rem;color:rgba(226,232,240,0.68);">{_bdesc}</div></div></div>'
-                f'<span style="font-size:0.78rem;font-weight:700;color:{"#F472B6" if _bhi else "#94A3B8"};">${_pnl_w:+.2f}</span></div>'
-                f'<div style="display:flex;justify-content:space-between;font-size:0.72rem;color:rgba(226,232,240,0.72);">'
-                f'<span>Amount <b style="color:#FFF;">{float(st.session_state.get("pref_trade_amount", 10.0)):.2f}</b></span>'
-                f'<span>P&L <b style="color:{"#34D399" if _pnl_w>=0 else "#F472B6"};">{_wr_w:.1f}%</b></span></div></div>'
-            )
+            data = {d["symbol"]: d for d in r.json()} if r.status_code == 200 else {}
+        except Exception:
+            data = {}
+        for sym, short, name, sub, col, ico in meta:
+            d = data.get(sym, {})
+            out.append({
+                "sym": short, "name": name, "sub": sub, "col": col, "ico": ico,
+                "price": float(d.get("lastPrice", 0) or 0),
+                "chg": float(d.get("priceChangePercent", 0) or 0),
+            })
+        return out
 
-    _tf_w = st.session_state.get("wal_tf_sel", "Week")
+    _ideas = _wal_live_ideas()
+    _ideas_html = ""
+    for _it in _ideas:
+        _bull = _it["chg"] >= 0
+        _px_txt = f'${_it["price"]:,.2f}' if _it["price"] > 0 else "—"
+        _cg_txt = f'{"+" if _bull else ""}{_it["chg"]:.2f}%'
+        _cg_col = "#4ADE80" if _bull else "#F87171"
+        _ideas_html += (
+            f'<div class="fx-idea">'
+            f'<div style="display:flex;align-items:center;gap:12px;">'
+            f'<span style="width:32px;height:32px;border-radius:9px;background:{_it["col"]};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.85rem;color:#FFF;">{_it["ico"]}</span>'
+            f'<div><div style="font-size:0.88rem;font-weight:600;color:#F8FAFC;">{_it["name"]} <span style="color:#64748B;font-weight:500;">{_it["sym"]}</span></div>'
+            f'<div style="font-size:0.72rem;color:#7C828E;">{_it["sub"]}</div></div></div>'
+            f'<div style="text-align:right;font-variant-numeric:tabular-nums;">'
+            f'<div style="font-size:0.90rem;font-weight:600;color:#F8FAFC;">{_px_txt}</div>'
+            f'<div style="font-size:0.72rem;font-weight:600;color:{_cg_col};">{_cg_txt}</div></div></div>'
+        )
 
     st.markdown(
         """
         <style>
-        @keyframes abFadeUp {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
+        .fx-shell {
+            background: #0B0D12; border: 1px solid #1C2029;
+            border-radius: 16px; padding: 20px 22px; color: #F8FAFC;
         }
-        @keyframes abDraw {
-            from { stroke-dashoffset: 600; }
-            to { stroke-dashoffset: 0; }
+        .fx-hero {
+            background: radial-gradient(ellipse 68% 72% at 32% 0%, rgba(190, 82, 134, 0.24) 0%, transparent 65%), #11131A;
+            border: 1px solid #262936; border-radius: 14px; padding: 20px 22px;
         }
-        .ab-shell {
-            background: linear-gradient(145deg, #1E2438 0%, #161B2B 100%);
-            border: 1px solid rgba(255,255,255,0.09);
-            border-radius: 26px;
-            padding: 22px 24px 24px 24px;
-            box-shadow: 0 24px 60px rgba(0,0,0,0.55);
-            animation: abFadeUp 0.35s ease-out both;
+        .fx-card {
+            background: #11131A; border: 1px solid #202430;
+            border-radius: 14px; padding: 18px 20px;
         }
-        .ab-hero-pink {
-            background: linear-gradient(135deg, #433B57 0%, #7C3565 42%, #D63C82 88%, #EC4899 100%);
-            border-radius: 20px;
-            padding: 20px 22px;
-            color: #FFFFFF;
-            box-shadow: 0 18px 40px rgba(236,72,153,0.22);
-            position: relative;
-            overflow: hidden;
+        .fx-brk-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 11px 0; border-bottom: 1px solid #1B1E28; font-variant-numeric: tabular-nums;
         }
-        .ab-hero-pink::after {
-            content: "";
-            position: absolute; top: -40%; right: -20%; width: 70%; height: 140%;
-            background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, transparent 65%);
-            pointer-events: none;
+        .fx-brk-row:last-child { border-bottom: none; padding-bottom: 2px; }
+        .fx-idea {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 11px 12px; border-radius: 10px; border: 1px solid #1C202B;
+            background: #0D0F15; margin-bottom: 8px;
         }
-        .ab-bot-row {
-            background: rgba(30, 38, 58, 0.56);
-            border: 1px solid rgba(255,255,255,0.07);
-            border-radius: 14px;
-            padding: 12px 14px;
-            margin-bottom: 10px;
-            transition: transform 0.16s ease, border-color 0.16s ease;
-        }
-        .ab-bot-row:hover { transform: translateY(-2px); border-color: rgba(34,211,238,0.38); }
-        .ab-bot-hi {
-            background: linear-gradient(135deg, rgba(64, 72, 102, 0.88) 0%, rgba(44, 52, 78, 0.94) 100%);
-            border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 16px;
-            padding: 14px 16px;
-            margin-bottom: 10px;
-            box-shadow: 0 16px 36px rgba(0,0,0,0.42);
-            transform: scale(1.015);
-        }
-        .ab-slider-track {
-            position: relative; height: 16px; border-radius: 4px;
-            background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(255,255,255,0.08);
-            overflow: hidden; margin: 10px 0 8px 0;
-        }
-        .ab-slider-long {
-            position: absolute; left: 36%; width: 26%; top: 0; bottom: 0;
-            background: linear-gradient(90deg, #8B5CF6 0%, #22D3EE 45%, #10B981 100%);
-            display: flex; align-items: center; justify-content: flex-end; padding-right: 6px;
-            font-size: 0.68rem; font-weight: 700; color: #022C22;
-        }
-        .ab-slider-short {
-            position: absolute; left: 46%; width: 24%; top: 0; bottom: 0;
-            background: linear-gradient(90deg, #6366F1 0%, #A855F7 50%, #EC4899 100%);
-            display: flex; align-items: center; justify-content: flex-end; padding-right: 6px;
-            font-size: 0.68rem; font-weight: 700; color: #FFFFFF;
+        .fx-idea:last-child { margin-bottom: 0; }
+        .fx-calc-box {
+            background: #0D0F15; border: 1px solid #222633;
+            border-radius: 12px; padding: 14px 16px; text-align: center;
         }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
-    # Top controls row (DEMO/REAL + add connection)
-    _wc_top1, _wc_top2, _wc_top3, _wc_top4 = st.columns([0.46, 0.14, 0.14, 0.26], vertical_alignment="center")
-    with _wc_top1:
-        st.markdown('<div style="display:flex;align-items:center;gap:10px;"><span style="font-size:1.15rem;font-weight:800;color:#F8FAFC;letter-spacing:-0.02em;">Atlas<span style="color:#60A5FA;">Wallet</span></span><span style="font-size:0.74rem;color:#94A3B8;">'+_mode_w+' · '+str(len(_conn_w))+' conectada(s)</span></div>', unsafe_allow_html=True)
-    with _wc_top2:
+    # Header row
+    _wh1, _wh2, _wh3, _wh4 = st.columns([0.50, 0.14, 0.14, 0.22], vertical_alignment="center")
+    with _wh1:
+        st.markdown(
+            f'<div style="display:flex;align-items:baseline;gap:10px;">'
+            f'<span style="font-size:1.25rem;font-weight:700;color:#F8FAFC;letter-spacing:-0.02em;">Wallet</span>'
+            f'<span style="font-size:0.76rem;color:#7C828E;">{_mode_w} · {len(_conn_w)} bróker(es) conectado(s)</span></div>',
+            unsafe_allow_html=True,
+        )
+    with _wh2:
         if st.button("DEMO", key="wal_mode_demo", use_container_width=True, type="primary" if _mode_w == "DEMO" else "secondary"):
             st.session_state["broker_acct_mode"] = "DEMO"; st.rerun()
-    with _wc_top3:
+    with _wh3:
         if st.button("REAL", key="wal_mode_real", use_container_width=True, type="primary" if _mode_w == "REAL" else "secondary"):
             st.session_state["broker_acct_mode"] = "REAL"; st.rerun()
-    with _wc_top4:
-        if st.button("+ Añadir conexión", key="wal_add_conn", use_container_width=True):
+    with _wh4:
+        if st.button("+ Conectar bróker", key="wal_add_conn", type="primary", use_container_width=True):
             st.session_state["active_view"] = "settings"; st.session_state["cfg_active_tab"] = "Brokers"; st.rerun()
 
-    st.markdown('<div class="ab-shell">', unsafe_allow_html=True)
+    st.markdown('<div class="fx-shell">', unsafe_allow_html=True)
 
-    # TOP ROW: Pink Hero Card | Donut Ring | Timeframe + KPIs + Area Line Chart
-    _tr1, _tr2, _tr3 = st.columns([0.36, 0.24, 0.40], gap="medium")
-    with _tr1:
+    # ROW 1: Portfolio Dot-Matrix Card (65%) | Asset Breakdown (35%)
+    _wr1_l, _wr1_r = st.columns([0.65, 0.35], gap="medium")
+    with _wr1_l:
+        _sub_lbl = "Portafolio DEMO (base simulada + P/L real)" if _mode_w == "DEMO" else "P/L acumulado REAL registrado"
+        _chg_color = "#4ADE80" if _pnl_w >= 0 else "#F87171"
+        _chg_badge = f"{_pct_chg:+.2f}%" if _mode_w == "DEMO" else f"{len(_ops_mode)} ops"
         st.markdown(
-            f"""<div class="ab-hero-pink">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            f"""<div class="fx-hero">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
                 <div>
-                  <div style="font-size:0.78rem;color:rgba(255,255,255,0.78);font-weight:500;">Total ({_mode_w})</div>
-                  <div style="display:flex;align-items:baseline;gap:10px;margin-top:2px;">
-                    <span style="font-size:2.1rem;font-weight:800;letter-spacing:-0.03em;">${_pnl_w:+,.2f}</span>
-                    <span style="font-size:0.76rem;font-weight:700;background:rgba(255,255,255,0.16);padding:2px 8px;border-radius:999px;">{"↑" if _pnl_w>=0 else "↓"} {_wr_w:.1f}%</span>
+                  <div style="font-size:0.78rem;color:#9CA3AF;">{_sub_lbl}</div>
+                  <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px;font-variant-numeric:tabular-nums;">
+                    <span style="font-size:2.15rem;font-weight:700;letter-spacing:-0.03em;color:#FFFFFF;">${_total_bal:,.2f}</span>
+                    <span style="font-size:0.74rem;font-weight:600;color:{_chg_color};background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);padding:2px 8px;border-radius:6px;">{_chg_badge}</span>
                   </div>
                 </div>
-                <div style="display:flex;gap:3px;align-items:flex-end;height:30px;">{_mini_bars}</div>
+                <div style="font-size:0.72rem;color:#9CA3AF;border:1px solid #2A2E3D;border-radius:6px;padding:3px 9px;">{_range_w}</div>
               </div>
-              <div style="font-size:0.74rem;color:rgba(255,255,255,0.75);margin:14px 0 12px 0;">Atlas Cloud · {len(_conn_w)} de {len(_brk_w)} brokers conectados</div>
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.18);padding-top:12px;">
-                <div><div style="font-size:0.68rem;color:rgba(255,255,255,0.72);">Available</div><div style="font-size:0.96rem;font-weight:700;">${_pnl_w:,.2f}</div></div>
-                <div><div style="font-size:0.68rem;color:rgba(255,255,255,0.72);">In Bots</div><div style="font-size:0.96rem;font-weight:700;">${_in_bots:,.2f}</div></div>
-                <div><div style="font-size:0.68rem;color:rgba(255,255,255,0.72);">In positions</div><div style="font-size:0.96rem;font-weight:700;">${_in_pos:,.2f}</div></div>
+              <div style="display:flex;align-items:flex-end;gap:5px;height:126px;margin-top:22px;padding-bottom:2px;">
+                {_dot_cols_html}
               </div>
             </div>""",
             unsafe_allow_html=True,
         )
+        _rc = st.columns(6)
+        for _ri, _rv in enumerate(["1D", "7D", "1M", "3M", "1Y", "ALL"]):
+            with _rc[_ri]:
+                if st.button(_rv, key=f"fx_rng_{_rv}", use_container_width=True, type="primary" if _range_w == _rv else "secondary"):
+                    st.session_state["wal_range_sel"] = _rv; st.rerun()
 
-    with _tr2:
+    with _wr1_r:
+        _brk_items = [
+            ("Disponible", _avail, "#E5E7EB"),
+            ("En BOTs", _in_bots, "#38BDF8"),
+            ("Spot", _in_spot, "#22C55E"),
+            ("Futuros", _in_fut, "#F59E0B"),
+            ("OTC", _in_otc, "#E879A9"),
+        ]
+        _brk_rows_html = "".join(
+            f'<div class="fx-brk-row">'
+            f'<span style="display:flex;align-items:center;gap:9px;font-size:0.84rem;color:#CBD5E1;">'
+            f'<span style="width:8px;height:8px;border-radius:2px;background:{col};"></span>{lbl}</span>'
+            f'<span style="font-size:0.88rem;font-weight:600;color:#F8FAFC;">${val:,.2f}</span></div>'
+            for lbl, val, col in _brk_items
+        )
         st.markdown(
-            f"""<div style="display:flex;align-items:center;justify-content:center;gap:14px;height:100%;padding:8px 0;">
-              <div style="position:relative;width:136px;height:136px;flex-shrink:0;">
-                <svg viewBox="0 0 120 120" width="136" height="136" style="transform:rotate(-90deg);">
-                  <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="8"/>
-                  <circle cx="60" cy="60" r="48" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round"
-                    stroke-dasharray="{_len_cyan:.1f} {_c_circ:.1f}" stroke-dashoffset="0"/>
-                  <circle cx="60" cy="60" r="48" fill="none" stroke="#10B981" stroke-width="8" stroke-linecap="round"
-                    stroke-dasharray="{_len_green:.1f} {_c_circ:.1f}" stroke-dashoffset="-{_len_cyan:.1f}"/>
-                  <circle cx="60" cy="60" r="48" fill="none" stroke="#EC4899" stroke-width="8" stroke-linecap="round"
-                    stroke-dasharray="{_len_pink:.1f} {_c_circ:.1f}" stroke-dashoffset="-{_len_cyan+_len_green:.1f}"/>
-                </svg>
-                <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-                  <div style="font-size:0.70rem;color:#94A3B8;"><span style="color:#22D3EE;">●</span> ${_pnl_w:,.0f} <span style="font-size:0.62rem;">Net</span></div>
-                  <div style="font-size:0.70rem;color:#94A3B8;margin:2px 0;"><span style="color:#10B981;">●</span> ${_gross_w:,.0f} <span style="font-size:0.62rem;">Profit</span></div>
-                  <div style="font-size:0.70rem;color:#94A3B8;"><span style="color:#EC4899;">●</span> ${_gross_l:,.0f} <span style="font-size:0.62rem;">Loss</span></div>
-                </div>
-              </div>
-            </div>""",
+            f'<div class="fx-card" style="height:100%;">'
+            f'<div style="font-size:0.86rem;font-weight:600;color:#F8FAFC;margin-bottom:8px;">Distribución ({_mode_w})</div>'
+            f'{_brk_rows_html}</div>',
             unsafe_allow_html=True,
         )
 
-    with _tr3:
-        _tf_btns = ["Day", "Week", "Month", "Year"]
-        _tf_cols = st.columns(4)
-        for _ti, _tv in enumerate(_tf_btns):
-            with _tf_cols[_ti]:
-                if st.button(_tv, key=f"ab_tf_{_tv}", use_container_width=True, type="primary" if _tf_w == _tv else "secondary"):
-                    st.session_state["wal_tf_sel"] = _tv; st.rerun()
-        st.markdown(
-            f"""<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;">
-              <div>
-                <div style="font-size:0.72rem;color:#94A3B8;">Bot Profit</div>
-                <div style="font-size:1.75rem;font-weight:800;color:#F8FAFC;line-height:1.1;">{_wr_w:+.1f} <span style="font-size:0.95rem;color:#94A3B8;">%</span></div>
-                <div style="font-size:0.72rem;color:#94A3B8;margin-top:2px;">{_gross_w:,.2f} USDT</div>
-              </div>
-              <div style="border-left:1px solid rgba(255,255,255,0.08);padding-left:12px;">
-                <div style="font-size:0.72rem;color:#94A3B8;">Operaciones</div>
-                <div style="font-size:1.75rem;font-weight:800;color:#F8FAFC;line-height:1.1;">{len(_ops_mode)} <span style="font-size:0.95rem;color:#94A3B8;">ops</span></div>
-                <div style="font-size:0.72rem;color:#94A3B8;margin-top:2px;">{_wins_w}W · {_loss_w}L</div>
-              </div>
-            </div>""",
-            unsafe_allow_html=True,
-        )
+    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
-    # BOTTOM ROW: Bots Card List | Equity Area Chart + Long/Short Range Bars
-    _br1, _br2 = st.columns([0.36, 0.64], gap="large")
-    with _br1:
-        _bh1, _bh2 = st.columns([0.65, 0.35], vertical_alignment="center")
-        with _bh1:
-            st.markdown('<div style="font-size:1.05rem;font-weight:700;color:#F8FAFC;">Bots</div>', unsafe_allow_html=True)
-        with _bh2:
-            if st.button("Add +", key="ab_add_bot", use_container_width=True):
+    # ROW 2: Investment Ideas (65%) | Quick Actions + Position Calculator (35%)
+    _wr2_l, _wr2_r = st.columns([0.65, 0.35], gap="medium")
+    with _wr2_l:
+        _ih1, _ih2 = st.columns([0.74, 0.26], vertical_alignment="center")
+        with _ih1:
+            st.markdown('<div style="font-size:0.96rem;font-weight:600;color:#F8FAFC;">Mercados en seguimiento</div>', unsafe_allow_html=True)
+        with _ih2:
+            if st.button("Ver gráfico →", key="fx_go_home", use_container_width=True):
+                st.session_state["active_view"] = "home_ui"; st.rerun()
+        st.markdown(_ideas_html, unsafe_allow_html=True)
+
+    with _wr2_r:
+        st.markdown('<div style="font-size:0.96rem;font-weight:600;color:#F8FAFC;margin-bottom:8px;">Acciones rápidas</div>', unsafe_allow_html=True)
+        _qa1, _qa2 = st.columns(2, gap="small")
+        with _qa1:
+            if st.button("Mis BOTs", key="fx_qa_bots", use_container_width=True):
                 st.session_state["active_view"] = "bots"; st.rerun()
-        st.markdown(_bot_cards_html, unsafe_allow_html=True)
+            if st.button("Watchlist", key="fx_qa_watch", use_container_width=True):
+                st.session_state["active_view"] = "home_ui"; st.rerun()
+        with _qa2:
+            if st.button("Rendimiento", key="fx_qa_perf", use_container_width=True):
+                st.session_state["active_view"] = "performance"; st.rerun()
+            if st.button("Perfil", key="fx_qa_prof", use_container_width=True):
+                st.session_state["active_view"] = "profile"; st.rerun()
 
-    with _br2:
-        _br2_html = (
-            f'<div style="margin-top:4px;">'
-            f'<svg viewBox="0 0 420 116" width="100%" style="display:block;">'
-            f'<defs><linearGradient id="abAreaGrad" x1="0" y1="0" x2="0" y2="1">'
-            f'<stop offset="0%" stop-color="#3B82F6" stop-opacity="0.34"/>'
-            f'<stop offset="100%" stop-color="#3B82F6" stop-opacity="0.0"/>'
-            f'</linearGradient></defs>'
-            f'<line x1="12" y1="26" x2="408" y2="26" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>'
-            f'<line x1="12" y1="60" x2="408" y2="60" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>'
-            f'<line x1="12" y1="94" x2="408" y2="94" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>'
-            f'<polygon points="{_poly_area}" fill="url(#abAreaGrad)"/>'
-            f'<polyline points="{_poly_line}" fill="none" stroke="#3B82F6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray:600;animation:abDraw 1.1s ease-out both;"/>'
-            f'</svg>'
-            f'<div style="display:flex;justify-content:space-between;font-size:0.70rem;color:#64748B;padding:0 12px 16px 12px;">'
-            f'<span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span></div>'
-            f'<div style="text-align:center;font-size:0.86rem;font-weight:700;color:#F8FAFC;">Long</div>'
-            f'<div class="ab-slider-track"><div class="ab-slider-long">{_wins_w} W</div></div>'
-            f'<div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#94A3B8;margin-bottom:16px;">'
-            f'<span>Liquidation · —</span><span>Stop Loss · —</span><span>Open · {_mode_w}</span><span>Target · —</span></div>'
-            f'<div style="text-align:center;font-size:0.86rem;font-weight:700;color:#F8FAFC;">Short</div>'
-            f'<div class="ab-slider-track"><div class="ab-slider-short">{_loss_w} L</div></div>'
-            f'<div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#94A3B8;">'
-            f'<span>Target · —</span><span>Open · {_mode_w}</span><span>Stop · —</span><span>Liquidation · —</span></div>'
-            f'</div>'
+        _amt_w = float(st.session_state.get("pref_trade_amount", 10.0))
+        _est_win = _amt_w * 0.80
+        st.markdown(
+            f'<div class="fx-calc-box" style="margin-top:10px;">'
+            f'<div style="font-size:0.70rem;color:#7C828E;text-transform:uppercase;letter-spacing:0.06em;">Importe rápido por operación</div>'
+            f'<div style="font-size:1.75rem;font-weight:700;color:#FFFFFF;font-variant-numeric:tabular-nums;margin:4px 0;">${_amt_w:,.2f}</div>'
+            f'<div style="font-size:0.72rem;color:#4ADE80;">Pago est. (80%): +${_est_win:,.2f}</div></div>',
+            unsafe_allow_html=True,
         )
-        st.markdown(_br2_html, unsafe_allow_html=True)
+        _sc1, _sc2, _sc3, _sc4 = st.columns(4, gap="small")
+        for _col_s, _sv in zip((_sc1, _sc2, _sc3, _sc4), (5.0, 10.0, 25.0, 50.0)):
+            with _col_s:
+                if st.button(f"${int(_sv)}", key=f"fx_amt_{int(_sv)}", use_container_width=True, type="primary" if _amt_w == _sv else "secondary"):
+                    st.session_state["pref_trade_amount"] = _sv; st.rerun()
 
     st.markdown('</div>', unsafe_allow_html=True)
 
     with st.expander("Movimientos y Cuentas conectadas", expanded=False):
         _t_m, _t_c = st.tabs(["Movimientos", "Cuentas"])
         with _t_m:
-            if not _ops_w:
-                st.info("Todavía no hay movimientos registrados. Guarda operaciones desde **Rendimiento** y aparecerán aquí.")
+            if not _ops_w and not _bots_mode:
+                st.info("Todavía no hay movimientos registrados. Guarda operaciones desde **Rendimiento** o activa un **BOT en DEMO**.")
             else:
                 for o in list(reversed(_ops_w))[-15:]:
                     _pv = float(o.get("pnl", 0))
                     st.markdown(f"**{o.get('activo','—')}** · {o.get('cuenta','—')} · `{_pv:+.2f} USD` ({o.get('fecha','—')})")
+                for _bt in _bots_mode:
+                    if _bt.get("ops"):
+                        st.markdown(f"**BOT {_html_w.escape(str(_bt.get('par','')))}** ({_bt.get('cuenta','DEMO')}) · `{float(_bt.get('pnl',0)):+.2f} USD` · {int(_bt.get('ops',0))} ops")
         with _t_c:
             if not _brk_w:
                 st.info("No hay cuentas de broker vinculadas todavía.")
