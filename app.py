@@ -1526,6 +1526,7 @@ def _cached_tts_audio(
 
 
 def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb: bool = True):
+    text = re.sub(r"\$([0-9][0-9,\.]*)", r"\1 dólares", str(text or "")).replace("$", " dólares ")
     """Genera audio natural y calmado en español (con caché) y lo muestra con el orbe."""
     if autoplay and not force:
         if st.session_state.get("_audio_emitted_this_run", False):
@@ -3725,6 +3726,7 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
         )
     _el_key_b = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
     _banner_speed = str(st.session_state.get("voice_speed", "Natural"))
+    _banner_greet_txt = re.sub(r"\$([0-9][0-9,\.]*)", r"\1 dólares", str(_banner_greet_txt)).replace("$", " dólares ")
     _banner_audio_bytes, _ = _cached_tts_audio(_banner_greet_txt, "Hombre", _el_key_b, ELEVENLABS_VOICE_MALE, voice_speed=_banner_speed)
     _banner_b64 = base64.b64encode(_banner_audio_bytes).decode("ascii") if _banner_audio_bytes else ""
     _banner_autoplay = "true" if (st.session_state.pop("_play_banner_greet", False) and st.session_state.get("voice_auto", True) and _banner_b64) else "false"

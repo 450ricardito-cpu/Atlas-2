@@ -692,9 +692,9 @@ def institutional_trade_brain(
 
     # Voz directa sin saludos ni "sesgo" genérico: alineada 100% con la dirección real (decision)
     if decision == "COMPRAR":
-        spoken_summary = f"Te veo una compra en {asset_spoken}. TP en {_fmt_p(tp1_p)} y SL en {_fmt_p(sl_p)}."
+        spoken_summary = f"Te veo una compra en {asset_spoken}. TP en {_fmt_p(tp1_p).replace('$', '')} dólares y SL en {_fmt_p(sl_p).replace('$', '')} dólares."
     elif decision == "VENDER":
-        spoken_summary = f"Te veo una venta en {asset_spoken}. TP en {_fmt_p(tp1_p)} y SL en {_fmt_p(sl_p)}."
+        spoken_summary = f"Te veo una venta en {asset_spoken}. TP en {_fmt_p(tp1_p).replace('$', '')} dólares y SL en {_fmt_p(sl_p).replace('$', '')} dólares."
     else:
         spoken_summary = f"No te veo una operación clara en {asset_spoken} ahorita."
 
