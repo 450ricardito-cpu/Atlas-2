@@ -3798,7 +3798,7 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
             <canvas id="bOrbCv" width="220" height="220" style="width:84px;height:84px;display:block;"></canvas>
           </button>
           <div class="orb-status"><span class="orb-dot" id="bOrbDot"></span><span id="bOrbSt">ATLAS</span></div>
-          <audio id="bOrbAu" autoplay playsinline style="display:none;">
+          <audio id="bOrbAu" playsinline preload="auto" style="display:none;">
             {"<source src='data:audio/mp3;base64," + _banner_b64 + "' type='audio/mpeg'>" if _banner_b64 else ""}
           </audio>
         </div>
@@ -3938,14 +3938,28 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
         }}
         draw();
 
+        // Guard: stop any previous banner orb audio instance before playing a new one
+        try {{
+          const _prevAu = window.parent.__atlasActiveOrbAudio;
+          if (_prevAu && _prevAu !== audio) {{
+            _prevAu.pause();
+            try {{ _prevAu.currentTime = 0; }} catch(e) {{}}
+          }}
+          window.parent.__atlasActiveOrbAudio = audio;
+        }} catch(e) {{}}
+
         if ({_banner_autoplay}) {{
-          tryPlay();
-          setTimeout(tryPlay, 180);
-          // Fallback on first user click anywhere on page if browser blocked autoplay
           try {{
-            window.parent.document.addEventListener("pointerdown", () => {{
-              if (audio && audio.paused) tryPlay();
-            }}, {{ once: true }});
+            const pr = audio && audio.play ? audio.play() : null;
+            if (pr && typeof pr.catch === "function") {{
+              pr.catch(() => {{
+                try {{
+                  window.parent.document.addEventListener("pointerdown", () => {{
+                    if (audio && audio.paused) {{ try {{ audio.play(); }} catch(e) {{}} }}
+                  }}, {{ once: true }});
+                }} catch(e) {{}}
+              }});
+            }}
           }} catch(e) {{}}
         }}
       }})();
@@ -4021,15 +4035,94 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
             width: 232px !important;
             min-width: 232px !important;
         }}
+        /* Hide theme pill iframe cleanly when collapsed so it never slices off */
+        html body section[data-testid="stSidebar"]:not(:hover) iframe {{
+            opacity: 0 !important;
+            max-height: 0 !important;
+            height: 0 !important;
+            pointer-events: none !important;
+            transition: opacity 0.15s ease, max-height 0.2s ease !important;
+        }}
+        html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stElementContainer"]:has(iframe) {{
+            max-height: 0 !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+        }}
+        html body section[data-testid="stSidebar"]:hover iframe {{
+            opacity: 1 !important;
+            max-height: 60px !important;
+            height: 54px !important;
+            pointer-events: auto !important;
+            transition: opacity 0.25s ease 0.08s !important;
+        }}
+        /* Hide MENÚ / CUENTA section labels completely when collapsed (no CUEN/TA wrap) */
+        html body section[data-testid="stSidebar"]:not(:hover) .gsb-lbl {{
+            opacity: 0 !important;
+            max-height: 0 !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            white-space: nowrap !important;
+        }}
+        html body section[data-testid="stSidebar"]:hover .gsb-lbl {{
+            opacity: 1 !important;
+            max-height: 30px !important;
+            white-space: nowrap !important;
+            transition: opacity 0.25s ease 0.08s !important;
+        }}
+        /* Center nav pills as clean 40x40 rounded tiles when collapsed */
+        html body section[data-testid="stSidebar"]:not(:hover) > div:first-child {{
+            padding: 12px 6px !important;
+            align-items: center !important;
+        }}
+        html body section[data-testid="stSidebar"]:not(:hover) .stButton > button,
+        html body section[data-testid="stSidebar"]:not(:hover) .stButton > button[kind="primary"],
+        html body section[data-testid="stSidebar"]:not(:hover) .stButton > button[kind="secondary"] {{
+            width: 42px !important;
+            min-width: 42px !important;
+            height: 40px !important;
+            min-height: 40px !important;
+            padding: 0 !important;
+            margin: 0 auto !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            border-radius: 12px !important;
+        }}
         html body section[data-testid="stSidebar"]:not(:hover) .stButton > button p {{
             font-size: 0.72rem !important;
-            font-weight: 600 !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.02em !important;
             white-space: nowrap !important;
             overflow: hidden !important;
             text-overflow: clip !important;
-            max-width: 44px !important;
+            max-width: 30px !important;
             margin: 0 auto !important;
             text-align: center !important;
+            line-height: 1 !important;
+        }}
+        /* Center user avatar R cleanly with zero clipping when collapsed */
+        html body section[data-testid="stSidebar"]:not(:hover) .gsb-user-card {{
+            width: 42px !important;
+            height: 42px !important;
+            padding: 0 !important;
+            margin: 8px auto 0 !important;
+            gap: 0 !important;
+            justify-content: center !important;
+            border-radius: 14px !important;
+        }}
+        html body section[data-testid="stSidebar"]:not(:hover) .gsb-user-card > div:not(.gsb-user-ini) {{
+            display: none !important;
+            width: 0 !important;
+            overflow: hidden !important;
+        }}
+        html body section[data-testid="stSidebar"]:not(:hover) .gsb-user-ini {{
+            margin: 0 auto !important;
+            width: 28px !important;
+            height: 28px !important;
         }}
         html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stMarkdownContainer"] p,
         html body section[data-testid="stSidebar"]:not(:hover) [data-testid="stCaptionContainer"] {{
@@ -8151,10 +8244,12 @@ else:
                 _new_say = f"Te veo una compra en {_tk_say} a las {_ve_now}. Estos son los TP y SL: TP en {_fmt_say(_tp_safe)} dólares y SL en {_fmt_say(_sl_safe)} dólares."
             else:
                 _new_say = f"No te veo una operación clara en {_tk_say} ahorita."
-            _sig_key = f"{active_tab}|{ticker}|{interval}|{sf_focus}|{sig_cls}|{round(float(_tp_safe or 0), 6)}|{round(float(_sl_safe or 0), 6)}"
+            _sig_key = f"{active_tab}|{ticker}|{interval}|{sf_focus}|{sig_cls}"
             st.session_state["top_orb_spoken_text"] = _new_say
             if st.session_state.get("top_orb_sig_key") != _sig_key:
                 st.session_state["top_orb_sig_key"] = _sig_key
+                if st.session_state.get("voice_auto", True):
+                    st.session_state["_play_banner_greet"] = True
                 st.rerun()
 
             with st.container():
