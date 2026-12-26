@@ -1412,7 +1412,7 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
         from concurrent.futures import ThreadPoolExecutor
 
         async def _gen_edge_voice(voice_name: str) -> bytes:
-            communicate = edge_tts.Communicate(speech_text, voice_name, rate="+5%", pitch="+0Hz")
+            communicate = edge_tts.Communicate(speech_text, voice_name, rate="-2%", pitch="-1Hz")
             audio_chunks = bytearray()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -1420,11 +1420,8 @@ def _cached_tts_audio(speech_text: str, v_gender: str, el_key: str, el_voice_id:
             return bytes(audio_chunks)
 
         def _run_edge_sync() -> bytes:
-            voice_pool = (
-                ("es-VE-SebastianNeural", "es-CO-GonzaloNeural", "es-MX-JorgeNeural")
-                if v_gender == "Hombre"
-                else ("es-VE-PaolaNeural", "es-CO-SalomeNeural", "es-MX-DaliaNeural")
-            )
+            # Solo voz masculina fluida con acento venezolano suave
+            voice_pool = ("es-VE-SebastianNeural", "es-CO-GonzaloNeural", "es-MX-JorgeNeural")
             for v_name in voice_pool:
                 try:
                     data = asyncio.run(_gen_edge_voice(v_name))
@@ -1470,7 +1467,7 @@ def speak_atlas(text: str, autoplay: bool = True, force: bool = False, show_orb:
     if not speech_text:
         return
     el_key = (st.session_state.get("elevenlabs_key") or _get_secret("ELEVENLABS_API_KEY") or "").strip()
-    v_gender = st.session_state.get("voice_gender", "Mujer")
+    v_gender = "Hombre"  # Voz masculina venezolana fija
     active_el_voice = ELEVENLABS_VOICE_MALE if v_gender == "Hombre" else ELEVENLABS_VOICE_FEMALE
     audio_bytes, tts_src = _cached_tts_audio(speech_text, v_gender, el_key, active_el_voice)
     st.session_state["_last_tts_source"] = tts_src
@@ -1489,7 +1486,7 @@ if "active_view" not in st.session_state:
 if "voice_auto" not in st.session_state:
     st.session_state["voice_auto"] = True
 if "voice_gender" not in st.session_state:
-    st.session_state["voice_gender"] = "Mujer"
+    st.session_state["voice_gender"] = "Hombre"
 if "otc_tf" not in st.session_state:
     st.session_state["otc_tf"] = "1min"
 if "otc_focus" not in st.session_state:
@@ -4085,6 +4082,25 @@ if st.session_state["active_view"] == "profile":
 
 # --- VISTA INTERNA: INICIO (1-TO-1 OBSIDIAN MONITOR LAYOUT · v128) ---
 if st.session_state["active_view"] == "home_ui":
+    # --- ORBE CENTRAL DE FUTUROS + SALUDO INSTANTÁNEO DE ATLAS CON VOZ MASCULINA VENEZOLANA ---
+    from datetime import timezone as _tz_ve, timedelta as _td_ve
+    _ve_now = datetime.now(_tz_ve(_td_ve(hours=-4)))
+    _ve_hr = _ve_now.hour
+    _ve_greet = "buenos días" if _ve_hr < 12 else ("buenas tardes" if _ve_hr < 19 else "buenas noches")
+    _raw_u_name = (user.get("name") or "amigo").strip() if isinstance(user, dict) else "amigo"
+    _first_u_name = _raw_u_name.split()[0] if _raw_u_name else "amigo"
+    _inner_greet_key = f"_atlas_inner_greeted_{_raw_u_name}"
+    _should_greet_now = not st.session_state.get(_inner_greet_key, False)
+    _greet_msg = f"Hola {_first_u_name}, {_ve_greet}. Soy ATLAS, qué bueno tenerte por aquí. Ya estamos listos."
+    st.session_state[_inner_greet_key] = True
+    st.markdown('<div style="max-width:520px;margin:0 auto 4px auto;">', unsafe_allow_html=True)
+    speak_atlas(
+        _greet_msg,
+        autoplay=bool(_should_greet_now and st.session_state.get("voice_auto", True)),
+        force=True,
+        show_orb=True,
+    )
+    st.markdown('</div>', unsafe_allow_html=True)
     import json as _json_vx
     from datetime import datetime as _dt_vx
 
@@ -5826,7 +5842,8 @@ if st.session_state["active_view"] == "settings":
                         format_func=lambda k: ATLAS_THEMES[k]["label"],
                     )
                     new_voice_auto = st.toggle("Voz automática de ATLAS", value=st.session_state.get("voice_auto", True))
-                    st.session_state["voice_gender"] = st.radio("Voz de ATLAS", options=["Mujer", "Hombre"], index=0 if st.session_state.get("voice_gender", "Mujer") == "Mujer" else 1, horizontal=True, key="settings_voice_gender_radio")
+                    st.session_state["voice_gender"] = "Hombre"
+                    st.caption("Voz activa: **Masculina · Acento venezolano suave (Sebastián)**")
                     st.session_state["web_knowledge"] = st.toggle("Conocimiento universal en vivo", value=st.session_state.get("web_knowledge", True))
 
                     if st.button("Guardar ajustes y tema", type="primary", use_container_width=True):
