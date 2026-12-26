@@ -1943,7 +1943,7 @@ if st.session_state["user"] is None:
                     background: #02050A !important;
                     background-color: #02050A !important;
                 }
-                html body [data-testid="stMainBlockContainer"], html body .block-container { max-width: 100% !important; width: 100% !important; padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+                html body [data-testid="stMainBlockContainer"], html body .block-container { max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; } iframe { border: none !important; display: block !important; }
                 .eq-eyebrow {
                     font-size: 0.72rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
                     color: #D9FF00; margin-bottom: 0.9rem;
@@ -2318,14 +2318,14 @@ if st.session_state["user"] is None:
                     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
                     html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
                     .stage {
-                      position: relative; width: 100%; height: 680px; border-radius: 14px;
+                      position: relative; width: 100%; height: 700px; border-radius: 0px;
                       background:
                         radial-gradient(ellipse 68% 60% at 72% 58%, rgba(14,165,233,0.16) 0%, rgba(4,20,42,0.45) 45%, #02050A 100%),
                         radial-gradient(circle at 12% 18%, rgba(56,189,248,0.10) 0%, transparent 42%),
                         linear-gradient(145deg, #020408 0%, #05101F 55%, #020408 100%);
-                      border: 1px solid rgba(56,189,248,0.18);
+                      border: none;
                       overflow: hidden;
-                      box-shadow: 0 36px 96px rgba(0,0,0,0.88), inset 0 1px 0 rgba(186,230,253,0.12);
+                      box-shadow: none;
                     }
                     canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
                     .nav {
@@ -2508,163 +2508,24 @@ if st.session_state["user"] is None:
                 </body>
                 </html>
                 """,
-                height=690,
+                height=702,
                 scrolling=False,
             )
 
-            # 3. Barra de comandos centrada estilo minimalista debajo del orbe (sin caja lateral ni botones extra)
-            _, cmd_col, _ = st.columns([0.04, 0.92, 0.04])
-            with cmd_col:
-                with st.container(key="gemini_prompt_box"):
-                    hero_q = st.text_input(
-                        "Pregúntale a ATLAS",
-                        placeholder="Pregúntale a ATLAS, @ para mencionar, / para acciones",
-                        key="hero_atlas_q",
-                        label_visibility="collapsed",
-                        on_change=_queue_hero_submit,
-                    )
-                    b_plus, b_mod, b_sp, b_turbo, b_mic, b_send = st.columns(
-                        [0.06, 0.30, 0.32, 0.16, 0.08, 0.08], vertical_alignment="center"
-                    )
-                    with b_plus:
-                        with st.container(key="ag_plus_pop"):
-                            with st.popover("+", help="Adjuntar archivo y opciones de voz"):
-                                hero_file = st.file_uploader(
-                                    "Adjuntar imagen o archivo",
-                                    type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "py", "json", "md"],
-                                    key="hero_atlas_file",
-                                )
-                                prev_vg = st.session_state.get("voice_gender", "Hombre")
-                                is_male_sw = st.toggle(
-                                    "👨 Voz Hombre (VE)" if prev_vg == "Hombre" else "👩 Voz Mujer (VE)",
-                                    value=(prev_vg == "Hombre"),
-                                    key="hero_vox_switch",
-                                )
-                                new_vg = "Hombre" if is_male_sw else "Mujer"
-                                if new_vg != prev_vg:
-                                    st.session_state["voice_gender"] = new_vg
-                                    st.session_state["_announce_voice_change"] = new_vg
-                                    st.rerun()
-                                st.caption(f"Voz activa: {st.session_state.get('_last_tts_source', 'pendiente')}")
-                                if st.button("🧹 Limpiar chat", key="hero_clr_btn", use_container_width=True):
-                                    st.session_state["public_chat_history"] = []
-                                    _save_public_chat([])
-                                    st.rerun()
-                    with b_mod:
-                        cur_mode = st.session_state.get("atlas_ai_mode", "ATLAS 4 Neon")
-                        with st.popover(f"{cur_mode} · Medium", use_container_width=False):
-                            for m_opt, m_desc in [
-                                ("ATLAS 4 Carbon", "Máxima potencia cuantitativa"),
-                                ("ATLAS 4 Neon", "Rápido para agentes y mercado"),
-                                ("ATLAS 4 Hydrogen", "Equilibrado para libros y web"),
-                                ("ATLAS 3.8 Flash", "Respuestas instantáneas"),
-                            ]:
-                                if st.button(f"{'✓ ' if cur_mode == m_opt else ''}{m_opt} · {m_desc}", key=f"mode_sel_{m_opt}", use_container_width=True):
-                                    st.session_state["atlas_ai_mode"] = m_opt
-                                    st.rerun()
-                    with b_sp:
-                        if hero_file is not None:
-                            st.markdown(
-                                f'<span class="prompt-chip">📎 {hero_file.name[:18]}</span>',
-                                unsafe_allow_html=True,
-                            )
-                    with b_turbo:
-                        cur_spd = st.session_state.get("atlas_speed_mode", "Turbo")
-                        with st.popover(f"⛨ {cur_spd}", use_container_width=False):
-                            for s_opt in ("Turbo", "Preciso", "Profundo"):
-                                if st.button(f"{'✓ ' if cur_spd == s_opt else ''}{s_opt}", key=f"spd_sel_{s_opt}", use_container_width=True):
-                                    st.session_state["atlas_speed_mode"] = s_opt
-                                    st.rerun()
-                    with b_mic:
-                        with st.container(key="hero_mic_inline"):
-                            mic_icon = "🎤" if st.session_state.get("voice_auto", True) else "🔇"
-                            if st.button(mic_icon, key="hero_mic_btn", help="Activar / silenciar voz venezolana de ATLAS"):
-                                st.session_state["voice_auto"] = not st.session_state.get("voice_auto", True)
-                                st.rerun()
-                    with b_send:
-                        hero_send = st.button("→", key="hero_send_btn", type="primary")
-
-                if hero_send and (hero_q.strip() or hero_file is not None):
-                    st.session_state["_pending_hero_q"] = hero_q.strip()
-                    st.session_state["_pending_hero_has_file"] = hero_file is not None
-                    st.session_state["_clear_hero_q"] = True
-                    st.rerun()
-
-                # Mostrar respuesta centrada solo cuando el usuario ya hizo una pregunta
-                hist_pub = st.session_state.get("public_chat_history", [])
-                if len(hist_pub) > 0:
-                    last_assistant = next((m["content"] for m in reversed(hist_pub) if m["role"] == "assistant"), "")
-                    if last_assistant:
-                        st.markdown(
-                            f'<div style="margin-top:0.85rem;padding:0.85rem 1.15rem;border-radius:14px;background:rgba(12,14,18,0.88);border:1px solid rgba(255,255,255,0.09);color:#E2E8F0;font-size:0.94rem;line-height:1.55;">{last_assistant}</div>',
-                            unsafe_allow_html=True,
-                        )
-
-            st.markdown(
-                '<div class="eq-div"></div><div class="eq-eyebrow" style="color:#D9FF00;">ASÍ LUCE ATLAS POR DENTRO</div>',
-                unsafe_allow_html=True,
-            )
-            img_r1 = st.columns(2, gap="medium")
-            with img_r1[0]:
-                if Path("assets/real_spot.jpg").exists():
-                    st.image("assets/real_spot.jpg", caption="01 · SPOT & CRIPTO EN VIVO", use_container_width=True)
-            with img_r1[1]:
-                if Path("assets/real_futuros.jpg").exists():
-                    st.image("assets/real_futuros.jpg", caption="02 · FUTUROS BINANCE & CME", use_container_width=True)
-            img_r2 = st.columns(2, gap="medium")
-            with img_r2[0]:
-                if Path("assets/real_otc.jpg").exists():
-                    st.image("assets/real_otc.jpg", caption="03 · ESCÁNER VISUAL OTC", use_container_width=True)
-            with img_r2[1]:
-                if Path("assets/preview_dashboard.jpg").exists():
-                    st.image("assets/preview_dashboard.jpg", caption="04 · PANEL CUANTITATIVO ATLAS", use_container_width=True)
-
+            # Barra inferior mínima y limpia (sin ventana de chat ni cajas sueltas en la portada)
             st.markdown(
                 """
-                <div class="eq-footer">
+                <div style="width:100%;padding:28px 42px 36px 42px;background:#02050A;border-top:1px solid rgba(56,189,248,0.12);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
                   <div>
-                    <div style="font-weight:900;font-size:1.15rem;color:#FFF;margin-bottom:6px;">ATLAS</div>
-                    <div>Plataforma de inteligencia cuantitativa desarrollada por Rojas Corporation.</div>
+                    <div style="font-size:1.05rem;font-weight:700;color:#F8FAFC;letter-spacing:-0.015em;">ATLAS · Rojas Corporation</div>
+                    <div style="font-size:0.82rem;color:#64748B;margin-top:3px;">Spot · Futuros · OTC · Worker 24/7 independiente</div>
                   </div>
-                  <div><b style="color:#FFF;">PLATAFORMA</b><br><br>Spot &amp; Cripto<br>Futuros CME<br>Escáner OTC</div>
-                  <div><b style="color:#FFF;">ECOSISTEMA</b><br><br>ATLAS Trading<br>Rojas Data Center<br>ATLAS Mobile</div>
-                  <div><b style="color:#FFF;">SOPORTE</b><br><br>Voz Neural ES<br>Memoria Global<br>2026 © Rojas Corp</div>
+                  <div style="font-size:0.78rem;color:#38BDF8;font-weight:600;">Usa el menú superior para Iniciar sesión o Registrarte</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            leg1, leg2, leg3 = st.columns(3, gap="small")
-            with leg1:
-                with st.popover("⚖️ Aviso Legal", use_container_width=True):
-                    st.markdown(
-                        "**Aviso Legal — Rojas Corporation (ATLAS)**\n\n"
-                        "ATLAS es una plataforma de análisis cuantitativo, educación financiera y asistencia con IA. "
-                        "Ningún análisis, señal o proyección constituye asesoría financiera personalizada ni garantiza rendimientos futuros."
-                    )
-            with leg2:
-                with st.popover("🔒 Política de Privacidad", use_container_width=True):
-                    st.markdown(
-                        "**Política de Privacidad**\n\n"
-                        "Los datos de registro (nombre y correo) se utilizan exclusivamente para autenticar tu cuenta y "
-                        "guardar tu historial y preferencias en la Nube de ATLAS. No vendemos ni compartimos tus datos con terceros."
-                    )
-            with leg3:
-                with st.popover("🍪 Política de Cookies", use_container_width=True):
-                    st.markdown(
-                        "**Política de Cookies**\n\n"
-                        "ATLAS utiliza cookies técnicas y almacenamiento de sesión estrictamente necesarios para mantener "
-                        "tu sesión iniciada, recordar tu preferencia de voz y acelerar la carga de la plataforma."
-                    )
-            if not st.session_state.get("cookies_accepted", False):
-                ck_l, ck_r = st.columns([4, 1], vertical_alignment="center")
-                with ck_l:
-                    st.caption("🍪 Usamos cookies técnicas esenciales para mantener tu sesión y mejorar la velocidad de ATLAS.")
-                with ck_r:
-                    if st.button("Aceptar cookies", key="accept_cookies_btn", use_container_width=True):
-                        st.session_state["cookies_accepted"] = True
-                        st.rerun()
 
-        # --- VISTA 2: HABLA CON ATLAS (CONVERSACIÓN COMPLETA) ---
         elif cur_lt == "habla":
             st.markdown(
                 """
