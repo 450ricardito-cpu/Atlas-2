@@ -3780,9 +3780,8 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
         <div class="left">
           <div style="flex-shrink:0;">{a_logo_64}</div>
           <div style="min-width:0;">
-            <div class="eyebrow">Mesa de Análisis · {active_tab}</div>
             <div class="title">Bienvenido, {first_name}</div>
-            <div class="sub" style="display:flex;align-items:center;gap:8px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 84" height="15" style="vertical-align:middle;opacity:0.88;"><g fill="#B8BEC9"><path d="M8 10 H102 C112 10 116 17 112 27 L86 76 H70 L93 30 C95 26 93 23 88 23 H32 L8 10 Z"/><path d="M36 33 H78 C84 33 87 38 84 44 L66 76 H52 L67 47 C69 44 67 42 64 42 H49 L36 33 Z"/></g><text x="132" y="45" fill="#DCE1E8" font-family="Inter,Arial,sans-serif" font-size="38" font-weight="700" letter-spacing="5">ROJAS</text><text x="134" y="70" fill="#9AA3B2" font-family="Inter,Arial,sans-serif" font-size="14.5" font-weight="500" letter-spacing="11.5">CAPITAL</text></svg> <span>· Operativa basada en datos reales</span></div>
+            <div class="sub" style="display:flex;align-items:center;gap:8px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 84" height="15" style="vertical-align:middle;opacity:0.88;"><g fill="#B8BEC9"><path d="M8 10 H102 C112 10 116 17 112 27 L86 76 H70 L93 30 C95 26 93 23 88 23 H32 L8 10 Z"/><path d="M36 33 H78 C84 33 87 38 84 44 L66 76 H52 L67 47 C69 44 67 42 64 42 H49 L36 33 Z"/></g><text x="132" y="45" fill="#DCE1E8" font-family="Inter,Arial,sans-serif" font-size="38" font-weight="700" letter-spacing="5">ROJAS</text><text x="134" y="70" fill="#9AA3B2" font-family="Inter,Arial,sans-serif" font-size="14.5" font-weight="500" letter-spacing="11.5">CAPITAL</text></svg></div>
           </div>
         </div>
 
@@ -3796,13 +3795,7 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
           </audio>
         </div>
 
-        <div class="right">
-          <div class="pills">
-            <span class="live-pill">● Web + Extensión en vivo · v12</span>
-            <div class="user-pill">{top_av}<span>{user['name']}</span></div>
-          </div>
-          <div class="quote">"El éxito en el trading no se trata de predecir, sino de estar preparado."</div>
-        </div>
+        <div class="right"></div>
       </div>
 
       <script>
@@ -4297,9 +4290,7 @@ if st.session_state.get("active_view") in ("home_ui", "dashboard"):
         <span style="font-size:0.75rem;font-weight:800;color:{T['text_muted']};margin-right:4px;">SESIONES EN VIVO:</span>
         {_sess_pills}
       </div>
-      <div style="font-size:0.75rem;font-weight:700;color:{T['text_muted']};">
-        🕒 {_utc_now.strftime('%H:%M')} UTC · ☁️ Conectado · ATLAS v1.4 / Ext v15
-      </div>
+
     </div>
     """,
         unsafe_allow_html=True,
@@ -5029,13 +5020,100 @@ if st.session_state["active_view"] == "home_ui":
               drawHexMap();
             }}
 
+            let _klineWs = null, _tickWs = null, _pollTimer = null;
+            function _closeStreams() {{
+              try {{ if (_klineWs) {{ _klineWs.close(); _klineWs = null; }} }} catch(e) {{}}
+              try {{ if (_tickWs) {{ _tickWs.close(); _tickWs = null; }} }} catch(e) {{}}
+              if (_pollTimer) {{ clearInterval(_pollTimer); _pollTimer = null; }}
+            }}
+            function _startLiveStream(sym, tf) {{
+              _closeStreams();
+              const ls = sym.toLowerCase();
+              const ltf = tf.toLowerCase();
+              let wsAlive = false;
+              try {{
+                _klineWs = new WebSocket(`wss://stream.binance.com:9443/ws/${{ls}}@kline_${{ltf}}`);
+                _klineWs.onopen = () => {{ wsAlive = true; }};
+                _klineWs.onmessage = (ev) => {{
+                  try {{
+                    const msg = JSON.parse(ev.data);
+                    const k = msg.k;
+                    if (!k) return;
+                    const o = parseFloat(k.o), c = parseFloat(k.c), l = parseFloat(k.l), h = parseFloat(k.h), v = parseFloat(k.v);
+                    const lbl = new Date(k.t).toISOString().slice(11, 16);
+                    if (candles.length) {{
+                      const lastLbl = candles[candles.length - 1][4];
+                      if (k.x || lastLbl !== lbl) {{
+                        if (lastLbl === lbl) {{
+                          candles[candles.length - 1] = [o, c, l, h, lbl];
+                          vols[vols.length - 1] = v;
+                        }} else {{
+                          candles.push([o, c, l, h, lbl]);
+                          vols.push(v);
+                          if (candles.length > 64) {{ candles.shift(); vols.shift(); }}
+                        }}
+                      }} else {{
+                        candles[candles.length - 1] = [o, c, l, h, lbl];
+                        vols[vols.length - 1] = v;
+                      }}
+                    }}
+                    if (!ticks[sym]) ticks[sym] = {{ price: c, chg: 0, chgAbs: 0 }};
+                    ticks[sym].price = c;
+                    if (sym === activeSym) {{
+                      const meta = SYMS.find(s => s.sym === activeSym) || SYMS[0];
+                      const pxEl = document.getElementById("main_px");
+                      if (pxEl) pxEl.textContent = fmtP(c, meta.dec);
+                      drawChart(-1);
+                    }}
+                  }} catch(e) {{}}
+                }};
+                _klineWs.onerror = () => {{ wsAlive = false; }};
+              }} catch(e) {{ wsAlive = false; }}
+
+              try {{
+                _tickWs = new WebSocket(`wss://stream.binance.com:9443/ws/${{ls}}@ticker`);
+                _tickWs.onmessage = (ev) => {{
+                  try {{
+                    const dj = JSON.parse(ev.data);
+                    const pr = parseFloat(dj.c || 0);
+                    const pc = parseFloat(dj.P || 0);
+                    const pa = parseFloat(dj.p || 0);
+                    if (pr > 0) {{
+                      ticks[sym] = {{ price: pr, chg: pc, chgAbs: pa }};
+                      if (sym === activeSym) {{
+                        const ch = document.getElementById("main_chg");
+                        if (ch) {{
+                          ch.textContent = `${{pc >= 0 ? "+" : ""}}${{pc.toFixed(2)}}%`;
+                          ch.className = "px-chg " + (pc >= 0 ? "up" : "dn");
+                        }}
+                      }}
+                    }}
+                  }} catch(e) {{}}
+                }};
+              }} catch(e) {{}}
+
+              // Smooth 2.5s REST fallback if WebSocket is blocked by network/firewall
+              _pollTimer = setInterval(async () => {{
+                if (wsAlive) return;
+                const rk = await bFetch(`/api/v3/klines?symbol=${{activeSym}}&interval=${{activeTf}}&limit=64`);
+                if (Array.isArray(rk) && rk.length) {{
+                  candles = rk.map(r => [parseFloat(r[1]), parseFloat(r[4]), parseFloat(r[3]), parseFloat(r[2]), new Date(r[0]).toISOString().slice(11, 16)]);
+                  vols = rk.map(r => parseFloat(r[5]));
+                  const lc = candles[candles.length - 1][1];
+                  if (ticks[activeSym]) ticks[activeSym].price = lc;
+                  renderUI();
+                }}
+              }}, 2500);
+            }}
+
             async function loadCandles() {{
               const rk = await bFetch(`/api/v3/klines?symbol=${{activeSym}}&interval=${{activeTf}}&limit=64`);
               if (Array.isArray(rk) && rk.length) {{
-                candles = rk.map(r => [parseFloat(r[1]), parseFloat(r[4]), parseFloat(r[3]), parseFloat(r[2]), new Date(r[0]).toISOString().slice(5, 16).replace("T", " ")]);
+                candles = rk.map(r => [parseFloat(r[1]), parseFloat(r[4]), parseFloat(r[3]), parseFloat(r[2]), new Date(r[0]).toISOString().slice(11, 16)]);
                 vols = rk.map(r => parseFloat(r[5]));
                 renderUI();
               }}
+              _startLiveStream(activeSym, activeTf);
             }}
 
             async function refreshAll() {{
@@ -5300,8 +5378,13 @@ if st.session_state["active_view"] == "bots":
     @st.dialog("Nuevo BOT", width="large")
     def _new_bot_dialog(_mode="new"):
         _pairs_all = [
-            "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
             "EURUSD-OTC", "GBPUSD-OTC", "USDJPY-OTC", "AUDUSD-OTC", "EURGBP-OTC",
+            "EURJPY-OTC", "GBPJPY-OTC", "USDCAD-OTC", "USDCHF-OTC", "AUDCAD-OTC",
+            "AUDJPY-OTC", "AUDCHF-OTC", "AUDNZD-OTC", "NZDUSD-OTC", "CADCHF-OTC",
+            "CADJPY-OTC", "CHFJPY-OTC", "EURAUD-OTC", "EURCAD-OTC", "EURCHF-OTC",
+            "EURNZD-OTC", "GBPAUD-OTC", "GBPCAD-OTC", "GBPCHF-OTC", "GBPNZD-OTC",
+            "NZDCAD-OTC", "NZDJPY-OTC", "USDBRL-OTC", "USDINR-OTC", "USDTRY-OTC",
+            "USDMXN-OTC", "USDZAR-OTC", "XAUUSD-OTC", "XAGUSD-OTC",
         ]
         _strats = ["Atlas Auto · Ensemble", "Rechazo OHLC v2", "Estallido de rango", "Extremos de fuerza", "Pulso de rango"]
         _brk_choices = [f"{b['alias']} ({b['broker']})" for b in conn_brokers] if has_conn else ["Sin broker conectado"]
