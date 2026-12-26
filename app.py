@@ -3685,6 +3685,14 @@ with st.sidebar:
 
     if st.button("Salir", key="sb_exit", use_container_width=True, type="secondary"):
         st.session_state["user"] = None
+        st.session_state["landing_tab"] = "inicio"
+        st.session_state["active_view"] = "home_ui"
+        st.session_state["welcome_spoken"] = False
+        st.session_state.pop("top_orb_sig_key", None)
+        try:
+            st.query_params.pop("lt", None)
+        except Exception:
+            pass
         st.rerun()
 
     _u_ini = "".join([w[0].upper() for w in (user.get("name") or "A").split()[:2]]) or "A"
@@ -6454,6 +6462,14 @@ if st.session_state["active_view"] == "settings":
                 )
                 if st.button("Cerrar sesión en este dispositivo", key="cfg_logout_btn", use_container_width=False):
                     st.session_state["user"] = None
+                    st.session_state["landing_tab"] = "inicio"
+                    st.session_state["active_view"] = "home_ui"
+                    st.session_state["welcome_spoken"] = False
+                    st.session_state.pop("top_orb_sig_key", None)
+                    try:
+                        st.query_params.pop("lt", None)
+                    except Exception:
+                        pass
                     st.rerun()
 
             elif cfg_section == "Cuenta":
@@ -8202,7 +8218,7 @@ else:
 {''.join(f'<div style="display:flex;justify-content:space-between;padding:0.16rem 0.1rem;font-size:0.75rem;"><span style="color:#CBD5E1;">{lbl}</span><span style="font-weight:700;color:{"#4ADE80" if ok else "#F87171"};">{"✓ OK" if ok else "✕ NO"}</span></div>' for lbl, ok in _sf_chk)}
 </div>
 <div style="margin-top:0.4rem;padding:0.4rem;border-radius:8px;background:rgba(255,255,255,0.05);font-size:0.73rem;color:#CBD5E1;line-height:1.35;">
-<b>Panorama:</b> {_sf_panorama}
+<b>Panorama:</b> {_sf_panorama} · <b>Torneo 9E:</b> {winner["strategy"]} ({float(winner["win_rate_pct"]):.0f}% WR) · {int(ranking["last_entry"].sum())} alza / {int(ranking["last_exit"].sum())} baja
 </div>
 """,
                     unsafe_allow_html=True,
