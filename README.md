@@ -75,3 +75,9 @@ inicial y evaluándolas en el 30% no visto.
 - Los secretos reales nunca deben ir en el repositorio ni en el ZIP:
   están cubiertos por `.gitignore` (`secrets.toml`, `.env`, `data/*.db`).
 - Requiere Python 3.10+.
+
+## v135 — BotsStrike layout / 4K / precisión IA
+- Menú Bots estilo BotsStrike: DEMO/REAL en cabecera, filtros con conteo, buscador, columna P/L por bot. Eliminado "BOT rápido".
+- Configuración, Spot y Futuros: botones modernos sin iconos emoji.
+- Rendimiento: gráficos canvas con supersampling x4 (antes 110px/320px, por eso se veía borroso). Eliminado el formulario "Registrar operación rápida".
+- Precisión Spot/Futuros: con <=3 de 6 filtros la señal pasa a ESPERAR y no se registra operación; el registro automático exige >=5/6 y mercado no serrucho.

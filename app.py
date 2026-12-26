@@ -4458,7 +4458,7 @@ if st.session_state["active_view"] == "bots":
                 _bt["estado"] = "Detenido"
 
     # Top Header (exact video layout)
-    h1, h2, h3, h4 = st.columns([0.54, 0.15, 0.15, 0.16])
+    h1, h2, h3, h4, h5 = st.columns([0.50, 0.15, 0.16, 0.095, 0.095])
     with h1:
         st.markdown(
             f'<div style="padding:2px 0 8px 0;">'
@@ -4473,11 +4473,16 @@ if st.session_state["active_view"] == "bots":
             st.session_state["active_view"] = "dashboard"
             st.rerun()
     with h3:
-        if st.button("+ Nuevo BOT", key="btn_bot_new", use_container_width=True):
+        if st.button("Nuevo BOT", key="btn_bot_new", use_container_width=True):
             st.session_state["bot_modal"] = "new"
     with h4:
-        if st.button("BOT rápido", key="btn_bot_quick", use_container_width=True, type="primary"):
-            st.session_state["bot_modal"] = "quick"
+        if st.button("DEMO", key="btn_bot_demo", use_container_width=True, type="primary" if mode_b == "DEMO" else "secondary"):
+            st.session_state["broker_acct_mode"] = "DEMO"
+            st.rerun()
+    with h5:
+        if st.button("REAL", key="btn_bot_real", use_container_width=True, type="primary" if mode_b == "REAL" else "secondary"):
+            st.session_state["broker_acct_mode"] = "REAL"
+            st.rerun()
 
     # Mandatory Broker Connection Gate Banner
     if not has_conn:
@@ -4509,11 +4514,11 @@ if st.session_state["active_view"] == "bots":
 
     # Creation Panel (Video two-column modal style with live Resumen on right)
     modal_mode = st.session_state.get("bot_modal")
-    if modal_mode in ("quick", "new"):
+    if modal_mode == "new":
         st.markdown('<div class="bento-white-card" style="padding:16px 18px;margin:10px 0;">', unsafe_allow_html=True)
         mh1, mh2 = st.columns([0.86, 0.14])
         with mh1:
-            st.markdown(f"**{'BOT rápido' if modal_mode=='quick' else 'Nuevo BOT'}**")
+            st.markdown("**Nuevo BOT**")
         with mh2:
             if st.button("Cerrar", key="bot_close_modal", use_container_width=True):
                 st.session_state["bot_modal"] = None
@@ -4603,6 +4608,8 @@ if st.session_state["active_view"] == "bots":
                     "broker": b_brk_sel,
                     "ops": 0,
                     "wr": None,
+                    "pnl": 0.0,
+                    "last_signal": "—",
                 })
                 st.session_state["bot_modal"] = None
                 st.rerun()
@@ -4636,15 +4643,15 @@ if st.session_state["active_view"] == "bots":
     if not shown:
         st.markdown(
             '<div style="background:#0B0D0A;border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:24px;text-align:center;color:#7E8A75;font-size:0.86rem;">'
-            'No hay BOTs todavía. Pulsa <b>+ Nuevo BOT</b> o <b>BOT rápido</b> para configurar el primero.'
+            'No hay BOTs todavía. Pulsa <b>Nuevo BOT</b> para configurar el primero.'
             '</div>',
             unsafe_allow_html=True,
         )
     else:
         # Compact video-style table header
         st.markdown(
-            '<div style="display:grid;grid-template-columns:2.1fr 1.2fr 1fr 0.7fr 0.7fr;padding:6px 14px;font-size:0.72rem;font-weight:600;color:#737E6B;text-transform:uppercase;letter-spacing:0.04em;">'
-            '<div>BOT</div><div>Estrategia</div><div>Estado</div><div>Ops</div><div>Win rate</div></div>',
+            '<div style="display:grid;grid-template-columns:2.1fr 1.2fr 1fr 0.6fr 0.8fr 0.7fr;padding:6px 14px;font-size:0.72rem;font-weight:600;color:#737E6B;text-transform:uppercase;letter-spacing:0.04em;">'
+            '<div>BOT</div><div>Estrategia</div><div>Estado</div><div>Ops</div><div>P/L</div><div>Win rate</div></div>',
             unsafe_allow_html=True,
         )
         for idx_b, bt in shown:
@@ -4652,11 +4659,12 @@ if st.session_state["active_view"] == "bots":
             rc1, rc2, rc3 = st.columns([0.80, 0.11, 0.09])
             with rc1:
                 st.markdown(
-                    f"""<div style="display:grid;grid-template-columns:2.2fr 1.25fr 1fr 0.65fr 0.65fr;align-items:center;background:#0B0D0A;border:1px solid rgba(255,255,255,0.065);border-radius:10px;padding:10px 14px;font-size:0.82rem;">
+                    f"""<div style="display:grid;grid-template-columns:2.2fr 1.25fr 1fr 0.6fr 0.8fr 0.65fr;align-items:center;background:#0B0D0A;border:1px solid rgba(255,255,255,0.065);border-radius:10px;padding:10px 14px;font-size:0.82rem;">
                       <div><b style="color:#F3F6EF;">{bt['nombre']}</b><br/><span style="font-size:0.72rem;color:#737E6B;">{bt['par']} · {bt['broker']} · {bt['cuenta']} · ${bt['stake']:,.2f}</span></div>
                       <div style="color:#DCE4D5;">{bt['estrategia']}<br/><span style="font-size:0.72rem;color:#737E6B;">{bt['tf']}</span></div>
                       <div style="font-weight:600;color:{st_col};">● {bt['estado']}</div>
                       <div style="color:#DCE4D5;">{bt['ops']}</div>
+                      <div style="color:{'#4ADE80' if float(bt.get('pnl', 0) or 0) >= 0 else '#F87171'};">{float(bt.get('pnl', 0) or 0):+.2f}</div>
                       <div style="color:#DCE4D5;">{f"{bt['wr']:.1f}%" if bt.get('wr') is not None else "—"}</div>
                     </div>""",
                     unsafe_allow_html=True,
@@ -4674,6 +4682,10 @@ if st.session_state["active_view"] == "bots":
                         _cp = dict(bt)
                         _cp["nombre"] = bt["nombre"] + " (copia)"
                         _cp["estado"] = "Detenido"
+                        _cp["ops"] = 0
+                        _cp["wr"] = None
+                        _cp["pnl"] = 0.0
+                        _cp["last_signal"] = "—"
                         bots.append(_cp)
                         st.rerun()
                     if st.button("Eliminar", key=f"bt_del_{idx_b}", use_container_width=True):
@@ -4825,7 +4837,7 @@ if st.session_state["active_view"] == "wallet":
 # --- VISTA DE RENDIMIENTO Y OPERACIONES (v119) ---# --- VISTA DE RENDIMIENTO Y OPERACIONES (v119) ---
 if st.session_state["active_view"] == "performance":
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
-    st.subheader("📊 Rendimiento y Registro de Operaciones")
+    st.subheader("Rendimiento y Registro de Operaciones")
 
     ops_log = st.session_state.setdefault("atlas_ops_log", [])
     pref_mode = st.session_state.get("broker_acct_mode", "DEMO")
@@ -4838,7 +4850,7 @@ if st.session_state["active_view"] == "performance":
         if ops_log:
             _df_exp = pd.DataFrame(ops_log)
             st.download_button(
-                "⬇️ Exportar CSV",
+                "Exportar CSV",
                 data=_df_exp.to_csv(index=False).encode("utf-8"),
                 file_name="atlas_operaciones.csv",
                 mime="text/csv",
@@ -4908,7 +4920,7 @@ if st.session_state["active_view"] == "performance":
             <div class="card">
               <div class="ctitle"><span>Overview</span><span style="color:#60A5FA;">{n_tot} Ops</span></div>
               <div class="ov-grid">
-                <canvas id="ov_ring" width="110" height="110" style="width:94px;height:94px;"></canvas>
+                <canvas id="ov_ring" width="440" height="440" style="width:94px;height:94px;"></canvas>
                 <div class="ov-list">
                   <div class="ov-item"><span>● Winrate</span><b>{wr_pct:.1f}%</b></div>
                   <div class="ov-item"><span>● Ganadas</span><b style="color:#38BDF8;">{n_win}</b></div>
@@ -4919,7 +4931,7 @@ if st.session_state["active_view"] == "performance":
             </div>
             <div class="card">
               <div class="ctitle"><span>Profit and Loss</span><span style="color:#60A5FA;">Sesión · {pref_mode}</span></div>
-              <canvas id="pnl_bars" width="320" height="106" style="width:100%;height:96px;display:block;"></canvas>
+              <canvas id="pnl_bars" width="1280" height="424" style="width:100%;height:96px;display:block;"></canvas>
             </div>
             <div class="card">
               <div class="ctitle"><span>Active Bots</span><span style="color:#38BDF8;">3 Online</span></div>
@@ -4932,7 +4944,7 @@ if st.session_state["active_view"] == "performance":
             <div class="card">
               <div class="ctitle"><span>Distribución en Brokers y Motores</span><span style="color:#60A5FA;">{len(st.session_state.get("atlas_brokers", []))} Brokers</span></div>
               <div class="alloc-grid">
-                <canvas id="big_ring" width="144" height="144" style="width:128px;height:128px;"></canvas>
+                <canvas id="big_ring" width="576" height="576" style="width:128px;height:128px;"></canvas>
                 <table>
                   <thead><tr><th>Estrategia</th><th>Modo</th><th>Peso</th><th>Estado</th></tr></thead>
                   <tbody>
@@ -4945,16 +4957,16 @@ if st.session_state["active_view"] == "performance":
             </div>
             <div class="card">
               <div class="ctitle"><span>Mejores Pares</span><span style="color:#60A5FA;">Tendencia</span></div>
-              <div class="best-item"><div><b style="font-size:11.5px;">BTC/USD</b><div style="font-size:9.5px;color:#38BDF8;">+2.77%</div></div><canvas id="bp1" width="96" height="28"></canvas></div>
-              <div class="best-item"><div><b style="font-size:11.5px;">EUR/USD OTC</b><div style="font-size:9.5px;color:#60A5FA;">+0.30%</div></div><canvas id="bp2" width="96" height="28"></canvas></div>
-              <div class="best-item"><div><b style="font-size:11.5px;">XAU/USD</b><div style="font-size:9.5px;color:#6EE7B7;">+0.78%</div></div><canvas id="bp3" width="96" height="28"></canvas></div>
+              <div class="best-item"><div><b style="font-size:11.5px;">BTC/USD</b><div style="font-size:9.5px;color:#38BDF8;">+2.77%</div></div><canvas id="bp1" width="384" height="112"></canvas></div>
+              <div class="best-item"><div><b style="font-size:11.5px;">EUR/USD OTC</b><div style="font-size:9.5px;color:#60A5FA;">+0.30%</div></div><canvas id="bp2" width="384" height="112"></canvas></div>
+              <div class="best-item"><div><b style="font-size:11.5px;">XAU/USD</b><div style="font-size:9.5px;color:#6EE7B7;">+0.78%</div></div><canvas id="bp3" width="384" height="112"></canvas></div>
             </div>
           </div>
         </div>
         <script>
           // Overview Donut
           (function(){{
-            const c=document.getElementById("ov_ring").getContext("2d");
+            const c=document.getElementById("ov_ring").getContext("2d"); c.scale(4,4);
             const vals=[{max(1,n_win)},{max(1,n_loss)},1];
             const cols=["#38BDF8","#1D4ED8","#F59E0B"];
             const tot=vals.reduce((a,b)=>a+b,0);
@@ -4969,7 +4981,7 @@ if st.session_state["active_view"] == "performance":
           }})();
           // Profit and Loss Blue Vertical Bars
           (function(){{
-            const c=document.getElementById("pnl_bars").getContext("2d");
+            const c=document.getElementById("pnl_bars").getContext("2d"); c.scale(4,4);
             const vals=[24,42,36,68,92];
             const lbls=["S1","S2","S3","S4","Hoy"];
             vals.forEach((v,i)=>{{
@@ -4982,7 +4994,7 @@ if st.session_state["active_view"] == "performance":
           }})();
           // Big Segmented Cobalt Ring
           (function(){{
-            const c=document.getElementById("big_ring").getContext("2d");
+            const c=document.getElementById("big_ring").getContext("2d"); c.scale(4,4);
             const segs=[0.42,0.33,0.25], cols=["#3B82F6","#22D3EE","#1D4ED8"];
             let a=-Math.PI/2;
             segs.forEach((s,i)=>{{
@@ -4997,7 +5009,7 @@ if st.session_state["active_view"] == "performance":
           }})();
           // Cyan mini sparklines
           function sp(id,pts){{
-            const c=document.getElementById(id).getContext("2d");
+            const c=document.getElementById(id).getContext("2d"); c.scale(4,4);
             c.beginPath(); pts.forEach((v,i)=>{{const x=(i/(pts.length-1))*96,y=25-(v/100)*20; i===0?c.moveTo(x,y):c.lineTo(x,y);}});
             c.strokeStyle="#38BDF8"; c.lineWidth=2; c.stroke();
           }}
@@ -5020,35 +5032,8 @@ if st.session_state["active_view"] == "performance":
         st.area_chart(pd.DataFrame(cum).set_index("Op"), use_container_width=True, color="#10B981")
         st.dataframe(pd.DataFrame(reversed(filtered_ops)), use_container_width=True, hide_index=True)
     else:
-        st.info("Aún no tienes operaciones registradas en esta sesión. Usa el formulario rápido abajo para llevar tu bitácora real y ver tu curva de P/L y Profit Factor.")
+        st.info("Aún no tienes operaciones registradas en esta sesión. Las operaciones de tus BOTs y del escáner aparecerán aquí automáticamente.")
 
-    with st.expander("➕ Registrar operación rápida", expanded=(not filtered_ops)):
-        r1, r2, r3, r4, r5 = st.columns(5)
-        with r1:
-            op_asset = st.text_input("Activo", value="EUR/USD-OTC", key="op_in_asset")
-        with r2:
-            op_dir = st.selectbox("Dir", ["CALL", "PUT"], key="op_in_dir")
-        with r3:
-            op_tf = st.selectbox("Exp", ["1m", "2m", "5m", "15m", "30m"], key="op_in_tf")
-        with r4:
-            op_amt = st.number_input("Monto ($)", min_value=1.0, value=float(st.session_state.get("pref_trade_amount", 10.0)), step=1.0, key="op_in_amt")
-        with r5:
-            op_res = st.selectbox("Resultado", ["Ganada (+85%)", "Perdida (-100%)"], key="op_in_res")
-        if st.button("Guardar operación", type="primary", use_container_width=True, key="op_save_btn"):
-            pnl_calc = round(op_amt * 0.85, 2) if "Ganada" in op_res else round(-op_amt, 2)
-            ops_log.append({
-                "fecha": datetime.now(timezone(timedelta(hours=-4))).strftime("%Y-%m-%d %H:%M"),
-                "cuenta": pref_mode,
-                "activo": op_asset.strip().upper(),
-                "dir": op_dir,
-                "exp": op_tf,
-                "monto": op_amt,
-                "pnl": pnl_calc,
-                "estado": "Ganada" if pnl_calc > 0 else "Perdida",
-            })
-            st.session_state["atlas_ops_log"] = ops_log
-            st.success(f"Operación guardada ({pnl_calc:+.2f} USD).")
-            st.rerun()
 
     if st.button("← Volver al Tablero", use_container_width=True, key="perf_back_btn"):
         st.session_state["active_view"] = "dashboard"
@@ -5060,12 +5045,12 @@ if st.session_state["active_view"] == "performance":
 # --- VISTA DE CONFIGURACIÓN ---
 if st.session_state["active_view"] == "settings":
     st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
-    st.subheader("⚙️ Configuración y Personalización de ATLAS")
+    st.subheader("Configuración y Personalización de ATLAS")
 
     theme_keys = list(ATLAS_THEMES.keys())
     cur_t = st.session_state.get("atlas_theme", "glassy")
     sel_theme = st.selectbox(
-        "🎨 Tema y colores de la interfaz",
+        "Tema y colores de la interfaz",
         options=theme_keys,
         index=theme_keys.index(cur_t) if cur_t in theme_keys else 0,
         format_func=lambda k: ATLAS_THEMES[k]["label"],
@@ -5085,23 +5070,23 @@ if st.session_state["active_view"] == "settings":
     )
 
     new_voice_auto = st.toggle(
-        "🔊 Voz automática (ATLAS habla por sí sola en saludos, escaneos y chat)",
+        "Voz automática (ATLAS habla por sí sola en saludos, escaneos y chat)",
         value=st.session_state.get("voice_auto", True),
     )
     st.session_state["voice_gender"] = st.radio(
-        "🎭 Voz de ATLAS",
+        "Voz de ATLAS",
         options=["Mujer", "Hombre"],
         index=0 if st.session_state.get("voice_gender", "Mujer") == "Mujer" else 1,
         horizontal=True,
         key="settings_voice_gender_radio",
     )
     st.session_state["web_knowledge"] = st.toggle(
-        "🌐 Conocimiento universal en vivo (libros del mundo y fuentes abiertas)",
+        "Conocimiento universal en vivo (libros del mundo y fuentes abiertas)",
         value=st.session_state.get("web_knowledge", True),
     )
 
     st.markdown("---")
-    st.markdown("### 🔌 Brokers (IQ Option / ExNova / Quotex)")
+    st.markdown("### Brokers (IQ Option / ExNova / Quotex)")
     st.caption("Conecta tu cuenta solo en memoria de sesión (nunca se guarda en texto plano en el repositorio). Si el broker rechaza tus datos, ATLAS lo intenta **1 sola vez** para evitar bloqueos.")
 
     brokers_list = st.session_state.setdefault("atlas_brokers", [])
@@ -5111,7 +5096,7 @@ if st.session_state["active_view"] == "settings":
         new_mode = st.radio("Modo de cuenta activo", ["DEMO", "REAL"], index=0 if cur_acct_mode == "DEMO" else 1, horizontal=True, key="cfg_broker_mode_radio")
         st.session_state["broker_acct_mode"] = new_mode
     with c_bm2:
-        st.caption("🛡️ Recomendado operar y probar siempre en **DEMO** primero.")
+        st.caption("Recomendado operar y probar siempre en **DEMO** primero.")
 
     if brokers_list:
         for idx_b, br in enumerate(brokers_list):
@@ -5142,7 +5127,7 @@ if st.session_state["active_view"] == "settings":
                     st.session_state["atlas_brokers"] = brokers_list
                     st.rerun()
 
-    with st.expander("➕ Añadir conexión de broker (IQ Option / ExNova / Quotex)", expanded=(len(brokers_list) == 0)):
+    with st.expander("Añadir conexión de broker (IQ Option / ExNova / Quotex)", expanded=(len(brokers_list) == 0)):
         ab1, ab2 = st.columns(2)
         with ab1:
             br_name = st.selectbox("Broker", ["IQ Option", "ExNova", "Quotex"], key="add_br_name")
@@ -5208,12 +5193,12 @@ if st.session_state["active_view"] == "settings":
                 })
                 st.session_state["atlas_brokers"] = brokers_list
                 if status_res == "Conectada":
-                    st.success(f"✅ {br_alias.strip()} ({br_name}) conectada en modo {new_mode}.")
+                    st.success(f"{br_alias.strip()} ({br_name}) conectada en modo {new_mode}.")
                 else:
                     st.error(f"No se pudo conectar: {reason_res}")
                 st.rerun()
 
-    st.markdown("### ⚡ Preferencias de Trading")
+    st.markdown("### Preferencias de Trading")
     pt1, pt2, pt3 = st.columns(3)
     with pt1:
         st.session_state["pref_trade_amount"] = st.number_input("Monto por defecto ($)", min_value=1.0, max_value=10000.0, value=float(st.session_state.get("pref_trade_amount", 10.0)), step=1.0, key="cfg_pref_amt")
@@ -5222,7 +5207,7 @@ if st.session_state["active_view"] == "settings":
     with pt3:
         st.session_state["pref_confirm_trade"] = st.toggle("Confirmar antes de operar", value=st.session_state.get("pref_confirm_trade", True), key="cfg_pref_conf")
 
-    with st.expander("🔧 Conexiones avanzadas (opcional)", expanded=False):
+    with st.expander("Conexiones avanzadas (opcional)", expanded=False):
         st.session_state["elevenlabs_key"] = st.text_input(
             "ElevenLabs (voz personalizada)",
             value=st.session_state.get("elevenlabs_key", _get_secret("ELEVENLABS_API_KEY")),
@@ -5241,7 +5226,7 @@ if st.session_state["active_view"] == "settings":
 
     c_s1, c_s2 = st.columns(2)
     with c_s1:
-        if st.button("💾 Guardar ajustes y tema", type="primary", use_container_width=True):
+        if st.button("Guardar ajustes y tema", type="primary", use_container_width=True):
             st.session_state["atlas_theme"] = sel_theme
             st.session_state["theme_manually_picked"] = True
             st.session_state["voice_auto"] = new_voice_auto
@@ -5348,7 +5333,7 @@ def render_clean_area_chart(df, ticker: str, sl_price: float | None = None, tp_p
         paper_bgcolor=t_cfg["chart_bg"],
         plot_bgcolor=t_cfg["chart_bg"],
         margin=dict(l=8, r=8, t=14, b=8),
-        height=330,
+        height=430,
         xaxis_rangeslider_visible=False,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1),
         xaxis=dict(showgrid=False),
@@ -6270,9 +6255,9 @@ elif active_tab == "OTC":
 # TAB 3 & 4: SPOT Y FUTUROS (BENTO DASHBOARD COMPLETO)
 # ==============================================================================
 else:
-    with st.expander("📡 Radar Automático Multi-Mercado (Escanear Mejores Entradas Ahora)", expanded=False):
+    with st.expander("Radar Automático Multi-Mercado (Escanear Mejores Entradas Ahora)", expanded=False):
         st.caption("Barre en paralelo los activos principales con el Cerebro Institucional ATLAS para ver dónde hay operación confirmada.")
-        if st.button("⚡ Escanear Radar Multi-Mercado", key=f"radar_btn_{active_tab}", type="primary", use_container_width=True):
+        if st.button("Escanear Radar Multi-Mercado", key=f"radar_btn_{active_tab}", type="primary", use_container_width=True):
             from concurrent.futures import ThreadPoolExecutor as _TPE
             _radar_list = (
                 ["BTC-USD", "ETH-USD", "SOL-USD", "EURUSD=X", "GBPUSD=X", "USDJPY=X", "AAPL", "NVDA"]
@@ -6296,7 +6281,7 @@ else:
                     _vr = float(_df["Volume"].iloc[-1]) / _va
                     _br = institutional_trade_brain(_df, sym, _reg, _w, _rn, _e20, _e50, _mh, _av, _vr, first_name, "ahora", user_email=user["email"])
                     _score = max(_br["bull_score"], _br["bear_score"])
-                    _badge = "✅ COMPRAR" if _br["decision"] == "COMPRAR" else ("🔻 VENDER" if _br["decision"] == "VENDER" else "⏸️ ESPERAR")
+                    _badge = "COMPRAR" if _br["decision"] == "COMPRAR" else ("VENDER" if _br["decision"] == "VENDER" else "ESPERAR")
                     return {
                         "Activo": sym,
                         "Precio": f"${_lp:,.2f}",
@@ -6369,10 +6354,10 @@ else:
 
     sf_f_cols = st.columns(4)
     _sf_opts = [
-        ("Automático", "⚡ Enfoque: Automático"),
-        ("Impulso", "🚀 Enfoque: Impulso"),
-        ("Reversión", "🔄 Enfoque: Reversión"),
-        ("Ruptura", "💥 Enfoque: Ruptura"),
+        ("Automático", "Enfoque: Automático"),
+        ("Impulso", "Enfoque: Impulso"),
+        ("Reversión", "Enfoque: Reversión"),
+        ("Ruptura", "Enfoque: Ruptura"),
     ]
     for _sfi, (_sfv, _sfl) in enumerate(_sf_opts):
         with sf_f_cols[_sfi]:
@@ -6418,22 +6403,22 @@ else:
                 f"""
 <div class="bento-kpi-grid">
 <div class="bento-kpi-white">
-<div class="bento-kpi-top"><span class="bento-kpi-lbl">Precio Real ({ticker})</span><span class="bento-kpi-ico">💲</span></div>
+<div class="bento-kpi-top"><span class="bento-kpi-lbl">Precio Real ({ticker})</span><span class="bento-kpi-ico"></span></div>
 <div class="bento-kpi-val">{_fmt_p(last_price)}</div>
 <span class="bento-kpi-delta">{live_src_tag}</span>
 </div>
 <div class="bento-kpi-white">
-<div class="bento-kpi-top"><span class="bento-kpi-lbl">Régimen Actual</span><span class="bento-kpi-ico">📊</span></div>
+<div class="bento-kpi-top"><span class="bento-kpi-lbl">Régimen Actual</span><span class="bento-kpi-ico"></span></div>
 <div class="bento-kpi-val" style="font-size:1.15rem;">{regime['regime_label']}</div>
 <span class="bento-kpi-delta">{regime['confidence']:.0%} conf.</span>
 </div>
 <div class="bento-kpi-white">
-<div class="bento-kpi-top"><span class="bento-kpi-lbl">Soporte (20v)</span><span class="bento-kpi-ico">🛡️</span></div>
+<div class="bento-kpi-top"><span class="bento-kpi-lbl">Soporte (20v)</span><span class="bento-kpi-ico"></span></div>
 <div class="bento-kpi-val">{_fmt_p(support_20)}</div>
 <span class="bento-kpi-delta">Techo {_fmt_p(resist_20)}</span>
 </div>
 <div class="bento-kpi-white">
-<div class="bento-kpi-top"><span class="bento-kpi-lbl">Retorno (20v)</span><span class="bento-kpi-ico">⚡</span></div>
+<div class="bento-kpi-top"><span class="bento-kpi-lbl">Retorno (20v)</span><span class="bento-kpi-ico"></span></div>
 <div class="bento-kpi-val">{regime['recent_return_20d']:.2%}</div>
 <span class="bento-kpi-delta">{winner['strategy']}</span>
 </div>
@@ -6530,7 +6515,7 @@ else:
 
             if _is_serrucho_sf:
                 sig_cls = "sig-badge-wait"
-                sig_txt = f"⚠️ MERCADO SERRUCHO / LATERAL EN {ticker} ({interval}) — NO OPERAR · Confianza {_sf_checks_ok}/6"
+                sig_txt = f"MERCADO SERRUCHO / LATERAL EN {ticker} ({interval}) — NO OPERAR · Confianza {_sf_checks_ok}/6"
                 _sf_panorama = "Velas alternadas con dojis e indecisión. Evita abrir posición hasta que rompa el rango."
             elif sf_focus == "Ruptura" and (_brk_bull_sf or _brk_bear_sf) and _sf_checks_ok >= 4:
                 if _brk_bull_sf:
@@ -6548,6 +6533,10 @@ else:
                     sig_cls = "sig-badge-sell"
                     sig_txt = f"● REVERSIÓN BAJISTA EN EXTREMO ({ticker} · {interval}) · Confianza {_sf_checks_ok}/6"
                 _sf_panorama = f"Rechazo con mecha en zona extrema de RSI(14)={rsi_now:.1f} ({_sf_checks_ok}/6)."
+            elif _sf_checks_ok <= 3:
+                sig_cls = "sig-badge-wait"
+                sig_txt = f"ESPERAR EN {ticker} ({interval}) — CONFLUENCIA INSUFICIENTE ({_sf_checks_ok}/6) · Sin entrada, sin registro"
+                _sf_panorama = "Menos de 4 de 6 filtros alineados: la IA queda en espera. Mejor perder una oportunidad que forzar una entrada."
             else:
                 _sf_panorama = f"Enfoque {sf_focus} · {_sf_checks_ok}/6 filtros institucionales alineados."
 
@@ -6555,9 +6544,9 @@ else:
             with bento_left:
                 st.markdown('<div class="bento-white-card">', unsafe_allow_html=True)
                 _sf_tier = (
-                    "🔥 FUERTE — ENTRAR" if (_sf_checks_ok >= 5 and not _is_serrucho_sf and abs(buy_pct - 50) >= 12)
-                    else ("⚡ MEDIA — PRECAUCIÓN" if (_sf_checks_ok >= 4 and not _is_serrucho_sf)
-                          else "⏭️ DÉBIL — SALTAR / REFRESCAR")
+                    "FUERTE — ENTRAR" if (_sf_checks_ok >= 5 and not _is_serrucho_sf and abs(buy_pct - 50) >= 12)
+                    else ("MEDIA — PRECAUCIÓN" if (_sf_checks_ok >= 4 and not _is_serrucho_sf)
+                          else "DÉBIL — SALTAR / REFRESCAR")
                 )
                 _sf_tcol = "#16A34A" if "FUERTE" in _sf_tier else ("#D97706" if "MEDIA" in _sf_tier else "#DC2626")
                 st.markdown(
@@ -6568,7 +6557,7 @@ else:
                 _is_short = any(k in sig_txt.upper() for k in ("SHORT", "VENDER", "VENTA"))
                 sl_val = (last_price - 1.5*atr_val) if _is_long else ((last_price + 1.5*atr_val) if _is_short else None)
                 tp_val = (last_price + 2.5*atr_val) if _is_long else ((last_price - 2.5*atr_val) if _is_short else None)
-                if _is_long or _is_short:
+                if (_is_long or _is_short) and _sf_checks_ok >= 5 and not _is_serrucho_sf:
                     log_trade_operation(
                         user_email=user["email"],
                         market_mode=active_tab,
@@ -6587,7 +6576,7 @@ else:
                 components.html(
                     f"""
                     <div style="font-family:Inter,system-ui,sans-serif;background:linear-gradient(90deg,#0f172a,#1e293b);border:1px solid rgba(56,189,248,0.30);border-radius:11px;padding:7px 12px;display:flex;align-items:center;justify-content:space-between;color:#f8fafc;margin:4px 0;">
-                        <span style="font-size:11.5px;color:#cbd5e1;font-weight:600;">⏱️ Cierre de vela ({interval}) · Enfoque {sf_focus}</span>
+                        <span style="font-size:11.5px;color:#cbd5e1;font-weight:600;">Cierre de vela ({interval}) · Enfoque {sf_focus}</span>
                         <span id="sf-cd" style="font-size:13px;font-weight:800;color:#38bdf8;font-variant-numeric:tabular-nums;">--:--</span>
                     </div>
                     <script>
@@ -6614,10 +6603,10 @@ else:
                 _ofd_v = float(brain.get("of_delta", 0.0) or 0.0)
                 _fvg_txt = "FVG Alcista" if brain.get("fvg_bull") else ("FVG Bajista" if brain.get("fvg_bear") else "Sin Imbalance")
                 _z_v = float(brain.get("z_score", 0.0) or 0.0)
-                _sq_txt = " · 🔥TTM Squeeze" if brain.get("ttm_squeeze") else ""
+                _sq_txt = " · TTM Squeeze" if brain.get("ttm_squeeze") else ""
                 _ob_txt = " · OB Alcista" if brain.get("ob_bull") else (" · OB Bajista" if brain.get("ob_bear") else "")
                 _kelly_v = float(brain.get("kelly_pct", 1.5) or 1.5)
-                st.caption(f"🧠 Ultra Sniper v89 · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
+                st.caption(f"Ultra Sniper v89 · VWAP: {_fmt_p(_vwap_v)} · OF: {_ofd_v:+.2f} · Z: {_z_v:+.2f} · {_fvg_txt}{_ob_txt}{_sq_txt} · Kelly 1/4: {_kelly_v:.1f}% · ADX: {brain.get('adx', 0):.1f}")
                 render_clean_area_chart(df, ticker, sl_price=sl_val, tp_price=tp_val)
                 st.markdown("</div>", unsafe_allow_html=True)
 
@@ -6660,7 +6649,7 @@ else:
                 )
                 st.markdown("</div>", unsafe_allow_html=True)
 
-                with st.expander("💰 Gestión de Capital (R:R 1:1.85)", expanded=False):
+                with st.expander("Gestión de Capital (R:R 1:1.85)", expanded=False):
                     _cap = st.number_input("Tu capital ($)", min_value=10.0, value=500.0, step=50.0, key=f"cap_{active_tab}")
                     _risk_pct = st.slider("Riesgo por operación (%)", 0.5, 5.0, 2.0, 0.5, key=f"rsk_{active_tab}")
                     _risk_usd = _cap * (_risk_pct / 100.0)
@@ -6675,11 +6664,11 @@ else:
 
             v_btn1, v_btn2 = st.columns([2, 1])
             with v_btn1:
-                manual_listen = st.button("🔊 Escuchar diagnóstico de Atlas", use_container_width=True)
+                manual_listen = st.button("Escuchar diagnóstico de Atlas", use_container_width=True)
                 if manual_listen or st.session_state.get("voice_auto"):
                     speak_atlas(spoken_summary, autoplay=True, force=manual_listen)
             with v_btn2:
-                if st.button("☁️ Guardar en Nube", use_container_width=True):
+                if st.button("Guardar en Nube", use_container_width=True):
                     add_memory(user["email"], active_tab, f"{ticker} ({interval})", sig_txt, outcome="pendiente")
                     st.success("Guardado en Nube.")
 
@@ -6704,7 +6693,7 @@ else:
                     )
 
             with c_bot2:
-                with st.expander("💬 Pregúntale a ATLAS (con Memoria Nube)", expanded=True):
+                with st.expander("Pregúntale a ATLAS (con Memoria Nube)", expanded=True):
                     gemini_key = st.session_state.get("gemini_key") or _get_secret("GEMINI_API_KEY")
                     user_q = st.text_input("Pregunta", placeholder="¿Por qué ganó esta estrategia?", key=f"q_{active_tab}")
                     if st.button("Enviar a ATLAS", key=f"ask_{active_tab}", use_container_width=True) and user_q:
