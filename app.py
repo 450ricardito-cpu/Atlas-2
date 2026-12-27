@@ -2419,7 +2419,7 @@ if st.session_state["user"] is None:
     <canvas id="waveCanvas"></canvas>
     <div class="hero-inner">
       <div class="hero-kicker">Atlas Cloud · Mercados en vivo</div>
-      <h1 class="hero-title">Opera claro,<br/>sin ruido.</h1>
+      <h1 class="hero-title">El mercado no espera.<br/>Tú tampoco.</h1>
       <p class="hero-sub">Spot, Futuros y OTC en un solo lugar. Precios reales, lectura al cierre de vela y tus bots andando 24/7.</p>
       <div class="hero-actions">
         <a class="btn-ghost-pill" href="#vision">Explorar →</a>
