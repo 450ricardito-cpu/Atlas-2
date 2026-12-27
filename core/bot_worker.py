@@ -327,7 +327,16 @@ def _evaluate(bot: dict):
             df_htf, _, _, _ = fetch_candles(str(bot.get("par", "BTCUSDT")), htf_s, limit=200)
         except Exception:
             df_htf = None
-    res = evaluate(df, str(bot.get("estrategia", "Atlas Auto · Ensemble")), df_htf)
+    # Umbral adaptativo (v154): con historial real suficiente, el BOT se vuelve
+    # más exigente si va mal y apenas afloja si va bien. Sin historial: base.
+    _decided = int(bot.get("_decided_total", 0) or 0)
+    _wr_bot = bot.get("wr")
+    _thr = None
+    if _decided >= 20 and _wr_bot is not None:
+        _thr = 0.68 if float(_wr_bot) < 45 else (0.57 if float(_wr_bot) >= 58 else 0.60)
+    res = evaluate(df, str(bot.get("estrategia", "Atlas Auto · Ensemble")), df_htf, min_score=_thr)
+    if _thr is not None:
+        res["detail"] = f"{res.get('detail','')} · umbral adaptativo {_thr*100:.0f} (WR {_wr_bot}% en {_decided} ops)"
     res["_source"] = source
     return res, price, source
 

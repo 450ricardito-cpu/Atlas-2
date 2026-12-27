@@ -640,7 +640,7 @@ def touch_and_count_online(session_id: str) -> tuple[int, int]:
         return 1, 1
 
 
-_PBKDF2_ITERS = 260_000
+_PBKDF2_ITERS = 600_000  # OWASP 2023 para PBKDF2-HMAC-SHA256 (v154)
 
 
 def _hash_pw(password: str) -> str:
@@ -667,19 +667,49 @@ def _verify_pw(password: str, stored: str) -> bool:
 _LOGIN_FAILS: dict = {}
 
 
+def _login_guard_load(ident: str):
+    """Fallos de login persistentes en BD (sobreviven reinicios del servidor)."""
+    try:
+        with sqlite3.connect(DB_PATH, timeout=5) as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS login_guard (ident TEXT PRIMARY KEY, fails TEXT NOT NULL)")
+            row = conn.execute("SELECT fails FROM login_guard WHERE ident = ?", (ident,)).fetchone()
+        return json.loads(row[0]) if row else []
+    except Exception:
+        return list(_LOGIN_FAILS.get(ident, []))
+
+
+def _login_guard_save(ident: str, fails) -> None:
+    try:
+        with sqlite3.connect(DB_PATH, timeout=5) as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS login_guard (ident TEXT PRIMARY KEY, fails TEXT NOT NULL)")
+            conn.execute("INSERT OR REPLACE INTO login_guard (ident, fails) VALUES (?, ?)", (ident, json.dumps(list(fails))))
+            conn.commit()
+    except Exception:
+        _LOGIN_FAILS[ident] = list(fails)
+
+
 def _login_locked(ident: str) -> bool:
     now = _time_mod.time()
-    fails = [ts for ts in _LOGIN_FAILS.get(ident, []) if now - ts < 600]
-    _LOGIN_FAILS[ident] = fails
+    fails = [ts for ts in _login_guard_load(ident) if now - ts < 600]
     return len(fails) >= 5 and (now - fails[-1] < 300)
 
 
 def _login_note_fail(ident: str) -> None:
-    _LOGIN_FAILS.setdefault(ident, []).append(_time_mod.time())
+    now = _time_mod.time()
+    fails = [ts for ts in _login_guard_load(ident) if now - ts < 600]
+    fails.append(now)
+    _login_guard_save(ident, fails)
 
 
 def _login_clear(ident: str) -> None:
     _LOGIN_FAILS.pop(ident, None)
+    try:
+        with sqlite3.connect(DB_PATH, timeout=5) as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS login_guard (ident TEXT PRIMARY KEY, fails TEXT NOT NULL)")
+            conn.execute("DELETE FROM login_guard WHERE ident = ?", (ident,))
+            conn.commit()
+    except Exception:
+        pass
 
 
 def _backup_user_cloud(name: str, surname: str, email: str, pw_hash: str, phone: str = "", currency: str = "USD") -> bool:
@@ -865,7 +895,7 @@ def authenticate_user(email: str, password: str) -> dict | None:
         return None
     _login_clear(ident)
     # Migrar hashes antiguos SHA-256 a PBKDF2 al iniciar sesión correctamente.
-    pw_store = stored if stored.startswith("pbkdf2_sha256$") else _hash_pw(password)
+    pw_store = stored if (stored.startswith("pbkdf2_sha256$") and int(stored.split("$")[1] or 0) >= _PBKDF2_ITERS) else _hash_pw(password)
     if row and pw_store != stored:
         try:
             with sqlite3.connect(DB_PATH, timeout=5) as conn:
@@ -5487,6 +5517,7 @@ if st.session_state["active_view"] == "bots":
     @st.dialog("Nuevo BOT", width="large")
     def _new_bot_dialog(_mode="new"):
         _pairs_all = [
+            "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT",
             "EURUSD-OTC", "GBPUSD-OTC", "USDJPY-OTC", "AUDUSD-OTC", "EURGBP-OTC",
             "EURJPY-OTC", "GBPJPY-OTC", "USDCAD-OTC", "USDCHF-OTC", "AUDCAD-OTC",
             "AUDJPY-OTC", "AUDCHF-OTC", "AUDNZD-OTC", "NZDUSD-OTC", "CADCHF-OTC",
@@ -5671,16 +5702,23 @@ if st.session_state["active_view"] == "bots":
         for idx_b, bt in shown:
             st_col = "#B8FF3C" if bt["estado"] == "En marcha" else ("#FBBF24" if bt["estado"] == "Atención" else "#8B9584")
             _closes = bt.get("closes") or []
-            if len(_closes) >= 2:
-                _mn, _mx = min(_closes), max(_closes)
+            _cum_b = []
+            _acc_b = 0.0
+            for _cv in _closes:
+                _acc_b += float(_cv)
+                _cum_b.append(_acc_b)
+            _closes_plot = _cum_b
+            if len(_closes_plot) >= 2:
+                _mn, _mx = min(_closes_plot), max(_closes_plot)
                 _rng = (_mx - _mn) or 1.0
-                _pts = " ".join(f"{i * 100 / (len(_closes) - 1):.0f},{26 - (v - _mn) / _rng * 22:.0f}" for i, v in enumerate(_closes))
-                _spark_col = "#4ADE80" if _closes[-1] >= _closes[0] else "#F87171"
+                _pts = " ".join(f"{i * 100 / (len(_closes_plot) - 1):.0f},{26 - (v - _mn) / _rng * 22:.0f}" for i, v in enumerate(_closes_plot))
+                _spark_col = "#4ADE80" if _closes_plot[-1] >= _closes_plot[0] else "#F87171"
                 _spark = f'<svg width="110" height="28" viewBox="0 0 100 28" preserveAspectRatio="none"><polyline points="{_pts}" fill="none" stroke="{_spark_col}" stroke-width="2"/></svg>'
             else:
                 _spark = '<span style="color:#5E6B7E;">—</span>'
             _ini_b = "".join(w[0].upper() for w in (bt.get("nombre") or "B").split()[:1]) or "B"
             _wr_v = float(bt.get('wr') or 0) if bt.get('wr') is not None else 0.0
+            _pnl_day_v = float(bt.get('pnl_day', 0) or 0) if str(bt.get('pnl_day_stamp', '')) == _time_mod.strftime('%Y-%m-%d') else 0.0
             _last_sig = bt.get("last_signal") or "—"
             _last_det = (bt.get("last_detail") or "").replace("<", "&lt;")
             if len(_last_det) > 110:
@@ -5699,7 +5737,7 @@ if st.session_state["active_view"] == "bots":
                       <div style="color:#DCE4D5;">{bt['estrategia']}<br/><span style="font-size:0.72rem;color:#737E6B;">{bt['tf']} · {bt.get('exec','')}</span></div>
                       <div><span style="font-weight:600;color:{st_col};">● {bt['estado']}</span><br/><span style="font-size:0.7rem;color:#737E6B;">{_last_sig}{_score_txt}</span>{_pend_txt}<br/><span style="font-size:0.64rem;color:#5B6B82;line-height:1.35;display:block;max-width:260px;">{_last_det}</span></div>
                       <div>{_spark}</div>
-                      <div><span style="color:{'#4ADE80' if float(bt.get('pnl', 0) or 0) >= 0 else '#F87171'};font-weight:700;">{float(bt.get('pnl', 0) or 0):+.2f} USD</span><br/><span style="font-size:0.7rem;color:#737E6B;">{bt['ops']} ops</span></div>
+                      <div><span style="color:{'#4ADE80' if _pnl_day_v >= 0 else '#F87171'};font-weight:700;">{_pnl_day_v:+.2f} USD</span><br/><span style="font-size:0.7rem;color:#737E6B;">hoy · {bt['ops']} ops totales</span></div>
                       <div><span style="color:#DCE4D5;font-weight:600;">{f"{bt['wr']:.1f} %" if bt.get('wr') is not None else "—"}</span><div style="height:4px;background:#22314A;border-radius:2px;margin-top:5px;width:64px;"><div style="height:4px;width:{_wr_v:.0f}%;background:#5EA0FF;border-radius:2px;"></div></div></div>
                       <div></div>
                     </div>""",
@@ -6513,7 +6551,7 @@ if st.session_state["active_view"] == "settings":
                         with bc1:
                             if br["status"] == "Conectada":
                                 if st.button("Desconectar", key=f"br_disc_{idx_b}", use_container_width=True):
-                                    br["status"] = "Desconectada"; br["reason"] = ""; br["ssid"] = ""; st.rerun()
+                                    br["status"] = "Desconectada"; br["reason"] = ""; br["ssid"] = ""; os.environ.pop("QUOTEX_SSID", None); os.environ.pop("IQ_OPTION_SSID", None); st.rerun()
                             else:
                                 if st.button("Conectar ahora", key=f"br_conn_{idx_b}", use_container_width=True):
                                     br["status"] = "Desconectada"; br["reason"] = "Ingresa SSID o clave"; st.rerun()
@@ -6537,12 +6575,14 @@ if st.session_state["active_view"] == "settings":
                             st.warning("Ese apodo ya existe. Elige otro.")
                         elif same_br >= 5:
                             st.warning(f"Límite de 5 conexiones alcanzado para {br_name}.")
+                        elif float(st.session_state.get("br_last_fail_ts", 0) or 0) > 0 and (_time_mod.time() - float(st.session_state.get("br_last_fail_ts", 0) or 0)) < 60:
+                            st.warning("Espera 60 segundos tras un intento fallido antes de reintentar (protección anti-bloqueo del broker).")
                         else:
                             status_res, reason_res, ssid_got = "Error", "", ""
                             if br_name == "Quotex":
                                 tok_q = br_pass.strip()
-                                if len(tok_q) >= 12:
-                                    ssid_got = tok_q; os.environ["QUOTEX_SSID"] = tok_q
+                                if len(tok_q) >= 12 and " " not in tok_q:
+                                    ssid_got = tok_q  # solo en la sesión del usuario, nunca en variables del proceso
                                     status_res = "Conectada"; reason_res = f"Sesión Quotex ({new_mode})"
                                 else:
                                     status_res = "Error"; reason_res = "SSID Quotex inválido"
@@ -6554,9 +6594,7 @@ if st.session_state["active_view"] == "settings":
                                         data_j = rr.json()
                                         ssid_got = str(data_j.get("ssid") or rr.cookies.get("ssid") or "").strip()
                                         if ssid_got:
-                                            status_res = "Conectada"; reason_res = f"Sesión {new_mode}"
-                                            if br_name == "IQ Option":
-                                                os.environ["IQ_OPTION_SSID"] = ssid_got
+                                            status_res = "Conectada"; reason_res = f"Sesión {new_mode}"  # SSID solo en sesion (aislamiento por usuario)
                                         else:
                                             status_res = "Error"; reason_res = "2FA o sin SSID"
                                     elif rr.status_code in (401, 403):
@@ -6573,8 +6611,10 @@ if st.session_state["active_view"] == "settings":
                             })
                             st.session_state["atlas_brokers"] = brokers_list
                             if status_res == "Conectada":
+                                st.session_state["br_last_fail_ts"] = 0
                                 st.success(f"{br_alias.strip()} ({br_name}) conectada en modo {new_mode}.")
                             else:
+                                st.session_state["br_last_fail_ts"] = _time_mod.time()
                                 st.error(f"No se pudo conectar: {reason_res}")
                             st.rerun()
 

@@ -27,7 +27,7 @@ TF_SECONDS = {
     "15 min": 900, "15m": 900, "30 min": 1800, "30m": 1800, "1H": 3600, "1h": 3600,
 }
 BINANCE_INTERVAL = {
-    60: "1m", 300: "5m", 900: "15m", 1800: "30m", 3600: "1h",
+    60: "1m", 120: "2m", 300: "5m", 900: "15m", 1800: "30m", 3600: "1h",
 }
 HTF_SECONDS = {60: 300, 120: 900, 300: 900, 900: 3600, 1800: 3600, 3600: 14400}
 
@@ -43,11 +43,11 @@ STRATEGY_KEYS = {
 
 # Pesos por estrategia (filas deben sumar ~1.0 entre factores direccionales)
 _WEIGHTS = {
-    "auto":     {"tendencia": 0.22, "macd": 0.16, "rsi": 0.12, "bollinger": 0.12, "stoch": 0.10, "roc": 0.10, "vela": 0.10, "rechazo": 0.08},
-    "rechazo":  {"tendencia": 0.14, "macd": 0.10, "rsi": 0.16, "bollinger": 0.14, "stoch": 0.12, "roc": 0.06, "vela": 0.12, "rechazo": 0.16},
-    "estallido": {"tendencia": 0.20, "macd": 0.16, "rsi": 0.08, "bollinger": 0.20, "stoch": 0.08, "roc": 0.14, "vela": 0.08, "rechazo": 0.06},
-    "extremos": {"tendencia": 0.12, "macd": 0.12, "rsi": 0.26, "bollinger": 0.14, "stoch": 0.14, "roc": 0.08, "vela": 0.06, "rechazo": 0.08},
-    "pulso":    {"tendencia": 0.14, "macd": 0.12, "rsi": 0.14, "bollinger": 0.12, "stoch": 0.22, "roc": 0.08, "vela": 0.10, "rechazo": 0.08},
+    "auto":     {"tendencia": 0.22, "macd": 0.16, "rsi": 0.12, "bollinger": 0.12, "stoch": 0.10, "roc": 0.10, "vela": 0.10, "rechazo": 0.08, "volumen": 0.06, "divergencia": 0.07},
+    "rechazo":  {"tendencia": 0.14, "macd": 0.10, "rsi": 0.16, "bollinger": 0.14, "stoch": 0.12, "roc": 0.06, "vela": 0.12, "rechazo": 0.16, "volumen": 0.05, "divergencia": 0.10},
+    "estallido": {"tendencia": 0.20, "macd": 0.16, "rsi": 0.08, "bollinger": 0.20, "stoch": 0.08, "roc": 0.14, "vela": 0.08, "rechazo": 0.06, "volumen": 0.10, "divergencia": 0.04},
+    "extremos": {"tendencia": 0.12, "macd": 0.12, "rsi": 0.26, "bollinger": 0.14, "stoch": 0.14, "roc": 0.08, "vela": 0.06, "rechazo": 0.08, "volumen": 0.04, "divergencia": 0.14},
+    "pulso":    {"tendencia": 0.14, "macd": 0.12, "rsi": 0.14, "bollinger": 0.12, "stoch": 0.22, "roc": 0.08, "vela": 0.10, "rechazo": 0.08, "volumen": 0.08, "divergencia": 0.06},
 }
 
 MIN_SCORE = 0.60        # puntaje direccional mínimo (0..1 en la dirección)
@@ -55,7 +55,7 @@ MIN_AGREEMENT = 0.62    # acuerdo ponderado entre factores
 
 
 def yf_symbol(pair: str) -> str:
-    p = (pair or "").upper().strip().replace("-OTC", "").replace("/", "")
+    p = (pair or "").upper().strip().replace("-OTC", "").replace("/", "").split(":")[0]
     if p.endswith("USDT"):
         return p[:-4] + "-USD"
     if p.endswith("USD") and len(p) > 3:
@@ -64,7 +64,7 @@ def yf_symbol(pair: str) -> str:
 
 
 def binance_symbol(pair: str) -> str | None:
-    p = (pair or "").upper().strip().replace("-OTC", "").replace("/", "")
+    p = (pair or "").upper().strip().replace("-OTC", "").replace("/", "").split(":")[0]
     if p.endswith("USDT"):
         return p
     if p.endswith("USD") and len(p) > 3:
@@ -147,7 +147,7 @@ def _last(series) -> float:
         return 0.0
 
 
-def evaluate(df: pd.DataFrame, strategy_name: str = "Atlas Auto · Ensemble", df_htf: pd.DataFrame | None = None) -> dict:
+def evaluate(df: pd.DataFrame, strategy_name: str = "Atlas Auto · Ensemble", df_htf: pd.DataFrame | None = None, min_score: float | None = None) -> dict:
     """Evalúa un conjunto de velas CERRADAS. Devuelve señal + desglose auditable."""
     out = {"signal": "ESPERAR", "score": 0.0, "detail": "", "factors": {}, "price": 0.0,
            "candle_ts": "", "candle_epoch": 0.0, "regime": "desconocido"}
@@ -240,8 +240,48 @@ def evaluate(df: pd.DataFrame, strategy_name: str = "Atlas Auto · Ensemble", df
     else:
         f_rechazo = _clamp((body / rng) * 0.6)
 
+    # --- confirmación de volumen (v154): la vela de señal debe traer volumen ---
+    try:
+        _vol = df["Volume"].astype(float) if "Volume" in df.columns else pd.Series(dtype=float)
+        _v_last = _last(_vol)
+        _v_avg = float(_vol.rolling(20).mean().iloc[-1] or 0.0) if len(_vol) >= 20 else 0.0
+        _v_ratio = (_v_last / _v_avg) if _v_avg > 0 else 1.0
+    except Exception:
+        _v_ratio = 1.0
+    f_volumen = _clamp(max(0.0, (_v_ratio - 1.0) * 1.2)) * (1.0 if body >= 0 else -1.0)
+
+    # --- divergencia RSI regular (v154): precio marca extremo nuevo, RSI no acompaña ---
+    f_div = 0.0
+    try:
+        _seg_c = close.iloc[-40:]
+        _seg_r = rsi_s.iloc[-40:]
+
+        def _pivots(_arr, _kind):
+            _idx = []
+            _a = _arr.values
+            for _i in range(2, len(_a) - 2):
+                if _kind == "lo" and _a[_i] <= _a[_i - 1] and _a[_i] <= _a[_i + 1] and _a[_i] <= _a[_i - 2] and _a[_i] <= _a[_i + 2]:
+                    _idx.append(_i)
+                elif _kind == "hi" and _a[_i] >= _a[_i - 1] and _a[_i] >= _a[_i + 1] and _a[_i] >= _a[_i - 2] and _a[_i] >= _a[_i + 2]:
+                    _idx.append(_i)
+            return _idx
+
+        _lo_p = _pivots(_seg_c, "lo")
+        _hi_p = _pivots(_seg_c, "hi")
+        if len(_lo_p) >= 2:
+            _a, _b = _lo_p[-2], _lo_p[-1]
+            if _seg_c.iloc[_b] < _seg_c.iloc[_a] and _seg_r.iloc[_b] > _seg_r.iloc[_a]:
+                f_div = 0.6  # divergencia alcista: el suelo pierde fuerza vendedora
+        if len(_hi_p) >= 2 and f_div == 0.0:
+            _a, _b = _hi_p[-2], _hi_p[-1]
+            if _seg_c.iloc[_b] > _seg_c.iloc[_a] and _seg_r.iloc[_b] < _seg_r.iloc[_a]:
+                f_div = -0.6  # divergencia bajista
+    except Exception:
+        f_div = 0.0
+
     factors = {"tendencia": f_trend, "macd": f_macd, "rsi": f_rsi, "bollinger": f_bb,
-               "stoch": f_stoch, "roc": f_roc, "vela": f_vela, "rechazo": f_rechazo}
+               "stoch": f_stoch, "roc": f_roc, "vela": f_vela, "rechazo": f_rechazo,
+               "volumen": f_volumen, "divergencia": f_div}
     key = STRATEGY_KEYS.get(strategy_name, "auto")
     weights = _WEIGHTS.get(key, _WEIGHTS["auto"])
     wsum = sum(weights.values()) or 1.0
@@ -284,8 +324,8 @@ def evaluate(df: pd.DataFrame, strategy_name: str = "Atlas Auto · Ensemble", df
     if not regime_ok:
         out["detail"] = f"ESPERAR · {base} · No operar: {'; '.join(reasons)}"
         return out
-    if score < MIN_SCORE:
-        out["detail"] = f"ESPERAR · {base} · Sin confluencia suficiente (<{MIN_SCORE*100:.0f})"
+    if score < (MIN_SCORE if min_score is None else min_score):
+        out["detail"] = f"ESPERAR · {base} · Sin confluencia suficiente (<{int(round((MIN_SCORE if min_score is None else min_score) * 100))})"
         return out
     if agreement < MIN_AGREEMENT:
         out["detail"] = f"ESPERAR · {base} · Factores divididos (acuerdo <{MIN_AGREEMENT*100:.0f}%)"
